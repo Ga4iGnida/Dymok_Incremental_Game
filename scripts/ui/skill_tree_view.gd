@@ -3,13 +3,13 @@ extends Control
 
 const NODE_W := 42.0
 const NODE_H := 42.0
-const SCALE_POS := 1.24
+const SCALE_POS := 1.00
 const MAP_POS := Vector2(0, 108)
 const MAP_SIZE := Vector2(956, 612)
 
-const SHORT_LABELS := {
+const SHORT_LABELS_RU := {
 	"hub_147": "156",
-	"d_rad1": "R+", "d_pow1": "HP+", "d_combo1": "CMB", "tier_2": "П2", "d_cash1": "₮+",
+	"d_rad1": "R+", "d_pow1": "HP+", "d_combo1": "КМБ", "tier_2": "П2", "d_cash1": "₮+",
 	"tier_3": "П3", "d_seal1": "ПЛМ", "d_open1": "АВТ", "tier_4": "П4", "d_rad2": "R++",
 	"tier_5": "П5", "d_key": "★",
 	"a_luck1": "РАР", "a_dup1": "ДУБ", "a_m3": "3×", "a_note1": "ЗАП", "a_tok1": "ЖЕТ",
@@ -21,6 +21,22 @@ const SHORT_LABELS := {
 	"h_beetle": "ЖУК", "h_intern": "СТЖ", "h_cyclone": "ЦИК", "h_b_spd": "КОФ",
 	"unlock_krsk": "КРС", "k_yield1": "ТМН", "k_vent": "КЛП", "k_cross1": "СИН",
 	"k_cross2": "КНД", "k_auto_v": "АКЛ", "k_key": "★",
+}
+
+const SHORT_LABELS_EN := {
+	"hub_147": "156",
+	"d_rad1": "R+", "d_pow1": "HP+", "d_combo1": "CMB", "tier_2": "B2", "d_cash1": "₮+",
+	"tier_3": "B3", "d_seal1": "SEAL", "d_open1": "AUTO", "tier_4": "B4", "d_rad2": "R++",
+	"tier_5": "B5", "d_key": "★",
+	"a_luck1": "LUCK", "a_dup1": "DUP", "a_m3": "3×", "a_note1": "NOTE", "a_tok1": "TOK",
+	"a_cash2": "₮++", "a_luck2": "RAR+", "a_seal_c": "WAX", "a_class": "LOG+",
+	"tier_6": "B6", "a_fine": "FINE", "a_key": "★",
+	"s_ash1": "♦+", "s_spd1": "SPD", "s_cool1": "COOL", "s_jam1": "JAM",
+	"unlock_slot": "777", "s_ash2": "♦++", "s_auto_jam": "2×B", "sl_luck": "7LCK",
+	"sl_cost": "7CST", "sl_dur": "7DUR", "s_mist_sh": "MIST", "s_key": "★",
+	"h_beetle": "BUG", "h_intern": "INT", "h_cyclone": "FAN", "h_b_spd": "COF",
+	"unlock_krsk": "KRS", "k_yield1": "MST", "k_vent": "VLV", "k_cross1": "SYN",
+	"k_cross2": "CND", "k_auto_v": "AVL", "k_key": "★",
 }
 
 var _pan: Vector2 = Vector2(478, 306)
@@ -81,7 +97,7 @@ func _build_ui() -> void:
 	add_child(jump_row)
 	var jump_defs := [
 		["tree_jump_desk", "d_rad1"],
-		["tree_jump_shred", "s_spd"],
+		["tree_jump_shred", "s_spd1"],
 		["tree_jump_slot", "unlock_slot"],
 		["tree_jump_krsk", "unlock_krsk"],
 	]
@@ -307,8 +323,9 @@ func _draw_map() -> void:
 		_map.draw_rect(r, brd, false, 3.0 if (nid == _selected_id or is_kp or afford) else 2.0)
 		if afford and not maxed:
 			_map.draw_rect(Rect2(r.end.x - 7, r.position.y + 3, 5, 5), Palette.GOLD)
-		var tag := String(SHORT_LABELS.get(nid, ""))
-		var sub := "MAX" if maxed else ("%d/%d" % [lv, max_lv])
+		var label_map: Dictionary = SHORT_LABELS_EN if Loc.lang == "en" else SHORT_LABELS_RU
+		var tag: String = String(label_map.get(nid, ""))
+		var sub: String = "MAX" if maxed else ("%d/%d" % [lv, max_lv])
 		if is_kp:
 			_map.draw_string(f, p + Vector2(-18, 6), "★", HORIZONTAL_ALIGNMENT_CENTER, 36, 16, Palette.GOLD if afford or lv > 0 else Palette.MUTED)
 		else:

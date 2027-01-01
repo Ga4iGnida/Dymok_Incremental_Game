@@ -3,6 +3,9 @@ extends Control
 
 signal request_open_tree(node_id: String)
 
+const SLOT_ROOM_PATH := "res://assets/art/slot_room.png"
+
+var _room_tex: Texture2D = null
 var _reels: Array = [0, 1, 5]
 var _target_reels: Array = [0, 1, 5]
 var _pending_msg: String = ""
@@ -28,6 +31,8 @@ var _lock_tree_btn: Button
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if ResourceLoader.exists(SLOT_ROOM_PATH):
+		_room_tex = load(SLOT_ROOM_PATH) as Texture2D
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
@@ -270,16 +275,17 @@ func _draw() -> void:
 	var w: float = maxf(1280.0, size.x)
 	var h: float = maxf(720.0, size.y)
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
-	draw_rect(Rect2(0, 52, w, 404), Palette.SMOKE_DK.darkened(0.32))
-	for sx in range(0, int(w) + 160, 160):
-		draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
-	for sy in range(132, 452, 96):
-		draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
-	draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
-	draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
-	for wy in range(490, 720, 48):
-		draw_rect(Rect2(0, wy, w, 2), Color(0.08, 0.04, 0.02, 0.18))
-	draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
+	if _room_tex != null:
+		draw_texture_rect(_room_tex, Rect2(0, 44, w, h - 44.0), false)
+	else:
+		draw_rect(Rect2(0, 52, w, 404), Palette.SMOKE_DK.darkened(0.32))
+		for sx in range(0, int(w) + 160, 160):
+			draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
+		for sy in range(132, 452, 96):
+			draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
+		draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
+		draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
+		draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
 	if not GameState.is_slot_unlocked():
 		return
 	var cx: float = 330.0

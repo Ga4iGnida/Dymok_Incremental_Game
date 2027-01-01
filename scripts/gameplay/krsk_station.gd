@@ -3,6 +3,9 @@ extends Control
 
 signal request_open_tree(node_id: String)
 
+const KRSK_ROOM_PATH := "res://assets/art/krsk_room.png"
+
+var _room_tex: Texture2D = null
 var _lock_panel: PanelContainer
 var _lock_lbl: Label
 var _lock_why: Label
@@ -26,6 +29,8 @@ func _ready() -> void:
 	_rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if ResourceLoader.exists(KRSK_ROOM_PATH):
+		_room_tex = load(KRSK_ROOM_PATH) as Texture2D
 	for _i in range(22):
 		_bubbles.append({
 			"x": _rng.randf_range(160.0, 440.0),
@@ -223,15 +228,20 @@ func _refresh() -> void:
 		_btn_sync.disabled = float(GameState.data["mist"]) < c3
 
 func _draw() -> void:
-	var w := maxf(1280.0, size.x)
-	var h := maxf(720.0, size.y)
+	var w: float = maxf(1280.0, size.x)
+	var h: float = maxf(720.0, size.y)
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
-	draw_rect(Rect2(0, 52, w, 480), Palette.CONCRETE_DK)
-	for sx in range(0, int(w) + 160, 160):
-		draw_rect(Rect2(sx, 52, 2, 480), Palette.BG_ROOM)
-	draw_rect(Rect2(0, 290, w, 2), Palette.BG_ROOM)
-	draw_rect(Rect2(0, 532, w, h - 532.0), Palette.BG_ROOM)
-	draw_rect(Rect2(0, 532, w, 6), Palette.STEEL_DK)
+	if _room_tex != null:
+		draw_texture_rect(_room_tex, Rect2(0, 44, w, h - 44.0), false)
+		# Subtle dark scrim on right control panel side for crisp UI readability
+		draw_rect(Rect2(532, 128, 636, 520), Color(0.03, 0.05, 0.08, 0.62))
+	else:
+		draw_rect(Rect2(0, 52, w, 480), Palette.CONCRETE_DK)
+		for sx in range(0, int(w) + 160, 160):
+			draw_rect(Rect2(sx, 52, 2, 480), Palette.BG_ROOM)
+		draw_rect(Rect2(0, 290, w, 2), Palette.BG_ROOM)
+		draw_rect(Rect2(0, 532, w, h - 532.0), Palette.BG_ROOM)
+		draw_rect(Rect2(0, 532, w, 6), Palette.STEEL_DK)
 	if not GameState.is_krsk_unlocked():
 		return
 	# 2.5D Дымовой Контейнер Красноярска + трубы на НСК!
