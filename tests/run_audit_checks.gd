@@ -331,4 +331,4 @@ func _simulate_progression() -> void:
 	_assert(float(milestones.get("tier_2", 999)) < float(milestones.get("tier_3", 999)) and float(milestones.get("tier_3", 999)) < float(milestones.get("slot_777", 999)), "Station order: tier_2 < tier_3 < slot_777")
 	_assert(float(milestones.get("tier_5", 999)) < float(milestones.get("krsk", 999)) and float(milestones.get("krsk", 999)) < float(milestones.get("tier_6", 999)), "Station order: tier_5 < krsk < tier_6")
 	var goal_min := float(milestones.get("goal", 999.0))
-	_assert(goal_min >= 70.0 and goal_min <= 145.0, "Goal pacing in 70–145 min active window (got %.1f min)" % goal_min)
+	_assert(goal_min >= 80.0 and goal_min <= 130.0, "Goal pacing in 80–130 min active window (got %.1f min)" % goal_min)

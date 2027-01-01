@@ -2,9 +2,9 @@ class_name DataRegistry
 extends RefCounted
 
 # Откалибровано под живое прохождение 90–120 мин (цель 14M ₮, ~1,600+ вскрытий)
-const GOAL_CLEARANCE := 14_000_000.0
-const SLOT_UNLOCK_COST := 28_000.0
-const KRSK_UNLOCK_COST := 820_000.0
+const GOAL_CLEARANCE := 42_000_000.0
+const SLOT_UNLOCK_COST := 55_000.0
+const KRSK_UNLOCK_COST := 2_400_000.0
 const SHIFT_DURATION := 75.0
 
 # 6 партий посылок (оригинальный сеттинг «Дым'ОК»: НСК Немировича, 156 <-> КРСК Взлётка)
@@ -282,8 +282,8 @@ const NOTES := [
 		"ru":"Оказывается, до «Дым'ОК» на этом месте стоял ночной ларёк 90-х, где впервые собрали кривую дымовую установку и забыли её выключить.","en":"Turns out a 90s kiosk stood here first. Some genius welded together a janky smoke rig and never turned it off."},
 	{"id":"n16","title_ru":"ЗАПИСКА #16 · ЯЩИК №001","title_en":"NOTE #16 · CRATE #001",
 		"ru":"Короб «Партия №001» вообще не приезжал на «Газели». Его вытолкнуло снизу сквозь линолеум — прямо на твоё рабочее место.","en":"Crate #001 never arrived on the van. The shaft pushed it straight up through the linoleum beneath your desk."},
-	{"id":"n17","title_ru":"ЗАПИСКА #17 · ПЛАН 14M","title_en":"NOTE #17 · 14M GOAL",
-		"ru":"До рассвета осталось добить план 14 000 000 ₮. Потом выбор простой: молча заварить люк — или устроить легендарный стрим на YourTube и Арвито.","en":"Hit 14,000,000 ₮ before dawn. Then pick: weld the hatch shut quietly — or launch a legendary YourTube + Arvito meltdown."},
+	{"id":"n17","title_ru":"ЗАПИСКА #17 · ПЛАН 42M","title_en":"NOTE #17 · 42M GOAL",
+		"ru":"До рассвета осталось добить план 42 000 000 ₮. Потом выбор простой: молча заварить люк — или устроить легендарный стрим на YourTube и Арвито.","en":"Hit 42,000,000 ₮ before dawn. Then pick: weld the hatch shut quietly — or launch a legendary YourTube + Arvito meltdown."},
 	{"id":"n18","title_ru":"ЗАПИСКА #18 · ПОД УТРО","title_en":"NOTE #18 · DAWN",
 		"ru":"Если дочитал до сюда — выпей воды и выдохни. «Дым'ОК» всё равно не спит: кто-то же должен жать клапан между НСК и КРСК.","en":"If you read all eighteen — drink some water. Dym'Ok never truly sleeps: somebody has to keep venting NSK and KRSK."},
 ]
@@ -339,7 +339,7 @@ const TREE_NODES := [
 		"name_ru":"Золотой сургуч","name_en":"Golden Wax","desc_ru":"+35% бонус за срыв пломбы","desc_en":"+35% seal payout bonus","eff":{"seal_cash":0.35}},
 	{"id":"a_class","branch":"anomaly","x":-56,"y":-188,"req":["a_cash2"],"max_lv":3,"cur":"mist","base":16,"grow":3.0,
 		"name_ru":"Чуйка на запрет","name_en":"Bootleg Nose","desc_ru":"+45% шанс Запрещёнки","desc_en":"+45% Bootleg chance","eff":{"luck":0.45}},
-	{"id":"tier_6","branch":"anomaly","x":0,"y":-192,"req":["a_luck2"],"max_lv":1,"cur":"tugriki","base":2100000,"grow":1.0,
+	{"id":"tier_6","branch":"anomaly","x":0,"y":-192,"req":["a_luck2"],"max_lv":1,"cur":"tugriki","base":3800000,"grow":1.0,
 		"name_ru":"ПАРТИЯ 6: №001","name_en":"BATCH 6: #001","desc_ru":"Открывает короба №001","desc_en":"Unlocks Crate #001","eff":{"unlock_tier":5}},
 	{"id":"a_fine","branch":"anomaly","x":56,"y":-188,"req":["a_seal_c"],"max_lv":3,"cur":"mist","base":28,"grow":2.9,
 		"name_ru":"Отмазка Р.М.","name_en":"R.M. Waiver","desc_ru":"Штрафы на ЧП -50%","desc_en":"Incident fines -50%","eff":{"fine_cut":0.50}},
@@ -355,7 +355,7 @@ const TREE_NODES := [
 		"name_ru":"Обдув углей","name_en":"Coal Fan","desc_ru":"-20% нагрев шредера","desc_en":"-20% shredder heat","eff":{"shred_cool":0.20}},
 	{"id":"s_jam1","branch":"shred_slot","x":112,"y":0,"req":["s_ash1"],"max_lv":4,"cur":"ash","base":56,"grow":2.7,
 		"name_ru":"Пинок по зажору","name_en":"Jam Kick","desc_ru":"+45% Золы за прочистку","desc_en":"+45% unjam ash burst","eff":{"jam_bonus":0.45}},
-	{"id":"unlock_slot","branch":"shred_slot","x":112,"y":-44,"req":["s_ash1"],"max_lv":1,"cur":"tugriki","base":28000,"grow":1.0,
+	{"id":"unlock_slot","branch":"shred_slot","x":112,"y":-44,"req":["s_ash1"],"max_lv":1,"cur":"tugriki","base":55000,"grow":1.0,
 		"name_ru":"ПОДСОБКА 777","name_en":"BACKROOM 777","desc_ru":"Открывает автомат «ДЫМ'ОК-777»","desc_en":"Unlocks DYM'OK-777 slots","eff":{"unlock_slot":1}},
 	{"id":"s_ash2","branch":"shred_slot","x":168,"y":0,"req":["s_jam1"],"max_lv":5,"cur":"tugriki","base":6800,"grow":2.9,
 		"name_ru":"Макулатура+","name_en":"Scrap Exam+","desc_ru":"+40% Золы со всех паков","desc_en":"+40% ash from packs","eff":{"ash_pct":0.40}},
@@ -381,9 +381,9 @@ const TREE_NODES := [
 		"name_ru":"Вытяжка ЦИКЛОН","name_en":"CYCLONE-04 Fan","desc_ru":"Охлаждает шредер и гонит дым","desc_en":"Cools shred & clears fog","eff":{"cyclone":1.0}},
 	{"id":"h_b_spd","branch":"krsk_auto","x":-56,"y":140,"req":["h_intern"],"max_lv":4,"cur":"ash","base":280,"grow":2.8,
 		"name_ru":"Кофе помощникам","name_en":"Helper Espresso","desc_ru":"+30% скорость всей смены","desc_en":"+30% crew speed","eff":{"helper_spd":0.30}},
-	{"id":"unlock_krsk","branch":"krsk_auto","x":0,"y":96,"req":["h_beetle"],"max_lv":1,"cur":"tugriki","base":820000,"grow":1.0,
+	{"id":"unlock_krsk","branch":"krsk_auto","x":0,"y":96,"req":["h_beetle"],"max_lv":1,"cur":"tugriki","base":2400000,"grow":1.0,
 		"name_ru":"КАНАЛ КРСК","name_en":"KRSK CONDUIT","desc_ru":"Пробивает трубу на Красноярск","desc_en":"Opens Krasnoyarsk branch","eff":{"unlock_krsk":1}},
-	{"id":"k_yield1","branch":"krsk_auto","x":0,"y":144,"req":["unlock_krsk"],"max_lv":5,"cur":"tugriki","base":1200000,"grow":2.6,
+	{"id":"k_yield1","branch":"krsk_auto","x":0,"y":144,"req":["unlock_krsk"],"max_lv":5,"cur":"tugriki","base":3200000,"grow":2.6,
 		"name_ru":"Труба через Обь","name_en":"Siberia Pipe","desc_ru":"+40% добыча Тумана в КРСК","desc_en":"+40% KRSK mist yield","eff":{"mist_pct":0.40}},
 	{"id":"k_vent","branch":"krsk_auto","x":56,"y":140,"req":["unlock_krsk","h_cyclone"],"max_lv":4,"cur":"ash","base":960,"grow":2.8,
 		"name_ru":"Анти-тяга","name_en":"Auto-Baffle","desc_ru":"-20% рост тяги КРСК","desc_en":"-20% KRSK pressure gain","eff":{"krsk_slow":0.20}},

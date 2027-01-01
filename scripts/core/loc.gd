@@ -67,7 +67,7 @@ const STRINGS := {
 
 	# Slot 777
 	"slot_title": {"ru": "АВТОМАТ «ДЫМ'ОК-777»", "en": "DYM'OK-777 CABINET"},
-	"slot_locked_msg": {"ru": "ПОДСОБКА ЗАПЕРТА.\nОТКРОЙ УЗЕЛ «ПОДСОБКА 777» В СХЕМЕ\n(ИЛИ НАКОПИ 28 000₮).", "en": "BACKROOM LOCKED.\nUNLOCK 'BACKROOM 777' IN TREE\n(OR REACH 28,000₮)."},
+	"slot_locked_msg": {"ru": "ПОДСОБКА ЗАПЕРТА.\nОТКРОЙ УЗЕЛ «ПОДСОБКА 777» В СХЕМЕ\n(ИЛИ НАКОПИ 55 000₮).", "en": "BACKROOM LOCKED.\nUNLOCK 'BACKROOM 777' IN TREE\n(OR REACH 55,000₮)."},
 	"slot_spin_token": {"ru": "КРУТИТЬ (1 ЖЕТОН · ЕСТЬ %d)", "en": "SPIN (1 TOKEN · HAVE %d)"},
 	"slot_spin_cash": {"ru": "КРУТИТЬ (%s₮)", "en": "SPIN (%s₮)"},
 	"slot_spinning": {"ru": "КРУТИТСЯ БЕЗ РОЗЕТКИ...", "en": "SPINNING UNPLUGGED..."},
@@ -84,7 +84,7 @@ const STRINGS := {
 
 	# KRSK Station
 	"krsk_title": {"ru": "КАНАЛ КРСК · ВЗЛЁТКА", "en": "KRSK LINK · VZLYOTKA"},
-	"krsk_locked_msg": {"ru": "ТРУБА НА КРАСНОЯРСК ЗАБИТА.\nОТКРОЙ УЗЕЛ «КАНАЛ КРСК» В СХЕМЕ\n(ИЛИ НАКОПИ 820 000₮).", "en": "PIPE TO KRASNOYARSK CLOGGED.\nUNLOCK 'KRSK LINK' IN TREE\n(OR REACH 820,000₮)."},
+	"krsk_locked_msg": {"ru": "ТРУБА НА КРАСНОЯРСК ЗАБИТА.\nОТКРОЙ УЗЕЛ «КАНАЛ КРСК» В СХЕМЕ\n(ИЛИ НАКОПИ 2 400 000₮).", "en": "PIPE TO KRASNOYARSK CLOGGED.\nUNLOCK 'KRSK LINK' IN TREE\n(OR REACH 2,400,000₮)."},
 	"krsk_pressure": {"ru": "ТЯГА В ШАХТЕ", "en": "SHAFT PRESSURE"},
 	"krsk_mist_rate": {"ru": "ТУМАН: +%.1f◌/с", "en": "MIST: +%.1f◌/s"},
 	"krsk_mult_info": {"ru": "ПОДПИТКА НСК: ×%.2f ₮  ·  ×%.2f ✦  ·  ×%.2f 777", "en": "NSK BOOST: ×%.2f ₮  ·  ×%.2f ✦  ·  ×%.2f 777"},

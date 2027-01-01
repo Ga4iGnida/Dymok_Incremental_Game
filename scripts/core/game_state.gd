@@ -669,9 +669,9 @@ func krsk_condense() -> float:
 
 func krsk_upgrade_cost(kind: String) -> float:
 	match kind:
-		"comp": return round(120000.0 * pow(2.3, float(int(data["krsk_comp_lv"]))))
-		"valve": return round(280.0 * pow(2.4, float(int(data["krsk_valve_lv"]))))
-		"sync": return round(12.0 * pow(2.25, float(int(data["krsk_sync_lv"]))))
+		"comp": return round(1800000.0 * pow(2.3, float(int(data["krsk_comp_lv"]))))
+		"valve": return round(480.0 * pow(2.4, float(int(data["krsk_valve_lv"]))))
+		"sync": return round(14.0 * pow(2.25, float(int(data["krsk_sync_lv"]))))
 	return 999999.0
 
 func krsk_buy(kind: String) -> bool:
