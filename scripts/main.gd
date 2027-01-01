@@ -270,15 +270,20 @@ func _build_title() -> void:
 
 	# Soft horizontal gradient scrim so editorial title block reads cleanly without a hard seam
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.03, 0.04, 0.07, 0.84))
-	grad.add_point(0.62, Color(0.03, 0.04, 0.07, 0.62))
-	grad.set_color(1, Color(0.03, 0.04, 0.07, 0.0))
+	grad.offsets = PackedFloat32Array([0.0, 0.58, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.03, 0.04, 0.07, 0.84),
+		Color(0.03, 0.04, 0.07, 0.56),
+		Color(0.03, 0.04, 0.07, 0.0),
+	])
 	var grad_tex := GradientTexture2D.new()
 	grad_tex.gradient = grad
+	grad_tex.width = 256
 	grad_tex.fill_from = Vector2(0.0, 0.5)
 	grad_tex.fill_to = Vector2(1.0, 0.5)
 	var left_scrim := TextureRect.new()
 	left_scrim.texture = grad_tex
+	left_scrim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	left_scrim.position = Vector2(0, 0)
 	left_scrim.size = Vector2(680, 720)
 	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -271,7 +271,8 @@ func _build_scene() -> void:
 	rv.add_child(rh)
 
 	_result_icon = TextureRect.new()
-	_result_icon.custom_minimum_size = Vector2(84, 84)
+	_result_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_result_icon.custom_minimum_size = Vector2(128, 128)
 	_result_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_result_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rh.add_child(_result_icon)
