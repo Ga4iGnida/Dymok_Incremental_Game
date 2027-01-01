@@ -3,12 +3,13 @@
 ## Current State
 - **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
 - **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Awaiting independent re-audit & Bibka approval.
-- **Verified 4/4 Green CI Run (before final 5-fix layout polish push):**
-  - Run `53218735822` (commit `7494fe7`) — `Audit Checks (Test-Only)`:
-    - `Headless Logic & Desktop Visual QA`: **success** (49s, `ALL CHECKS PASSED (0 failures)`, zero `ObjectDB` leaks, zero `SCRIPT ERROR` / `ERROR:`)
-    - `Web Export & Headless Browser Smoke`: **success** (1m29s, Chromium WebGL boot + keyboard `Enter` past title + `E`-key peel + `page.reload()` re-init, 0 page errors)
-    - `Export RC Artifacts (windows)`: **success** (33s)
-    - `Export RC Artifacts (linux)`: **success** (30s)
+- **Verified 4/4 Green CI Run:**
+  - Run `53219331433` (commit `a0f2ba5`) — `Audit Checks (Test-Only)`:
+    - `Headless Logic & Desktop Visual QA`: **success** (45s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, zero `ObjectDB` leaks, zero `SCRIPT ERROR` / `ERROR:`)
+    - `Web Export & Headless Browser Smoke`: **success** (1m16s, Chromium WebGL boot + keyboard `Enter` past title + `E`-key peel + `page.reload()` re-init, 0 page errors)
+    - `Export RC Artifacts (windows)`: **success** (40s)
+    - `Export RC Artifacts (linux)`: **success** (26s)
+  - Visual review verified on downloaded `desktop-qa` artifacts from `53219331433` (`01-title-ru.png`, `02c-desk-result-ru.png`) and `53219047073` (`02-desk-ru.png`, `09-desk-late-ru.png`, `19-desk-en.png`).
 - **Stash:** Local `stash@{0}` (`local-project-godot-before-release-branch`) preserved intact.
 
 ## Package 1 Summary (`АГ-1` + `АГ-2` + `Q1/Q2/Q3`)
@@ -31,7 +32,7 @@
   - First-time discovery card stays open with explicit `В опись · Дальше [Enter]` button and paused combo; duplicates log cleanly to a 3-line bottom Receipt Strip.
   - Helpers excluded from the central seal zone; foreground `_fx_layer` placed above mask/shredder/helpers.
   - Reduced Motion toggle persisted in Settings.
-  - Follow-up layout polish applied after inspecting CI `53218735822` screenshots: smooth horizontal gradient scrim on Title, `_stamp_btn` moved to `y=282` (clear of mug/ashtray), `shredder` moved to `y=206` (clear of vape bottles), fixed `№#01` note prefix, localized `DYM` seal text for EN, solid dark pill behind `HEAT: %`.
+  - Follow-up layout polish applied after inspecting CI screenshots and verified in run `53219331433`: smooth linear horizontal gradient scrim on Title (no white stop or hard seam), `_stamp_btn` moved to `y=282` (clear of mug/ashtray), `shredder` moved to `y=206` (clear of vape bottles), fixed `№#01` note prefix, localized `DYM` seal text for EN, solid dark pill behind `HEAT: %`, normalized 128px result card icon.
 
 ## Complete Audit ID Tracking Matrix (`AUDIT_ASTRA_V110.md`)
 
@@ -89,4 +90,4 @@
 ## What Was Not Checked (Honest Limits)
 - No local Godot runs, local playtests, or local browser runs were executed (per repo policy — CI only).
 - Real human manual playthrough of 90–120 minutes and real speaker/headphone audio listening have not been performed.
-- Follow-up 5-fix layout polish (`main.gd` gradient scrim, `desk_station.gd` stamp/shredder offsets, `№#01` fix, `DYM` EN seal, `HEAT:` pill) will be verified in the next CI run on push.
+- Remaining overhaul packages `АГ-3` through `АГ-8` (Skill Tree/Catalog polish, Slot `777` & KRSK room art, balance/anti-repetition, narrative expansion, original music/ambience, Web save download & UI scale) are still `OPEN`.
