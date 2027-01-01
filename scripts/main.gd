@@ -268,11 +268,19 @@ func _build_title() -> void:
 	_title_layer.add_child(_title_art)
 	_title_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# Subtle left dark scrim so editorial title block reads razor sharp over doorway
-	var left_scrim := ColorRect.new()
-	left_scrim.color = Color(0.03, 0.04, 0.07, 0.68)
+	# Soft horizontal gradient scrim so editorial title block reads cleanly without a hard seam
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.03, 0.04, 0.07, 0.84))
+	grad.add_point(0.62, Color(0.03, 0.04, 0.07, 0.62))
+	grad.set_color(1, Color(0.03, 0.04, 0.07, 0.0))
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.fill_from = Vector2(0.0, 0.5)
+	grad_tex.fill_to = Vector2(1.0, 0.5)
+	var left_scrim := TextureRect.new()
+	left_scrim.texture = grad_tex
 	left_scrim.position = Vector2(0, 0)
-	left_scrim.size = Vector2(540, 720)
+	left_scrim.size = Vector2(680, 720)
 	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_layer.add_child(left_scrim)
 

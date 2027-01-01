@@ -190,7 +190,8 @@ func _draw() -> void:
 	var jammed: bool = GameState.shred_jam_clicks > 0
 	var heat: float = float(GameState.data.get("shred_heat", 0.0))
 	var hz: String = " ×1.5!" if (heat >= 55.0 and heat < 99.0 and not jammed) else ""
-	draw_string(Palette.get_ui_font(), Vector2(26, 298), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Palette.TOXIC if hz != "" else Palette.PAPER_LT)
+	draw_rect(Rect2(20, 281, 152, 18), Color(0.04, 0.05, 0.08, 0.80))
+	draw_string(Palette.get_ui_font(), Vector2(26, 295), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Palette.TOXIC if hz != "" else Palette.PAPER_LT)
 
 	# Hot zone bracket 55–89% on Heat bar
 	var hz_x0: float = _heat_bar.position.x + _heat_bar.size.x * 0.55

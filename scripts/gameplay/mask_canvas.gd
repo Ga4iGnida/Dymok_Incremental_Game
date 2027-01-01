@@ -470,7 +470,7 @@ func _draw() -> void:
 		if int(GameState.data.get("opened_count", 0)) == 0 and not GameState.is_reduced_motion():
 			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 			draw_arc(sp, seal_radius * CELL_PX + 10.0 + pulse * 8.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.72), 3.0)
-		draw_string(f, sp + Vector2(-24, 5), "ДЫМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
+		draw_string(f, sp + Vector2(-24, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
 
 	draw_rect(Rect2(0, 0, w, h), Palette.GOLD if is_golden else Palette.INK, false, 4.0 if is_golden else 3.0)
 

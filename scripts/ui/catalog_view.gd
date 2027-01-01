@@ -241,7 +241,7 @@ func _refresh() -> void:
 			var t := Label.new()
 			Palette.style_label(t, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
 			var raw_title: String = Loc.pick(String(n["title_ru"]), String(n["title_en"]))
-			var clean_title: String = raw_title.replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
+			var clean_title: String = raw_title.replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
 			t.text = ((Loc.t("cat_unread_dot") if is_unread else "") + clean_title) if unlocked else "LOCKED // " + nid.to_upper()
 			v.add_child(t)
 			var body := Label.new()

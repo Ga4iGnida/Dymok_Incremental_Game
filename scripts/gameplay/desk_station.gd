@@ -143,9 +143,9 @@ func _build_scene() -> void:
 	)
 	add_child(mask)
 
-	# Shredder resting naturally on the right third of the illustrated wood counter
+	# Shredder resting cleanly below the vape bottle shelf on the right counter
 	shredder = ShredderStation.new()
-	shredder.position = Vector2(952, 168)
+	shredder.position = Vector2(952, 206)
 	shredder.ash_popped.connect(func(gp, amt):
 		_add_popup(gp - global_position, "+%s♦" % Palette.fmt_num(amt), Palette.TOXIC)
 	)
@@ -229,17 +229,17 @@ func _build_scene() -> void:
 	sel_v.add_child(_tier_hint_lbl)
 
 	_stamp_btn = Button.new()
-	_stamp_btn.position = Vector2(36, 514)
+	_stamp_btn.position = Vector2(36, 282)
 	_stamp_btn.size = Vector2(280, 44)
 	Palette.style_button(_stamp_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
 	_stamp_btn.pressed.connect(func():
 		GameState.stamp_action()
-		_add_popup(Vector2(176, 492), "STAMP!", Palette.GOLD)
+		_add_popup(Vector2(176, 268), "STAMP!", Palette.GOLD)
 	)
 	add_child(_stamp_btn)
 
 	_vault_btn = Button.new()
-	_vault_btn.position = Vector2(36, 568)
+	_vault_btn.position = Vector2(36, 336)
 	_vault_btn.size = Vector2(280, 44)
 	_vault_btn.visible = false
 	Palette.style_button(_vault_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 12, true)
@@ -371,7 +371,7 @@ func _on_parcel_opened(res: Dictionary) -> void:
 		_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
 		_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
 		if not note_dict.is_empty():
-			var raw_nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"])).replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
+			var raw_nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"])).replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
 			_result_note_lbl.text = "★ " + raw_nt + " — " + Loc.pick("в [5] Описи", "in [5] Logs")
 			_result_note_lbl.visible = true
 		else:
