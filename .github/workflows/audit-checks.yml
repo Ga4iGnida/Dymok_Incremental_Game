@@ -38,7 +38,7 @@ jobs:
 
       - name: Upload visual evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-qa
           path: |
@@ -131,7 +131,7 @@ jobs:
 
       - name: Upload Web QA & HTML5 build
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-qa
           path: |
@@ -180,7 +180,7 @@ jobs:
           ls -lh "${{ matrix.zip_name }}"
 
       - name: Upload ${{ matrix.target }} RC artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rc-${{ matrix.target }}
           path: ${{ matrix.zip_name }}
