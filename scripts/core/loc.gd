@@ -154,6 +154,50 @@ const STRINGS := {
 	"end_b_text": {"ru": "ФИНАЛ B — «ХАЙП НА АРВИТО»\n\nТы врубил эфир на YourTube и выкатил всю Опись на Арвито по оверпрайсу.\nК утру очередь из НСК и КРСК стояла до соседнего КБ —\nвсе хотели сфоткаться с ДЫМ'ОК-777 и понюхать жижу «2007».\n«ДуюДым» в ярости, офис выписал тебе легендарный штраф…\nно с премией, бля, за охваты.\n\nОткрыта «Новая Ревизия+». Бонус: +%d%% ко всему.", "en": "ENDING B — 'ARVITO HYPE'\n\nYou went live on YourTube and listed the whole log on Arvito at 10× markup.\nBy dawn, lines wrapped all the way to the corner liquor store —\neverybody wanted a selfie with DYM'OK-777 and a whiff of Flavor '2007'.\nDuyuDym raged, HQ slapped you with a legendary fine…\nplus a fat bonus for the views.\n\nFresh Audit+ unlocked. Permanent bonus: +%d%% to all yields."},
 	"end_keep_playing": {"ru": "ОСТАТЬСЯ В СМЕНЕ", "en": "STAY ON SHIFT"},
 	"end_prestige": {"ru": "НОВАЯ РЕВИЗИЯ+ (×%.2f)", "en": "FRESH AUDIT+ (×%.2f)"},
+
+	# Onboarding directives & station clarity
+	"dir_first_pack": {"ru": "23:14 · «Газель» скинула коробки. Сдери обёртку [ЛКМ].", "en": "23:14 · White van dropped crates. Scratch the wrap [LMB]."},
+	"dir_first_shred": {"ru": "Дубль в шредере справа — переработай в Золу (✦).", "en": "Scrap queued on the right — shred it into Ash (✦)."},
+	"dir_buy_upgrade": {"ru": "Хватает на улучшение! Открой [4] СХЕМУ.", "en": "Upgrade affordable! Open [4] TREE."},
+	"dir_to_tier2": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮)."},
+	"dir_to_tier3": {"ru": "Цель: ПАРТИЯ 3 «Сургуч» (%s / 4 500₮).", "en": "Goal: BATCH 3 WAX PACK (%s / 4,500₮)."},
+	"dir_to_777": {"ru": "Подсобка 777 просыпается на 55 000₮ (есть %s₮).", "en": "Backroom 777 wakes at 55,000₮ (%s₮ lifetime)."},
+	"dir_to_krsk": {"ru": "Пробей трубу на КРСК (2.4M₮ · есть %s₮).", "en": "Clear the KRSK duct (2.4M₮ · %s₮ lifetime)."},
+	"dir_to_vault": {"ru": "Тяни план до Короба №001 (%s / 42M₮).", "en": "Push quota to Crate #001 (%s / 42M₮)."},
+	"dir_breach_vault": {"ru": "Короб №001 всплыл! Жми «ВСКРЫТЬ №001».", "en": "Crate #001 surfaced! Hit 'OPEN #001'."},
+
+	"desk_hint_seal": {"ru": "Сорви красную пломбу — вскроет кусок разом!", "en": "Rip the red seal — pops a big chunk at once!"},
+	"desk_hint_scratcher": {"ru": "Ищи 3 одинаковых символа под фольгой (×2.25)!", "en": "Match 3 symbols under the foil (×2.25)!"},
+	"desk_hint_count": {"ru": "Сдирай обёртку [ЛКМ] · Вскрыто: %d", "en": "Scratch wrap [LMB] · Opened: %d"},
+	"tier_locked_cost": {"ru": "СЛЕД: %s₮ В СХЕМЕ", "en": "NEXT: %s₮ IN TREE"},
+	"tier_ready_tree": {"ru": "НОВАЯ ПАРТИЯ ГОТОВА В СХЕМЕ!", "en": "NEXT BATCH READY IN TREE!"},
+	"tier_maxed_lbl": {"ru": "МАКС. ПАРТИЯ ОТКРЫТА", "en": "MAX BATCH UNLOCKED"},
+	"result_note_banner": {"ru": "★ ЗАПИСКА #%d: %s — читай в [5] ОПИСИ", "en": "★ NOTE #%d: %s — read in [5] LOGS"},
+	"result_click_skip": {"ru": "[Клик — следующая]", "en": "[Click — next]"},
+
+	"stamp_idle": {"ru": "ШТАМП [SPACE] · ЖДЁТ ЧП", "en": "STAMP [SPACE] · STANDBY"},
+	"stamp_cam": {"ru": "ШТАМП! КАМЕРА [SPACE]", "en": "STAMP! CCTV [SPACE]"},
+	"stamp_receipt": {"ru": "ШТАМП! ЧЕК ×%d [SPACE]", "en": "STAMP! RECEIPT ×%d [SPACE]"},
+	"stamp_jam": {"ru": "ПРОБИТЬ ЗАЖОР [SPACE]", "en": "SLAM JAM [SPACE]"},
+	"shred_hint_empty": {"ru": "Дубли → Зола (✦) для Схемы", "en": "Dups → Ash (✦) for Tree"},
+	"shred_hint_hot": {"ru": "ЖАР 55–89%% = ×1.5 ЗОЛЫ", "en": "HEAT 55–89%% = ×1.5 ASH"},
+	"shred_paused_kkt": {"ru": "ПАУЗА: ШТАМПАНИ ЗОЛОТОЙ ЧЕК!", "en": "PAUSED: STAMP GOLD RECEIPT!"},
+
+	"slot_why": {"ru": "Стоит без розетки в подсобке. Жетоны с паков и Тугрики\nдают разгоны ×2 скретч, ×2.5 Зола, чуйку на рар и 7-7-7!", "en": "Unplugged in the backroom. Pack tokens & Tugriki spin up\n×2 scratch, ×2.5 Ash, Rare Nose, and 7-7-7 Overdrive!"},
+	"krsk_why": {"ru": "Пробей шахту на Взлётку (800 км): собирай Сибирский Туман (◌),\nкоторый разгоняет выручку, Золу и 777 в Новосибирске!", "en": "Clear the 800km duct to Vzlyotka: harvest Siberian Mist (◌)\nto multiply Tugriki, Ash, and 777 payouts back in NSK!"},
+	"btn_open_in_tree": {"ru": "ОТКРЫТЬ В СХЕМЕ [4]", "en": "OPEN IN TREE [4]"},
+	"lock_progress": {"ru": "ПРОГРЕСС: %s / %s₮", "en": "PROGRESS: %s / %s₮"},
+	"toast_slot_unlocked": {"ru": "ПОДСОБКА 777 ОТКРЫТА! Жми [2]", "en": "BACKROOM 777 UNLOCKED! Press [2]"},
+	"toast_krsk_unlocked": {"ru": "КАНАЛ КРСК ПРОБИТ! Жми [3]", "en": "KRSK LINK OPEN! Press [3]"},
+
+	"ms_t2": {"ru": "ПАРТ.2", "en": "B.2"},
+	"ms_t3": {"ru": "ПАРТ.3", "en": "B.3"},
+	"ms_777": {"ru": "777", "en": "777"},
+	"ms_t4": {"ru": "ПАРТ.4", "en": "B.4"},
+	"ms_t5": {"ru": "ПАРТ.5", "en": "B.5"},
+	"ms_krsk": {"ru": "КРСК", "en": "KRSK"},
+	"ms_t6": {"ru": "ПАРТ.6", "en": "B.6"},
+	"ms_001": {"ru": "№001", "en": "#001"},
 }
 
 static func t(key: String) -> String:

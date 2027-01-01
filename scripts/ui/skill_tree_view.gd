@@ -89,6 +89,17 @@ func _build_ui() -> void:
 	)
 	v.add_child(_buy_btn)
 
+func focus_node(node_id: String) -> void:
+	var def: Dictionary = DataRegistry.get_node_def(node_id)
+	if def.is_empty():
+		return
+	_selected_id = node_id
+	_pan = Vector2(470.0 - float(def["x"]) * SCALE_POS, 380.0 - float(def["y"]) * SCALE_POS)
+	_pan.x = clampf(_pan.x, 120.0, 920.0)
+	_pan.y = clampf(_pan.y, 120.0, 620.0)
+	_refresh_info()
+	queue_redraw()
+
 func _node_screen_pos(def: Dictionary) -> Vector2:
 	return _pan + Vector2(float(def["x"]) * SCALE_POS, float(def["y"]) * SCALE_POS)
 

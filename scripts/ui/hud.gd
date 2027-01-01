@@ -9,6 +9,7 @@ var _lbl_ash: Label
 var _lbl_mist: Label
 var _lbl_shift: Label
 var _goal_bar: ProgressBar
+var _goal_lbl: Label
 var _tab_btns: Dictionary = {}
 var _btn_lang: Button
 var _btn_mute: Button
@@ -48,7 +49,7 @@ func _build() -> void:
 	h.add_child(_lbl_shift)
 
 	_goal_bar = ProgressBar.new()
-	_goal_bar.custom_minimum_size = Vector2(130, 16)
+	_goal_bar.custom_minimum_size = Vector2(124, 16)
 	_goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_bar.min_value = 0.0
 	_goal_bar.max_value = 100.0
@@ -62,6 +63,11 @@ func _build() -> void:
 	_goal_bar.add_theme_stylebox_override("background", gb)
 	_goal_bar.add_theme_stylebox_override("fill", gf)
 	h.add_child(_goal_bar)
+
+	_goal_lbl = Label.new()
+	_goal_lbl.custom_minimum_size = Vector2(104, 0)
+	Palette.style_label(_goal_lbl, Palette.CYAN, 13)
+	h.add_child(_goal_lbl)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -102,7 +108,10 @@ func _process(_delta: float) -> void:
 	_lbl_cash.text = "₮ %s" % Palette.fmt_num(float(GameState.data.get("tugriki", 0.0)))
 	_lbl_ash.text = "✦ %s" % Palette.fmt_num(float(GameState.data.get("ash", 0.0)))
 	_lbl_mist.text = "◌ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0))) if GameState.is_krsk_unlocked() else "◌ --"
-	_goal_bar.value = clampf(float(GameState.data.get("lifetime_tugriki", 0.0)) / DataRegistry.GOAL_CLEARANCE * 100.0, 0.0, 100.0)
+	var ms: Dictionary = GameState.get_next_milestone()
+	var pct: float = float(ms["pct"])
+	_goal_bar.value = pct
+	_goal_lbl.text = "%s %d%%" % [Loc.t(String(ms["label_key"])), int(pct)]
 
 func _refresh() -> void:
 	var labels := {
@@ -115,16 +124,25 @@ func _refresh() -> void:
 	}
 	for tid in _tab_btns.keys():
 		var b := _tab_btns[tid] as Button
-		b.text = String(labels[tid])
 		var active: bool = String(tid) == _cur_tab
 		var bg := Palette.MAT if active else Palette.CONCRETE
 		var brd := Palette.GOLD if active else Palette.STEEL_LT
+		var txt: String = String(labels[tid])
 		if tid == "777" and not GameState.is_slot_unlocked():
 			bg = Palette.BG_DEEP
+			txt += " ×"
 		elif tid == "krsk" and not GameState.is_krsk_unlocked():
 			bg = Palette.BG_DEEP
+			txt += " ×"
+		elif tid == "tree" and not active and GameState.has_affordable_upgrade():
+			brd = Palette.GOLD
+			txt += " !"
+		elif tid == "catalog" and not active and GameState.unread_notes > 0:
+			brd = Palette.MAGENTA
+			txt += " +%d" % GameState.unread_notes
 		elif tid == "desk" and bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == "":
 			brd = Palette.CYAN
+		b.text = txt
 		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 12)
 	_btn_lang.text = "RU" if Loc.lang == "ru" else "EN"
 	_btn_mute.text = "OFF" if AudioSynth.muted else "SFX"

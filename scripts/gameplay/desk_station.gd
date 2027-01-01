@@ -2,6 +2,7 @@ class_name DeskStation
 extends Control
 
 signal request_ending
+signal request_open_tree(node_id: String)
 
 var mask: MaskCanvas
 var shredder: ShredderStation
@@ -17,8 +18,11 @@ var _result_icon: TextureRect
 var _result_title: Label
 var _result_meta: Label
 var _result_desc: Label
+var _result_note_lbl: Label
+var _result_skip_lbl: Label
 var _result_timer: float = 0.0
 var _tier_lbl: Label
+var _tier_hint_lbl: Label
 var _tier_prev: Button
 var _tier_next: Button
 var _pct_bar: ProgressBar
@@ -27,6 +31,7 @@ var _stamp_btn: Button
 var _vault_btn: Button
 var _hint_lbl: Label
 var _audit_lbl: Label
+var _directive_lbl: Label
 var _last_mouse: Vector2 = Vector2.ZERO
 var _t: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -139,6 +144,13 @@ func _build_scene() -> void:
 	_tier_next.pressed.connect(func(): _change_tier(1))
 	add_child(_tier_next)
 
+	_tier_hint_lbl = Label.new()
+	_tier_hint_lbl.position = Vector2(46, 244)
+	_tier_hint_lbl.size = Vector2(260, 22)
+	_tier_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_tier_hint_lbl, Palette.GOLD, 11)
+	add_child(_tier_hint_lbl)
+
 	_stamp_btn = Button.new()
 	_stamp_btn.position = Vector2(46, 480)
 	_stamp_btn.size = Vector2(260, 48)
@@ -165,10 +177,17 @@ func _build_scene() -> void:
 	Palette.style_label(_audit_lbl, Palette.RED_LT, 14, true)
 	add_child(_audit_lbl)
 
+	_directive_lbl = Label.new()
+	_directive_lbl.position = Vector2(330, 114)
+	_directive_lbl.size = Vector2(540, 28)
+	_directive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_directive_lbl, Palette.GOLD, 13)
+	add_child(_directive_lbl)
+
 	# Карточка результата вскрытия (поверх посылки)
 	_result_panel = PanelContainer.new()
-	_result_panel.position = Vector2(390, 240)
-	_result_panel.size = Vector2(420, 210)
+	_result_panel.position = Vector2(390, 228)
+	_result_panel.size = Vector2(420, 246)
 	_result_panel.visible = false
 	_result_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.GOLD, 12, 6))
 	_result_panel.gui_input.connect(func(ev):
@@ -210,6 +229,17 @@ func _build_scene() -> void:
 	Palette.style_label(_result_desc, Palette.PAPER_LT, 14)
 	rv.add_child(_result_desc)
 
+	_result_note_lbl = Label.new()
+	_result_note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result_note_lbl.visible = false
+	Palette.style_label(_result_note_lbl, Palette.MAGENTA, 13)
+	rv.add_child(_result_note_lbl)
+
+	_result_skip_lbl = Label.new()
+	_result_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	Palette.style_label(_result_skip_lbl, Palette.MUTED, 11)
+	rv.add_child(_result_skip_lbl)
+
 	mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
 
 func _change_tier(dir: int) -> void:
@@ -239,12 +269,21 @@ func _on_parcel_opened(res: Dictionary) -> void:
 	if bool(res["match3"]):
 		bonus = " · " + Loc.t("desk_match3")
 	if bool(res.get("golden", false)):
-		bonus += " · GOLD x2.2!"
+		bonus += " · GOLD ×1.75!"
 	_result_meta.text = "[%s]  +%s₮  +%s✦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
 	_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
+	var note_dict: Dictionary = res.get("note", {})
+	if not note_dict.is_empty():
+		var nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"]))
+		_result_note_lbl.text = Loc.tf("result_note_banner", [int(GameState.data["notes"].size()), nt])
+		_result_note_lbl.visible = true
+	else:
+		_result_note_lbl.visible = false
+	_result_skip_lbl.text = Loc.t("result_click_skip")
 	_result_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, rcol, 12, 6))
 	_result_panel.visible = true
-	_result_timer = 1.65
+	var show_longer: bool = (not note_dict.is_empty()) or int(GameState.data.get("opened_count", 0)) == 1
+	_result_timer = 3.4 if show_longer else 1.65
 	_spawn_debris(mask.global_position + mask.size * 0.5, rcol, 24)
 	_add_popup(Vector2(600, 190), "+%s₮" % Palette.fmt_num(float(res["cash"])), Palette.GOLD)
 
@@ -392,13 +431,47 @@ func _process(delta: float) -> void:
 	if not GameState.active_audit.is_empty():
 		var au := GameState.active_audit
 		_audit_lbl.visible = true
+		_directive_lbl.visible = false
 		_audit_lbl.text = "%s · %s" % [
 			Loc.tf("audit_banner", [Loc.pick(au["name_ru"], au["name_en"])]),
 			Loc.tf("audit_timer", [int(ceil(float(au["left"])))]),
 		]
 	else:
 		_audit_lbl.visible = false
+		_directive_lbl.visible = true
+		_directive_lbl.text = _get_directive_text()
+	_update_hint_text()
 	queue_redraw()
+
+func _get_directive_text() -> String:
+	var opened_n: int = int(GameState.data.get("opened_count", 0))
+	if bool(GameState.data.get("vault_unlocked", false)):
+		return Loc.t("dir_breach_vault")
+	if opened_n == 0:
+		return Loc.t("dir_first_pack")
+	if opened_n <= 2 and float(GameState.data.get("ash", 0.0)) < 12.0 and int(GameState.data.get("shred_queue", 0)) > 0:
+		return Loc.t("dir_first_shred")
+	if GameState.data["tree"].size() <= 1 and GameState.has_affordable_upgrade():
+		return Loc.t("dir_buy_upgrade")
+	var ms: Dictionary = GameState.get_next_milestone()
+	var key: String = String(ms["label_key"])
+	var cur_s: String = Palette.fmt_num(float(ms["cur"]))
+	match key:
+		"ms_t2": return Loc.tf("dir_to_tier2", [cur_s])
+		"ms_t3": return Loc.tf("dir_to_tier3", [cur_s])
+		"ms_777": return Loc.tf("dir_to_777", [cur_s])
+		"ms_krsk": return Loc.tf("dir_to_krsk", [cur_s])
+		_: return Loc.tf("dir_to_vault", [Palette.fmt_num(float(GameState.data.get("lifetime_tugriki", 0.0)))])
+
+func _update_hint_text() -> void:
+	if not _smoke_puffs.is_empty():
+		_hint_lbl.text = Loc.t("desk_smoke_hint")
+	elif mask != null and not mask.is_open and not mask.seal_broken and int(GameState.data.get("opened_count", 0)) < 3:
+		_hint_lbl.text = Loc.t("desk_hint_seal")
+	elif mask != null and not mask.is_open and mask.tier == 1:
+		_hint_lbl.text = Loc.t("desk_hint_scratcher")
+	else:
+		_hint_lbl.text = Loc.tf("desk_hint_count", [int(GameState.data.get("opened_count", 0))])
 
 func _refresh() -> void:
 	var cur := int(GameState.data.get("selected_tier", 0))
@@ -407,15 +480,39 @@ func _refresh() -> void:
 	_tier_lbl.text = "%s\n%s" % [Loc.tf("tier_label", [cur + 1]), Loc.pick(pdef["name_ru"], pdef["name_en"])]
 	_tier_prev.disabled = cur <= 0
 	_tier_next.disabled = cur >= max_t
-	var stamp_txt := Loc.t("desk_stamp")
-	if not GameState.active_audit.is_empty() and GameState.active_audit["id"] == "curator_eye" and bool(GameState.active_audit["curator_open"]):
-		stamp_txt += " (!)"
-	elif GameState.pending_gold_receipts > 0:
-		stamp_txt += " (x%d)" % GameState.pending_gold_receipts
-	_stamp_btn.text = stamp_txt
+	var next_tier_nodes: Array = ["", "tier_2", "tier_3", "tier_4", "tier_5", "tier_6"]
+	if max_t >= 5:
+		_tier_hint_lbl.text = Loc.t("tier_maxed_lbl")
+		_tier_hint_lbl.add_theme_color_override("font_color", Palette.CYAN)
+	else:
+		var next_id: String = String(next_tier_nodes[max_t + 1])
+		var ndef: Dictionary = DataRegistry.get_node_def(next_id)
+		if GameState.can_buy_node(next_id):
+			_tier_hint_lbl.text = Loc.t("tier_ready_tree")
+			_tier_hint_lbl.add_theme_color_override("font_color", Palette.TOXIC)
+		else:
+			var ncost: float = float(ndef.get("base", 0.0))
+			_tier_hint_lbl.text = Loc.tf("tier_locked_cost", [Palette.fmt_num(ncost)])
+			_tier_hint_lbl.add_theme_color_override("font_color", Palette.MUTED)
+	var cam_open: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "curator_eye" and bool(GameState.active_audit["curator_open"])
+	var has_rcpt: bool = GameState.pending_gold_receipts > 0
+	var is_jam: bool = GameState.shred_jam_clicks > 0
+	if cam_open:
+		_stamp_btn.text = Loc.t("stamp_cam")
+		Palette.style_button(_stamp_btn, Palette.RED, Palette.GOLD, Palette.WHITE, 12, true)
+	elif has_rcpt:
+		_stamp_btn.text = Loc.tf("stamp_receipt", [GameState.pending_gold_receipts])
+		Palette.style_button(_stamp_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
+	elif is_jam:
+		_stamp_btn.text = Loc.t("stamp_jam")
+		Palette.style_button(_stamp_btn, Palette.BURN_DK, Palette.GOLD, Palette.WHITE, 12, true)
+	else:
+		_stamp_btn.text = Loc.t("stamp_idle")
+		Palette.style_button(_stamp_btn, Palette.CONCRETE_DK, Palette.STEEL, Palette.MUTED, 11, true)
 	_vault_btn.visible = bool(GameState.data.get("vault_unlocked", false))
 	_vault_btn.text = Loc.t("desk_open_vault")
-	_hint_lbl.text = Loc.t("desk_smoke_hint") if not _smoke_puffs.is_empty() else Loc.t("desk_hint")
+	_directive_lbl.text = _get_directive_text()
+	_update_hint_text()
 	if int(GameState.data.get("opened_count", 0)) == 0 and _result_panel.visible:
 		_dismiss_result(true)
 

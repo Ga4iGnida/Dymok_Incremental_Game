@@ -20,6 +20,7 @@ var shred_jam_clicks: int = 0
 var shred_progress: float = 0.0
 var pending_gold_receipts: int = 0
 var pending_perk_choices: Array = []
+var unread_notes: int = 0
 var in_game: bool = false
 var _autosave_cd: float = 15.0
 var _rng := RandomNumberGenerator.new()
@@ -300,13 +301,79 @@ func is_krsk_unlocked() -> bool:
 func add_tugriki(amount: float) -> void:
 	if amount <= 0.0:
 		return
+	var was_slot: bool = is_slot_unlocked()
+	var was_krsk: bool = is_krsk_unlocked()
 	data["tugriki"] = float(data["tugriki"]) + amount
 	data["lifetime_tugriki"] = float(data["lifetime_tugriki"]) + amount
+	if not was_slot and is_slot_unlocked():
+		toast_posted.emit(Loc.t("toast_slot_unlocked"), Palette.GOLD)
+		_grant_story_note("n09")
+	if not was_krsk and is_krsk_unlocked():
+		toast_posted.emit(Loc.t("toast_krsk_unlocked"), Palette.CYAN)
+		_grant_story_note("n13")
 	if not bool(data["vault_unlocked"]) and float(data["lifetime_tugriki"]) >= DataRegistry.GOAL_CLEARANCE:
 		data["vault_unlocked"] = true
 		AudioSynth.play("ending", 1.0, -2.0)
 		toast_posted.emit(Loc.t("desk_vault_ready"), Palette.CYAN)
 		vault_ready.emit()
+
+func mark_notes_read() -> void:
+	if unread_notes != 0:
+		unread_notes = 0
+		state_changed.emit()
+
+func _grant_story_note(note_id: String) -> Dictionary:
+	if data["notes"].has(note_id):
+		return {}
+	var ndef: Dictionary = DataRegistry.get_note_def(note_id)
+	if ndef.is_empty():
+		return {}
+	data["notes"].append(note_id)
+	unread_notes += 1
+	toast_posted.emit(Loc.tf("note_found", [data["notes"].size()]), Palette.MAGENTA)
+	return ndef
+
+func has_affordable_upgrade() -> bool:
+	for n in DataRegistry.TREE_NODES:
+		if can_buy_node(String(n["id"])):
+			return true
+	return false
+
+func get_next_milestone() -> Dictionary:
+	var max_t: int = int(stats.get("max_tier", 0))
+	var label_key: String = "ms_001"
+	var cur: float = float(data.get("lifetime_tugriki", 0.0))
+	var target: float = DataRegistry.GOAL_CLEARANCE
+	if max_t < 1:
+		label_key = "ms_t2"
+		cur = float(data.get("tugriki", 0.0))
+		target = 600.0
+	elif max_t < 2:
+		label_key = "ms_t3"
+		cur = float(data.get("tugriki", 0.0))
+		target = 4500.0
+	elif not is_slot_unlocked():
+		label_key = "ms_777"
+		cur = float(data.get("lifetime_tugriki", 0.0))
+		target = DataRegistry.SLOT_UNLOCK_COST
+	elif max_t < 3:
+		label_key = "ms_t4"
+		cur = float(data.get("tugriki", 0.0))
+		target = 48000.0
+	elif max_t < 4:
+		label_key = "ms_t5"
+		cur = float(data.get("tugriki", 0.0))
+		target = 280000.0
+	elif not is_krsk_unlocked():
+		label_key = "ms_krsk"
+		cur = float(data.get("lifetime_tugriki", 0.0))
+		target = DataRegistry.KRSK_UNLOCK_COST
+	elif max_t < 5:
+		label_key = "ms_t6"
+		cur = float(data.get("tugriki", 0.0))
+		target = 3800000.0
+	var pct: float = clampf(cur / maxf(1.0, target) * 100.0, 0.0, 100.0)
+	return {"label_key": label_key, "cur": cur, "target": target, "pct": pct}
 
 func add_ash(amount: float) -> void:
 	if amount <= 0.0:
@@ -376,6 +443,12 @@ func buy_node(id: String) -> bool:
 		data["selected_tier"] = maxi(int(data["selected_tier"]), 4)
 	elif id == "tier_6":
 		data["selected_tier"] = maxi(int(data["selected_tier"]), 5)
+	elif id == "unlock_slot":
+		toast_posted.emit(Loc.t("toast_slot_unlocked"), Palette.GOLD)
+		_grant_story_note("n09")
+	elif id == "unlock_krsk":
+		toast_posted.emit(Loc.t("toast_krsk_unlocked"), Palette.CYAN)
+		_grant_story_note("n13")
 	recalc_stats()
 	AudioSynth.play("buy", 1.0 + lv * 0.08, -4.0)
 	SaveManager.write_save(data)
@@ -451,9 +524,18 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	# Редкие находки стравливают давление КРСК!
 	if is_krsk_unlocked() and picked_rarity in ["keter", "thaumiel", "redacted"]:
 		data["krsk_pressure"] = maxf(0.0, float(data["krsk_pressure"]) - 10.0)
-	# Секретная записка
-	var note_found := {}
-	if _rng.randf() < float(pdef["note_chance"]) + float(stats["note_bonus"]):
+	# Секретная записка: сюжетные вехи первых минут + случайный добор по порядку
+	var note_found: Dictionary = {}
+	var opened_now: int = int(data["opened_count"])
+	if opened_now == 1:
+		note_found = _grant_story_note("n01")
+	elif opened_now == 5:
+		note_found = _grant_story_note("n02")
+	elif tier == 1 and not data["notes"].has("n03"):
+		note_found = _grant_story_note("n03")
+	elif tier == 2 and not data["notes"].has("n08"):
+		note_found = _grant_story_note("n08")
+	if note_found.is_empty() and _rng.randf() < float(pdef["note_chance"]) + float(stats["note_bonus"]):
 		var missing: Array = []
 		for n in DataRegistry.NOTES:
 			if not data["notes"].has(n["id"]):
@@ -461,6 +543,7 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 		if not missing.is_empty():
 			note_found = missing[0] # по порядку сюжета!
 			data["notes"].append(note_found["id"])
+			unread_notes += 1
 			toast_posted.emit(Loc.tf("note_found", [data["notes"].size()]), Palette.MAGENTA)
 	# Жетон 777
 	var got_token := false
@@ -509,6 +592,8 @@ func process_shred_item(from_auto: bool = false) -> float:
 	var hot_zone_m := 1.5 if (heat_now >= 55.0 and heat_now < 99.0) else 1.0
 	var gain: float = round((4.0 + tier_scale * 5.0) * float(batch) * float(stats["ash_mult"]) * float(syn["ash"]) * buff_m * hot_zone_m)
 	add_ash(gain)
+	if not data["notes"].has("n04") and float(data["ash"]) >= 18.0:
+		_grant_story_note("n04")
 	if is_krsk_unlocked() and float(stats["shred_mist"]) > 0.0:
 		add_mist(0.6 * float(batch) * float(stats["shred_mist"]))
 	var heat_add := (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(batch))
@@ -721,6 +806,7 @@ func trigger_prestige() -> void:
 	active_audit.clear()
 	pending_perk_choices.clear()
 	pending_gold_receipts = 0
+	unread_notes = 0
 	shred_jam_clicks = 0
 	shred_progress = 0.0
 	combo = 1.0
@@ -757,6 +843,7 @@ func import_save(raw: String) -> bool:
 	shred_jam_clicks = int(data.get("shred_jam_clicks", 0))
 	shred_progress = float(data.get("shred_progress", 0.0))
 	pending_gold_receipts = int(data.get("pending_gold_receipts", 0))
+	unread_notes = 0
 	Loc.set_lang(String(data["lang"]))
 	AudioSynth.muted = bool(data["muted"])
 	recalc_stats()
@@ -775,6 +862,7 @@ func wipe_all() -> void:
 	active_audit.clear()
 	pending_perk_choices.clear()
 	pending_gold_receipts = 0
+	unread_notes = 0
 	shred_jam_clicks = 0
 	shred_progress = 0.0
 	combo = 1.0

@@ -197,6 +197,29 @@ func _draw() -> void:
 	# Летящие полоски
 	for s in _strips:
 		draw_rect(Rect2(float(s["x"]), float(s["y"]), 5, float(s["h"])), s["col"])
+	# Скобки горячей зоны 55–89% на шкале ЖАРА (x1.5 Золы!)
+	var hz_x0: float = _heat_bar.position.x + _heat_bar.size.x * 0.55
+	var hz_x1: float = _heat_bar.position.x + _heat_bar.size.x * 0.89
+	var hz_y: float = _heat_bar.position.y - 3.0
+	draw_rect(Rect2(hz_x0, hz_y, hz_x1 - hz_x0, 2.0), Palette.TOXIC)
+	draw_rect(Rect2(hz_x0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
+	draw_rect(Rect2(hz_x1 - 2.0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
+	# Краткая подсказка состояния прямо в корзине
+	var q: int = int(GameState.data.get("shred_queue", 0))
+	var opened_n: int = int(GameState.data.get("opened_count", 0))
+	var is_kkt: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "kkt_audit" and GameState.pending_gold_receipts > 0
+	var b_hint: String = ""
+	var b_col: Color = Palette.MUTED
+	if is_kkt:
+		b_hint = Loc.t("shred_paused_kkt")
+		b_col = Palette.GOLD
+	elif q == 0 and opened_n < 6:
+		b_hint = Loc.t("shred_hint_empty")
+	elif not jammed and heat < 55.0:
+		b_hint = Loc.t("shred_hint_hot")
+		b_col = Palette.TOXIC
+	if b_hint != "":
+		draw_string(Palette.get_ui_font(), Vector2(34, 224), b_hint, HORIZONTAL_ALIGNMENT_CENTER, 202, 11, b_col)
 	# Красная пульсация при зажоре
 	if jammed and int(Time.get_ticks_msec() / 180) % 2 == 0:
 		draw_rect(Rect2(4, 4, w - 8, h - 8), Color(1.0, 0.25, 0.25, 0.28))

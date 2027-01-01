@@ -1,7 +1,14 @@
 class_name KrskStation
 extends Control
 
+signal request_open_tree(node_id: String)
+
+var _lock_panel: PanelContainer
 var _lock_lbl: Label
+var _lock_why: Label
+var _lock_bar: ProgressBar
+var _lock_prog_lbl: Label
+var _lock_tree_btn: Button
 var _rate_lbl: Label
 var _mult_lbl: Label
 var _pres_bar: ProgressBar
@@ -39,14 +46,56 @@ func _build_ui() -> void:
 	Palette.style_label(title, Palette.CYAN, 20, true)
 	add_child(title)
 
+	_lock_panel = PanelContainer.new()
+	_lock_panel.position = Vector2(260, 190)
+	_lock_panel.size = Vector2(760, 320)
+	_lock_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.CYAN, 22, 6))
+	add_child(_lock_panel)
+
+	var lv := VBoxContainer.new()
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	lv.add_theme_constant_override("separation", 14)
+	_lock_panel.add_child(lv)
+
 	_lock_lbl = Label.new()
-	_lock_lbl.position = Vector2(220, 250)
-	_lock_lbl.size = Vector2(840, 170)
 	_lock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lock_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_lock_lbl, Palette.CYAN, 20, true)
-	add_child(_lock_lbl)
+	Palette.style_label(_lock_lbl, Palette.CYAN, 17, true)
+	lv.add_child(_lock_lbl)
+
+	_lock_why = Label.new()
+	_lock_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lock_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_lock_why, Palette.PAPER_LT, 15)
+	lv.add_child(_lock_why)
+
+	_lock_bar = ProgressBar.new()
+	_lock_bar.custom_minimum_size = Vector2(560, 20)
+	_lock_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lock_bar.min_value = 0.0
+	_lock_bar.max_value = 100.0
+	_lock_bar.show_percentage = false
+	var lbg := StyleBoxFlat.new()
+	lbg.bg_color = Palette.BG_DEEP
+	lbg.border_color = Palette.STEEL_LT
+	lbg.set_border_width_all(2)
+	var lfg := StyleBoxFlat.new()
+	lfg.bg_color = Palette.CYAN
+	_lock_bar.add_theme_stylebox_override("background", lbg)
+	_lock_bar.add_theme_stylebox_override("fill", lfg)
+	lv.add_child(_lock_bar)
+
+	_lock_prog_lbl = Label.new()
+	_lock_prog_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_lock_prog_lbl, Palette.CYAN, 14)
+	lv.add_child(_lock_prog_lbl)
+
+	_lock_tree_btn = Button.new()
+	_lock_tree_btn.custom_minimum_size = Vector2(300, 44)
+	_lock_tree_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Palette.style_button(_lock_tree_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, true)
+	_lock_tree_btn.pressed.connect(func(): request_open_tree.emit("unlock_krsk"))
+	lv.add_child(_lock_tree_btn)
 
 	_rate_lbl = Label.new()
 	_rate_lbl.position = Vector2(560, 152)
@@ -137,8 +186,13 @@ func _refresh() -> void:
 	if title != null:
 		title.text = Loc.t("krsk_title")
 	var unlocked := GameState.is_krsk_unlocked()
-	_lock_lbl.visible = not unlocked
+	_lock_panel.visible = not unlocked
 	_lock_lbl.text = Loc.t("krsk_locked_msg")
+	_lock_why.text = Loc.t("krsk_why")
+	_lock_tree_btn.text = Loc.t("btn_open_in_tree")
+	var lt_cash: float = float(GameState.data.get("lifetime_tugriki", 0.0))
+	_lock_bar.value = clampf(lt_cash / DataRegistry.KRSK_UNLOCK_COST * 100.0, 0.0, 100.0)
+	_lock_prog_lbl.text = Loc.tf("lock_progress", [Palette.fmt_num(lt_cash), Palette.fmt_num(DataRegistry.KRSK_UNLOCK_COST)])
 	for c in [_rate_lbl, _mult_lbl, _pres_bar, _btn_vent, _btn_condense, _btn_comp, _btn_valve, _btn_sync, _lore_lbl]:
 		c.visible = unlocked
 	if unlocked:

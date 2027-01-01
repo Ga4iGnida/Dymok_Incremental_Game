@@ -27,6 +27,7 @@ func _run() -> void:
 	_check_save_sanitization()
 	_check_slot_cash_ev()
 	_check_fairness_and_keystones()
+	_check_onboarding_and_story_beats()
 	_check_endings_and_prestige()
 	_simulate_progression()
 
@@ -216,6 +217,52 @@ func _check_fairness_and_keystones() -> void:
 	_gs.data["tree"]["k_key"] = 1
 	_gs.recalc_stats()
 	_assert(absf(float(_gs.stats["helper_spd"]) - spd_before * 2.0) < 0.01, "kp_chain multiplies helper_spd by exactly 2.0")
+
+func _check_onboarding_and_story_beats() -> void:
+	_gs.wipe_all()
+	_assert(not _gs.has_affordable_upgrade(), "No upgrade affordable at 0 tugriki")
+	var ms0: Dictionary = _gs.get_next_milestone()
+	_assert(String(ms0["label_key"]) == "ms_t2", "First HUD milestone is ms_t2 (got %s)" % String(ms0["label_key"]))
+
+	# 1st parcel grants n01 and increments unread_notes
+	var r1: Dictionary = _gs.open_parcel(0, false, false, false)
+	var n1: Dictionary = r1.get("note", {})
+	_assert(not n1.is_empty() and String(n1.get("id", "")) == "n01", "1st parcel guarantees story note n01")
+	_assert(int(_gs.unread_notes) == 1, "unread_notes incremented after n01 (got %d)" % int(_gs.unread_notes))
+	_gs.mark_notes_read()
+	_assert(int(_gs.unread_notes) == 0, "mark_notes_read clears unread badge")
+
+	# Parcels 2..5 guarantee n02
+	for _i in range(4):
+		_gs.open_parcel(0, false, false, false)
+	_assert(_gs.data["notes"].has("n02"), "5th parcel guarantees story note n02")
+
+	# Affordable upgrade detected after gaining cash
+	_gs.add_tugriki(30.0)
+	_assert(_gs.has_affordable_upgrade(), "has_affordable_upgrade flips true at >=25t")
+
+	# Shredding past 18 ash grants n04
+	_gs.data["shred_queue"] = 20
+	for _j in range(10):
+		if float(_gs.data["ash"]) >= 18.0 and _gs.data["notes"].has("n04"):
+			break
+		_gs.process_shred_item(false)
+	_assert(_gs.data["notes"].has("n04"), "Shredder progression guarantees story note n04")
+
+	# Station unlocks grant n09 (777) and n13 (KRSK) and advance milestone
+	_gs.add_tugriki(DataRegistry.SLOT_UNLOCK_COST)
+	_assert(_gs.is_slot_unlocked() and _gs.data["notes"].has("n09"), "Slot 777 unlock grants n09")
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	_assert(_gs.is_krsk_unlocked() and _gs.data["notes"].has("n13"), "KRSK unlock grants n13")
+	var ms1: Dictionary = _gs.get_next_milestone()
+	_assert(String(ms1["label_key"]) == "ms_t2", "Milestone tracks lowest unmet tier (ms_t2) after lifetime cash")
+	_gs.data["tree"]["tier_2"] = 1
+	_gs.data["tree"]["tier_3"] = 1
+	_gs.data["tree"]["tier_4"] = 1
+	_gs.data["tree"]["tier_5"] = 1
+	_gs.recalc_stats()
+	var ms2: Dictionary = _gs.get_next_milestone()
+	_assert(String(ms2["label_key"]) == "ms_t6", "Milestone advances to ms_t6 once tiers 2..5 & stations unlocked (got %s)" % String(ms2["label_key"]))
 
 func _check_endings_and_prestige() -> void:
 	_gs.wipe_all()

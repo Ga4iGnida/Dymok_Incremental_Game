@@ -34,14 +34,17 @@ func _ready() -> void:
 
 	_desk = DeskStation.new()
 	_desk.request_ending.connect(func(): _ending.open_ending())
+	_desk.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_desk)
 
 	_slot = SlotStation.new()
 	_slot.visible = false
+	_slot.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_slot)
 
 	_krsk = KrskStation.new()
 	_krsk.visible = false
+	_krsk.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_krsk)
 
 	_tree = SkillTreeView.new()
@@ -172,9 +175,17 @@ func _start_game() -> void:
 	GameState.in_game = true
 	_switch_tab("desk")
 	_trigger_fx(3.0, Palette.GOLD)
+	if int(GameState.data.get("opened_count", 0)) == 0:
+		_show_toast(Loc.t("dir_first_pack"), Palette.GOLD)
+
+func _open_tree_node(node_id: String) -> void:
+	_switch_tab("tree")
+	_tree.focus_node(node_id)
 
 func _switch_tab(tab_id: String) -> void:
 	_cur_tab = tab_id
+	if tab_id == "catalog":
+		GameState.mark_notes_read()
 	_hud.set_active_tab(tab_id)
 	var views := {
 		"desk": _desk,
