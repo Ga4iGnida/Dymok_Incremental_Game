@@ -222,8 +222,8 @@ func _change_tier(dir: int) -> void:
 		_dismiss_result(true)
 		_refresh()
 
-func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool) -> void:
-	GameState.open_parcel(tier, seal_broken, match3)
+func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool) -> void:
+	GameState.open_parcel(tier, seal_broken, match3, is_golden)
 
 func _on_parcel_opened(res: Dictionary) -> void:
 	var obj: Dictionary = res["obj"]
@@ -238,6 +238,8 @@ func _on_parcel_opened(res: Dictionary) -> void:
 	var bonus := ""
 	if bool(res["match3"]):
 		bonus = " · " + Loc.t("desk_match3")
+	if bool(res.get("golden", false)):
+		bonus += " · GOLD x2.2!"
 	_result_meta.text = "[%s]  +%s₮  +%s✦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
 	_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
 	_result_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, rcol, 12, 6))
@@ -405,10 +407,17 @@ func _refresh() -> void:
 	_tier_lbl.text = "%s\n%s" % [Loc.tf("tier_label", [cur + 1]), Loc.pick(pdef["name_ru"], pdef["name_en"])]
 	_tier_prev.disabled = cur <= 0
 	_tier_next.disabled = cur >= max_t
-	_stamp_btn.text = Loc.t("desk_stamp")
+	var stamp_txt := Loc.t("desk_stamp")
+	if not GameState.active_audit.is_empty() and GameState.active_audit["id"] == "curator_eye" and bool(GameState.active_audit["curator_open"]):
+		stamp_txt += " (!)"
+	elif GameState.pending_gold_receipts > 0:
+		stamp_txt += " (x%d)" % GameState.pending_gold_receipts
+	_stamp_btn.text = stamp_txt
 	_vault_btn.visible = bool(GameState.data.get("vault_unlocked", false))
 	_vault_btn.text = Loc.t("desk_open_vault")
 	_hint_lbl.text = Loc.t("desk_smoke_hint") if not _smoke_puffs.is_empty() else Loc.t("desk_hint")
+	if int(GameState.data.get("opened_count", 0)) == 0 and _result_panel.visible:
+		_dismiss_result(true)
 
 func _draw() -> void:
 	var w := size.x

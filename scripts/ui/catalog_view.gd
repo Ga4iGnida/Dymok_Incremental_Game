@@ -5,6 +5,7 @@ var _mode: String = "objects" # "objects" | "notes"
 var _filter: String = "all"
 var _btn_objs: Button
 var _btn_notes: Button
+var _btn_all: Button
 var _grid: GridContainer
 var _notes_list: VBoxContainer
 var _scroll: ScrollContainer
@@ -52,6 +53,8 @@ func _build() -> void:
 		var fb := Button.new()
 		fb.custom_minimum_size = Vector2(96, 36)
 		fb.text = flt.to_upper() if flt != "all" else Loc.t("cat_all")
+		if flt == "all":
+			_btn_all = fb
 		Palette.style_button(fb, Palette.CONCRETE, Palette.RARITY_COLOR.get(flt, Palette.STEEL_LT), Palette.PAPER_LT, 11)
 		fb.pressed.connect(func():
 			_mode = "objects"
@@ -112,6 +115,8 @@ func _refresh() -> void:
 	var notes: Array = GameState.data.get("notes", [])
 	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
 	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
+	if _btn_all != null:
+		_btn_all.text = Loc.t("cat_all")
 	Palette.style_button(_btn_objs, Palette.MAT if _mode == "objects" else Palette.CONCRETE, Palette.GOLD if _mode == "objects" else Palette.STEEL_LT, Palette.WHITE, 13)
 	Palette.style_button(_btn_notes, Palette.MAT if _mode == "notes" else Palette.CONCRETE, Palette.GOLD if _mode == "notes" else Palette.STEEL_LT, Palette.WHITE, 13)
 

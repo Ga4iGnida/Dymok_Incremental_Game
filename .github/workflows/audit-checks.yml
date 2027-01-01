@@ -1,0 +1,29 @@
+name: Audit Checks (Test-Only)
+
+on:
+  push:
+    branches: ["audit/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  audit:
+    name: Headless Progression & Logic Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import & run headless audit script
+        run: |
+          godot --version
+          godot --headless --path . --import --quit
+          godot --headless --path . --script res://tests/run_audit_checks.gd

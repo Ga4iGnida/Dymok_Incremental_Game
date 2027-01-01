@@ -27,6 +27,9 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	data = SaveManager.load_save()
+	shred_jam_clicks = int(data.get("shred_jam_clicks", 0))
+	shred_progress = float(data.get("shred_progress", 0.0))
+	pending_gold_receipts = int(data.get("pending_gold_receipts", 0))
 	Loc.set_lang(String(data.get("lang", "ru")))
 	AudioSynth.muted = bool(data.get("muted", false))
 	recalc_stats()
@@ -78,13 +81,28 @@ func _process(delta: float) -> void:
 	_autosave_cd -= dt
 	if _autosave_cd <= 0.0:
 		_autosave_cd = 15.0
+		_sync_volatile_to_data()
 		SaveManager.write_save(data)
 	if buff_dirty:
 		state_changed.emit()
 
+func _sync_volatile_to_data() -> void:
+	data["shred_jam_clicks"] = clampi(shred_jam_clicks, 0, 3)
+	data["shred_progress"] = clampf(shred_progress, 0.0, 1.0)
+	data["pending_gold_receipts"] = clampi(pending_gold_receipts, 0, 20)
+
 func _complete_shift() -> void:
 	data["shift_time"] = 0.0
+	var opened_now := int(data.get("shift_opened", 0))
+	data["shift_opened"] = 0
+	var tier_scale := 1.0 + float(int(data["selected_tier"])) * 1.9
+	var shift_cash: float = round((18.0 + opened_now * 10.0) * tier_scale * float(stats["cash_mult"]))
+	var shift_ash: float = round((6.0 + opened_now * 3.0) * tier_scale * float(stats["ash_mult"]))
+	if opened_now > 0:
+		add_tugriki(shift_cash)
+		add_ash(shift_ash)
 	data["shift"] = int(data["shift"]) + 1
+	_sync_volatile_to_data()
 	SaveManager.write_save(data)
 	# Каждую 3-ю смену (и начиная с 3-й) запускаем Инцидент ОУС
 	var s := int(data["shift"])
@@ -106,7 +124,8 @@ func _complete_shift() -> void:
 		toast_posted.emit(Loc.tf("audit_banner", [Loc.pick(def["name_ru"], def["name_en"])]), Palette.BURN)
 		audit_started.emit(active_audit)
 	else:
-		toast_posted.emit(Loc.tf("hud_shift", [s]), Palette.GOLD)
+		var bonus_txt := (" (+%s₮ +%s✦)" % [Palette.fmt_num(shift_cash), Palette.fmt_num(shift_ash)]) if opened_now > 0 else ""
+		toast_posted.emit(Loc.tf("hud_shift", [s]) + bonus_txt, Palette.GOLD)
 	state_changed.emit()
 
 func _finish_audit() -> void:
@@ -160,8 +179,9 @@ func get_krsk_mist_rate() -> float:
 	if not is_krsk_unlocked():
 		return 0.0
 	var comp := int(data["krsk_comp_lv"])
-	var base := 0.45 + comp * 0.55
-	var pressure_bonus := 1.0 + (float(data["krsk_pressure"]) / 100.0) * 0.65
+	var base := 0.50 + comp * 0.60
+	var p := float(data["krsk_pressure"])
+	var pressure_bonus := 1.0 + (p / 100.0) * 0.85 + (0.35 if p >= 75.0 else 0.0)
 	return base * pressure_bonus * float(stats["mist_mult"])
 
 func get_krsk_synergy() -> Dictionary:
@@ -193,6 +213,7 @@ func recalc_stats() -> void:
 		"token_chance": 0.07,
 		"fine_cut": 0.0,
 		"shred_speed": 1.0,
+		"shred_batch": 1.0,
 		"shred_cool": 0.0,
 		"jam_bonus": 0.0,
 		"shred_mist": 0.0,
@@ -222,7 +243,7 @@ func recalc_stats() -> void:
 				s["max_tier"] = maxi(int(s["max_tier"]), int(eff[k]))
 			elif k in ["radius", "power", "combo_keep", "open_cut", "cash_pct", "ash_pct", "dup_pct", "mist_pct",
 				"luck", "seal_bonus", "seal_cash", "match3_chance", "note_bonus", "token_chance",
-				"fine_cut", "shred_cool", "jam_bonus", "shred_mist", "slot_luck", "slot_cost_cut",
+				"fine_cut", "shred_batch", "shred_cool", "jam_bonus", "shred_mist", "slot_luck", "slot_cost_cut",
 				"slot_dur", "beetle", "intern", "cyclone", "krsk_slow", "krsk_auto",
 				"kp_biysk", "kp_dark", "kp_don", "kp_chain"]:
 				s[k] = float(s[k]) + float(eff[k]) * float(lv)
@@ -239,6 +260,8 @@ func recalc_stats() -> void:
 	if float(s["kp_biysk"]) > 0.0:
 		s["power"] = float(s["power"]) * 2.0
 		s["combo_keep"] = maxf(1.2, float(s["combo_keep"]) - 0.5)
+	if float(s["kp_chain"]) > 0.0:
+		s["helper_spd"] = float(s["helper_spd"]) * 2.0
 	s["cash_mult"] = (1.0 + float(s["cash_pct"])) * pres_mult
 	s["ash_mult"] = (1.0 + float(s["ash_pct"])) * pres_mult
 	s["mist_mult"] = (1.0 + float(s["mist_pct"])) * pres_mult
@@ -263,8 +286,9 @@ func get_scratch_radius() -> float:
 		r += 5.0
 	return r
 
-func bump_combo(amount: float = 0.06) -> void:
-	combo = minf(5.0, combo + amount)
+func bump_combo(amount: float = 0.03) -> void:
+	var cap := 3.5 + (0.75 if float(stats.get("combo_keep", 2.4)) >= 3.2 else 0.0)
+	combo = minf(cap, combo + amount)
 	combo_timer = float(stats.get("combo_keep", 2.4))
 
 func is_slot_unlocked() -> bool:
@@ -358,7 +382,7 @@ func buy_node(id: String) -> bool:
 	state_changed.emit()
 	return true
 
-func open_parcel(tier: int, seal_broken: bool, match3: bool) -> Dictionary:
+func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = false) -> Dictionary:
 	var pdef := DataRegistry.get_parcel(tier)
 	var luck_mult := 1.0 + float(stats["luck"])
 	if active_buffs.has("magnet") or active_buffs.has("veil"):
@@ -404,16 +428,19 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool) -> Dictionary:
 		cash_mult *= 1.3 + float(stats["seal_cash"])
 	if match3:
 		cash_mult *= 3.0
+	if is_golden:
+		cash_mult *= 2.2
 	if float(stats["kp_dark"]) > 0.0 and picked_rarity in ["keter", "thaumiel", "redacted"]:
 		cash_mult *= 1.5
 	var cash: float = round(float(pdef["base_cash"]) * float(obj["val"]) * cash_mult)
 	if not is_new:
 		cash = round(cash * (1.0 + float(stats["dup_pct"]) * 0.4))
-	var ash_gain: float = round(float(pdef["base_ash"]) * float(obj["ash"]) * 0.35 * float(stats["ash_mult"]) * float(syn["ash"]))
+	var ash_gain: float = round(float(pdef["base_ash"]) * float(obj["ash"]) * (0.7 if is_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]))
 
 	add_tugriki(cash)
 	add_ash(ash_gain)
 	data["opened_count"] = int(data["opened_count"]) + 1
+	data["shift_opened"] = int(data.get("shift_opened", 0)) + 1
 	# Мусор / дубликаты в шредер
 	var queue_add := 1 if is_new else 2
 	if not active_audit.is_empty() and active_audit["id"] == "kkt_audit" and _rng.randf() < 0.25:
@@ -450,6 +477,7 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool) -> Dictionary:
 		"note": note_found,
 		"match3": match3,
 		"seal_broken": seal_broken,
+		"golden": is_golden,
 		"token": got_token,
 	}
 	AudioSynth.play_open(picked_rarity)
@@ -461,28 +489,32 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool) -> Dictionary:
 	state_changed.emit()
 	return res
 
-func process_shred_item() -> float:
+func process_shred_item(from_auto: bool = false) -> float:
 	if int(data["shred_queue"]) <= 0:
 		return 0.0
 	if pending_gold_receipts > 0 and not active_audit.is_empty() and active_audit["id"] == "kkt_audit":
-		# Во время ревизии ККТ случайный золотой чек даёт штраф, если не штампанул!
-		if _rng.randf() < 0.35:
-			pending_gold_receipts = maxi(0, pending_gold_receipts - 1)
-			apply_fine(0.04)
+		if from_auto:
+			# Авто-лоток не штрафует игрока втихаря — ждёт ручного штампа!
 			return 0.0
-	data["shred_queue"] = maxi(0, int(data["shred_queue"]) - 1)
+		pending_gold_receipts = maxi(0, pending_gold_receipts - 1)
+		apply_fine(0.05)
+		return 0.0
+	var batch := mini(int(data["shred_queue"]), maxi(1, int(stats.get("shred_batch", 1.0))))
+	data["shred_queue"] = maxi(0, int(data["shred_queue"]) - batch)
 	var tier_scale := 1.0 + float(int(data["selected_tier"])) * 1.45
 	var syn := get_krsk_synergy()
 	var buff_m := 2.5 if (active_buffs.has("hot") or active_buffs.has("veil")) else 1.0
-	var gain: float = round((4.0 + tier_scale * 5.0) * float(stats["ash_mult"]) * float(syn["ash"]) * buff_m)
+	var heat_now := float(data["shred_heat"])
+	var hot_zone_m := 1.5 if (heat_now >= 55.0 and heat_now < 99.0) else 1.0
+	var gain: float = round((4.0 + tier_scale * 5.0) * float(batch) * float(stats["ash_mult"]) * float(syn["ash"]) * buff_m * hot_zone_m)
 	add_ash(gain)
 	if is_krsk_unlocked() and float(stats["shred_mist"]) > 0.0:
-		add_mist(0.6 * float(stats["shred_mist"]))
-	var heat_add := (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5)
+		add_mist(0.6 * float(batch) * float(stats["shred_mist"]))
+	var heat_add := (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(batch))
 	heat_add *= (1.0 - float(stats["shred_cool"]))
 	if active_buffs.has("hot"):
 		heat_add *= 0.65
-	data["shred_heat"] = clampf(float(data["shred_heat"]) + heat_add, 0.0, 100.0)
+	data["shred_heat"] = clampf(heat_now + heat_add, 0.0, 100.0)
 	if float(data["shred_heat"]) >= 100.0:
 		shred_jam_clicks = 3
 		AudioSynth.play("jam", 1.0, -3.0)
@@ -535,11 +567,12 @@ func stamp_action() -> void:
 		slam_unjam()
 
 func spin_slot_cost() -> float:
-	var base := maxf(120.0, round(float(data["lifetime_tugriki"]) * 0.04))
-	base = minf(base, 12000.0)
+	var base := maxf(250.0, round(float(data["lifetime_tugriki"]) * 0.035))
+	base = minf(base, 85000.0)
 	return round(base * (1.0 - float(stats["slot_cost_cut"])))
 
-func resolve_slot_spin(reels: Array) -> Dictionary:
+func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
+	var bet := locked_bet if locked_bet > 0.0 else spin_slot_cost()
 	data["slot_spins"] = int(data["slot_spins"]) + 1
 	var dur_mult := 1.0 + float(stats["slot_dur"])
 	var syn := get_krsk_synergy()
@@ -552,16 +585,17 @@ func resolve_slot_spin(reels: Array) -> Dictionary:
 		if s0 == 5:
 			outcome = "jackpot"
 			data["slot_jackpots"] = int(data["slot_jackpots"]) + 1
-			active_buffs["veil"] = 28.0 * dur_mult
-			add_tugriki(round(spin_slot_cost() * 14.0 * float(syn["slot"])))
-			add_ash(round(220.0 * float(stats["ash_mult"]) * float(syn["slot"])))
+			active_buffs["veil"] = 26.0 * dur_mult
+			add_tugriki(round(bet * 7.5))
+			add_ash(round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"])))
 			AudioSynth.play("slot_jackpot", 1.0, -2.0)
 			screen_fx.emit(9.0, Palette.GOLD)
 			msg = Loc.t("slot_jackpot")
 		elif s0 == 0:
 			outcome = "triple"
-			add_tugriki(round(spin_slot_cost() * 6.5 * float(syn["slot"])))
-			msg = "+%s₮!" % Palette.fmt_num(spin_slot_cost() * 6.5 * float(syn["slot"]))
+			var win_c := round(bet * 3.8)
+			add_tugriki(win_c)
+			msg = "+%s₮!" % Palette.fmt_num(win_c)
 			AudioSynth.play("slot_win", 1.0, -3.0)
 		elif s0 == 1:
 			outcome = "triple"
@@ -592,7 +626,7 @@ func resolve_slot_spin(reels: Array) -> Dictionary:
 		outcome = "pair"
 		var match_sym := s0 if (s0 == s1 or s0 == s2) else s1
 		if match_sym == 0:
-			add_tugriki(round(spin_slot_cost() * 2.1 * float(syn["slot"])))
+			add_tugriki(round(bet * 1.15))
 		elif match_sym == 1:
 			add_ash(round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"])))
 		elif match_sym == 2:
@@ -634,9 +668,9 @@ func krsk_condense() -> float:
 
 func krsk_upgrade_cost(kind: String) -> float:
 	match kind:
-		"comp": return round(18000.0 * pow(2.1, float(int(data["krsk_comp_lv"]))))
-		"valve": return round(140.0 * pow(2.2, float(int(data["krsk_valve_lv"]))))
-		"sync": return round(8.0 * pow(2.15, float(int(data["krsk_sync_lv"]))))
+		"comp": return round(120000.0 * pow(2.3, float(int(data["krsk_comp_lv"]))))
+		"valve": return round(280.0 * pow(2.4, float(int(data["krsk_valve_lv"]))))
+		"sync": return round(12.0 * pow(2.25, float(int(data["krsk_sync_lv"]))))
 	return 999999.0
 
 func krsk_buy(kind: String) -> bool:
@@ -687,9 +721,11 @@ func trigger_prestige() -> void:
 	pending_perk_choices.clear()
 	pending_gold_receipts = 0
 	shred_jam_clicks = 0
+	shred_progress = 0.0
 	combo = 1.0
 	combo_timer = 0.0
 	recalc_stats()
+	_sync_volatile_to_data()
 	SaveManager.write_save(data)
 	AudioSynth.play("slot_jackpot", 1.0, -3.0)
 	state_changed.emit()
@@ -709,6 +745,7 @@ func toggle_mute() -> void:
 	state_changed.emit()
 
 func save_now() -> void:
+	_sync_volatile_to_data()
 	SaveManager.write_save(data)
 
 func import_save(raw: String) -> bool:
@@ -716,9 +753,13 @@ func import_save(raw: String) -> bool:
 	if parsed.is_empty():
 		return false
 	data = parsed
+	shred_jam_clicks = int(data.get("shred_jam_clicks", 0))
+	shred_progress = float(data.get("shred_progress", 0.0))
+	pending_gold_receipts = int(data.get("pending_gold_receipts", 0))
 	Loc.set_lang(String(data["lang"]))
 	AudioSynth.muted = bool(data["muted"])
 	recalc_stats()
+	_sync_volatile_to_data()
 	SaveManager.write_save(data)
 	lang_changed.emit()
 	state_changed.emit()
@@ -734,6 +775,7 @@ func wipe_all() -> void:
 	pending_perk_choices.clear()
 	pending_gold_receipts = 0
 	shred_jam_clicks = 0
+	shred_progress = 0.0
 	combo = 1.0
 	combo_timer = 0.0
 	recalc_stats()

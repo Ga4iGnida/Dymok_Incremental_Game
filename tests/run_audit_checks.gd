@@ -1,0 +1,310 @@
+extends SceneTree
+
+# Reproducible headless audit script — runs in GitHub Actions CI only (not run locally).
+var _failures: Array[String] = []
+var _gs: Node
+var _sm: Node
+
+func _init() -> void:
+	call_deferred("_run")
+
+func _assert(cond: bool, msg: String) -> void:
+	if not cond:
+		_failures.append(msg)
+		printerr("FAIL: ", msg)
+	else:
+		print("PASS: ", msg)
+
+func _run() -> void:
+	_gs = root.get_node_or_null("GameState")
+	_sm = root.get_node_or_null("SaveManager")
+	if _gs == null or _sm == null:
+		printerr("FATAL: Autoloads missing")
+		quit(2)
+		return
+	_check_data_integrity()
+	_check_tree_graph()
+	_check_save_sanitization()
+	_check_slot_cash_ev()
+	_check_fairness_and_keystones()
+	_check_endings_and_prestige()
+	_simulate_progression()
+
+	print("=== AUDIT SUMMARY ===")
+	if _failures.is_empty():
+		print("ALL CHECKS PASSED (0 failures)")
+		quit(0)
+	else:
+		printerr("FAILED: %d check(s)" % _failures.size())
+		quit(1)
+
+func _check_data_integrity() -> void:
+	_assert(DataRegistry.PARCELS.size() == 6, "6 parcel tiers defined")
+	_assert(DataRegistry.OBJECTS.size() == 40, "40 SCP objects defined (got %d)" % DataRegistry.OBJECTS.size())
+	_assert(DataRegistry.NOTES.size() == 18, "18 secret notes defined (got %d)" % DataRegistry.NOTES.size())
+	_assert(DataRegistry.TREE_NODES.size() == 48, "48 tree nodes defined (got %d)" % DataRegistry.TREE_NODES.size())
+	_assert(DataRegistry.PERKS.size() == 12, "12 perks defined")
+	_assert(DataRegistry.AUDITS.size() == 4, "4 OUS audits defined")
+
+	var obj_ids: Dictionary = {}
+	var bad_obj := 0
+	for o in DataRegistry.OBJECTS:
+		var oid := String(o["id"])
+		if obj_ids.has(oid) or String(o["name_ru"]) == "" or String(o["name_en"]) == "" or String(o["desc_ru"]) == "" or String(o["desc_en"]) == "" or not Palette.RARITY_COLOR.has(o["rarity"]):
+			bad_obj += 1
+		obj_ids[oid] = true
+	_assert(bad_obj == 0, "All 40 SCP objects unique, bilingual, valid rarity")
+
+	var note_ids: Dictionary = {}
+	var bad_notes := 0
+	for n in DataRegistry.NOTES:
+		var nid := String(n["id"])
+		if note_ids.has(nid) or String(n["ru"]) == "" or String(n["en"]) == "":
+			bad_notes += 1
+		note_ids[nid] = true
+	_assert(bad_notes == 0, "All 18 notes unique and bilingual")
+
+	var bad_loc := 0
+	for k in Loc.STRINGS.keys():
+		var e: Dictionary = Loc.STRINGS[k]
+		if String(e.get("ru", "")) == "" or String(e.get("en", "")) == "":
+			bad_loc += 1
+	_assert(bad_loc == 0, "All Loc keys non-empty in RU and EN (%d keys)" % Loc.STRINGS.size())
+
+func _check_tree_graph() -> void:
+	var by_id: Dictionary = {}
+	for n in DataRegistry.TREE_NODES:
+		var nid := String(n["id"])
+		_assert(not by_id.has(nid), "Unique tree node: " + nid)
+		by_id[nid] = n
+	var bad_req := 0
+	for n in DataRegistry.TREE_NODES:
+		for rid in n["req"]:
+			if not by_id.has(String(rid)):
+				bad_req += 1
+				printerr("Missing req '%s' on node '%s'" % [rid, n["id"]])
+	_assert(bad_req == 0, "All tree node prerequisites exist")
+
+	# BFS reachability from hub_147
+	var unlocked: Dictionary = {"hub_147": true}
+	var changed := true
+	while changed:
+		changed = false
+		for n in DataRegistry.TREE_NODES:
+			var nid := String(n["id"])
+			if unlocked.has(nid):
+				continue
+			var ok := true
+			for rid in n["req"]:
+				if not unlocked.has(String(rid)):
+					ok = false
+					break
+			if ok:
+				unlocked[nid] = true
+				changed = true
+	_assert(unlocked.size() == DataRegistry.TREE_NODES.size(), "All 48 tree nodes reachable from hub_147 (%d/%d)" % [unlocked.size(), DataRegistry.TREE_NODES.size()])
+
+func _check_save_sanitization() -> void:
+	_gs.wipe_all()
+	_assert(not _gs.import_save("{broken json"), "Corrupt JSON rejected cleanly")
+	var malicious := JSON.stringify({
+		"tree": {"hub_147": 99, "d_rad1": 9999, "d_pow1": -5, "fake_node": 10},
+		"tugriki": -500,
+		"lifetime_tugriki": 1234.5,
+		"catalog": {"dym_002": 999999999, "dym_003": -2, "not_real": 5},
+		"notes": ["n01", "n01", "bogus"],
+		"perks": ["p_nail", "p_nail", "bogus"],
+		"ending_seen": "zzz",
+		"shred_jam_clicks": 99,
+		"pending_gold_receipts": 99,
+		"shred_progress": 5.5,
+		"krsk_pressure": 999,
+		"prestige": 5000,
+		"lang": "de",
+	})
+	_assert(_gs.import_save(malicious), "Sanitized malicious JSON imported without crash")
+	var d: Dictionary = _gs.data
+	_assert(int(d["tree"]["hub_147"]) == 1, "hub_147 clamped to 1")
+	_assert(int(d["tree"]["d_rad1"]) == 5, "d_rad1 clamped to max_lv=5")
+	_assert(int(d["tree"]["d_pow1"]) == 0, "d_pow1 negative clamped to 0")
+	_assert(not d["tree"].has("fake_node"), "Unknown tree node stripped")
+	_assert(float(d["tugriki"]) == 0.0, "Negative tugriki clamped to 0")
+	_assert(int(d["catalog"].get("dym_002", 0)) == 999999 and not d["catalog"].has("not_real"), "Catalog clamped & unknown stripped")
+	_assert(d["notes"].size() == 1 and d["notes"][0] == "n01", "Notes deduplicated & filtered")
+	_assert(d["perks"].size() == 1 and d["perks"][0] == "p_nail", "Perks deduplicated & filtered")
+	_assert(String(d["ending_seen"]) == "", "Invalid ending_seen cleared")
+	_assert(int(_gs.shred_jam_clicks) == 3 and float(_gs.shred_progress) == 1.0 and int(_gs.pending_gold_receipts) == 20, "Volatile shredder state persisted & clamped")
+	_assert(float(d["krsk_pressure"]) == 100.0 and int(d["prestige"]) == 999 and String(d["lang"]) == "ru", "Bounds & lang fallback enforced")
+
+func _check_slot_cash_ev() -> void:
+	for case_info in [{"name": "base", "luck": 0.0}, {"name": "max_luck", "luck": 0.36}]:
+		var luck: float = float(case_info["luck"])
+		var w := [24.0, 22.0, 16.0, 14.0, 12.0, 7.0 + luck * 14.0]
+		var total := 0.0
+		for v in w:
+			total += float(v)
+		var cheat_p := 0.08 + luck * 0.14
+		var cash_ev := 0.0
+		for a in range(6):
+			for b in range(6):
+				var p_ab := (float(w[a]) / total) * (float(w[b]) / total)
+				for c in range(6):
+					var p_c := float(w[c]) / total
+					if a == b:
+						if c == a:
+							p_c = p_c + (1.0 - p_c) * cheat_p
+						else:
+							p_c = p_c * (1.0 - cheat_p)
+					var p := p_ab * p_c
+					var mult := 0.0
+					if a == b and b == c:
+						if a == 5: mult = 7.5
+						elif a == 0: mult = 3.8
+					elif a == b or b == c or a == c:
+						var ms := a if (a == b or a == c) else b
+						if ms == 0: mult = 1.15
+					cash_ev += p * mult
+		print("INFO: Slot 777 Cash EV (%s, luck=%.2f) = %.3f x bet" % [case_info["name"], luck, cash_ev])
+		_assert(cash_ev < 1.0, "Slot 777 Cash EV < 1.0 (%s: %.3f)" % [case_info["name"], cash_ev])
+
+func _check_fairness_and_keystones() -> void:
+	_gs.wipe_all()
+	_gs.data["shred_queue"] = 5
+	_gs.data["tugriki"] = 1000.0
+	_gs.active_audit = {"id": "kkt_audit", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 20.0, "curator_open": false, "curator_cd": 5.0}
+	_gs.pending_gold_receipts = 2
+	var before_cash := float(_gs.data["tugriki"])
+	var auto_gain := float(_gs.process_shred_item(true))
+	_assert(auto_gain == 0.0 and float(_gs.data["tugriki"]) == before_cash and int(_gs.pending_gold_receipts) == 2, "Auto-shred never unfairly auto-fines during KKT audit")
+	_gs.stamp_action()
+	_assert(int(_gs.pending_gold_receipts) == 1 and float(_gs.data["tugriki"]) > before_cash, "Stamp clears gold receipt and pays bonus")
+
+	# Curator Eye clear
+	_gs.active_audit = {"id": "curator_eye", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 20.0, "curator_open": true, "curator_cd": 3.0}
+	var ash0 := float(_gs.data["ash"])
+	_gs.stamp_action()
+	_assert(not bool(_gs.active_audit["curator_open"]) and float(_gs.data["ash"]) > ash0, "Stamp clears Curator Eye and pays Ash")
+
+	# Verify s_auto_jam (shred_batch) & kp_chain (helper_spd x2)
+	_gs.data["tree"]["s_auto_jam"] = 2
+	_gs.data["tree"]["h_b_spd"] = 4
+	_gs.recalc_stats()
+	var spd_before := float(_gs.stats["helper_spd"])
+	_assert(int(_gs.stats["shred_batch"]) == 3, "s_auto_jam increases shred_batch (got %d)" % int(_gs.stats["shred_batch"]))
+	_gs.data["tree"]["k_key"] = 1
+	_gs.recalc_stats()
+	_assert(absf(float(_gs.stats["helper_spd"]) - spd_before * 2.0) < 0.01, "kp_chain multiplies helper_spd by exactly 2.0")
+
+func _check_endings_and_prestige() -> void:
+	_gs.wipe_all()
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+	_assert(bool(_gs.data["vault_unlocked"]), "Vault 001 unlocks at GOAL_CLEARANCE")
+	_gs.data["notes"].append("n01")
+	_gs.choose_ending("a")
+	_assert(String(_gs.data["ending_seen"]) == "a" and _gs.data["catalog"].has("dym_001"), "Ending A recorded and dym_001 logged")
+	_gs.choose_ending("b")
+	_assert(String(_gs.data["ending_seen"]) == "b", "Ending B reachable too")
+	_gs.shred_jam_clicks = 2
+	_gs.shred_progress = 0.7
+	_gs.trigger_prestige()
+	_assert(int(_gs.data["prestige"]) == 1 and float(_gs.data["tugriki"]) == 0.0 and not bool(_gs.data["vault_unlocked"]), "Prestige resets run and bumps prestige")
+	_assert(_gs.data["catalog"].has("dym_001") and _gs.data["notes"].has("n01"), "Prestige preserves catalog & notes")
+	_assert(int(_gs.shred_jam_clicks) == 0 and float(_gs.shred_progress) == 0.0, "Prestige resets volatile shredder state")
+	_assert(absf(_gs.get_prestige_mult() - 1.65) < 0.001, "Prestige multiplier is 1.65x on cycle 1")
+
+func _simulate_progression() -> void:
+	_gs.wipe_all()
+	_gs.in_game = true
+	var milestones: Dictionary = {}
+	var sim_time := 0.0
+	var dt_parcel := 4.5
+	var next_parcel := 0.0
+	var shred_acc := 0.0
+	var max_sim := 180.0 * 60.0 # 180 min ceiling
+
+	while sim_time < max_sim and not bool(_gs.data["vault_unlocked"]):
+		var step := 1.0
+		sim_time += step
+		_gs.data["shift_time"] = float(_gs.data["shift_time"]) + step
+		if float(_gs.data["shift_time"]) >= DataRegistry.SHIFT_DURATION:
+			_gs._complete_shift()
+			if not _gs.pending_perk_choices.is_empty():
+				_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
+		if not _gs.active_audit.is_empty():
+			_gs.active_audit["left"] = float(_gs.active_audit["left"]) - step
+			if _gs.active_audit["id"] == "curator_eye" and bool(_gs.active_audit["curator_open"]):
+				_gs.stamp_action()
+			if float(_gs.active_audit["left"]) <= 0.0:
+				_gs._finish_audit()
+				if not _gs.pending_perk_choices.is_empty():
+					_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
+
+		# Active parcel opening (~4.5s early down to ~2.4s with upgrades/helpers)
+		var spd := 1.0 + float(_gs.stats["beetle"]) * 0.12 + (float(_gs.stats["power"]) - 1.0) * 0.18 + float(_gs.stats["radius"] - 11.0) * 0.03
+		dt_parcel = clampf(4.8 / maxf(1.0, spd), 2.1, 4.8)
+		next_parcel -= step
+		if next_parcel <= 0.0:
+			next_parcel = dt_parcel
+			var t := int(_gs.data["selected_tier"])
+			var seal := float(_gs.stats["seal_bonus"]) > 0.0 or t >= 2
+			var m3 := t == 1 and fmod(sim_time, 17.0) < 4.5
+			var gold := t >= 1 and fmod(sim_time, 23.0) < 4.0
+			_gs.combo = minf(3.2, 1.3 + float(_gs.stats["combo_keep"] - 2.0) * 0.45)
+			_gs.open_parcel(t, seal, m3, gold)
+
+		# Shredder active/auto
+		shred_acc += step * (0.45 * float(_gs.stats["shred_speed"]))
+		while shred_acc >= 1.0 and int(_gs.data["shred_queue"]) > 0:
+			shred_acc -= 1.0
+			if int(_gs.shred_jam_clicks) > 0:
+				while int(_gs.shred_jam_clicks) > 0:
+					_gs.slam_unjam()
+			else:
+				_gs.process_shred_item(false)
+		if int(_gs.shred_jam_clicks) <= 0:
+			_gs.data["shred_heat"] = maxf(0.0, float(_gs.data["shred_heat"]) - 9.0 * step)
+
+		# KRSK ticking + smart player vents at 85%
+		if _gs.is_krsk_unlocked():
+			_gs._step_krsk(step)
+			if float(_gs.data["krsk_pressure"]) >= 82.0:
+				_gs.krsk_condense()
+			_gs.krsk_buy("comp")
+			_gs.krsk_buy("valve")
+			_gs.krsk_buy("sync")
+
+		# Greedy tree upgrades (prioritize unlock nodes!)
+		for n in DataRegistry.TREE_NODES:
+			var nid := String(n["id"])
+			if _gs.can_buy_node(nid) and (nid.begins_with("tier_") or nid.begins_with("unlock_") or bool(n.get("keystone", false))):
+				_gs.buy_node(nid)
+		for n in DataRegistry.TREE_NODES:
+			var nid := String(n["id"])
+			if _gs.can_buy_node(nid):
+				_gs.buy_node(nid)
+
+		# Record milestones
+		var mins := sim_time / 60.0
+		var mt := int(_gs.stats["max_tier"])
+		if mt >= 1 and not milestones.has("tier_2"): milestones["tier_2"] = mins
+		if mt >= 2 and not milestones.has("tier_3"): milestones["tier_3"] = mins
+		if _gs.is_slot_unlocked() and not milestones.has("slot_777"): milestones["slot_777"] = mins
+		if mt >= 3 and not milestones.has("tier_4"): milestones["tier_4"] = mins
+		if mt >= 4 and not milestones.has("tier_5"): milestones["tier_5"] = mins
+		if _gs.is_krsk_unlocked() and not milestones.has("krsk"): milestones["krsk"] = mins
+		if mt >= 5 and not milestones.has("tier_6"): milestones["tier_6"] = mins
+		if bool(_gs.data["vault_unlocked"]) and not milestones.has("goal"): milestones["goal"] = mins
+
+	print("=== PROGRESSION MILESTONES (active sim, minutes) ===")
+	for k in ["tier_2", "tier_3", "slot_777", "tier_4", "tier_5", "krsk", "tier_6", "goal"]:
+		if milestones.has(k):
+			print("  %-10s : %.1f min" % [k, float(milestones[k])])
+		else:
+			print("  %-10s : NOT REACHED in 180 min" % k)
+	print("  Final lifetime_tugriki: %.0f | shift: %d | opened: %d | objects: %d/40 | notes: %d/18" % [
+		float(_gs.data["lifetime_tugriki"]), int(_gs.data["shift"]), int(_gs.data["opened_count"]),
+		_gs.data["catalog"].size(), _gs.data["notes"].size()
+	])
+	_assert(milestones.has("slot_777") and milestones.has("krsk") and milestones.has("goal"), "All 4 stations + Goal 001 reachable")
+	var goal_min := float(milestones.get("goal", 999.0))
+	_assert(goal_min >= 50.0 and goal_min <= 145.0, "Goal pacing in 50–145 min active window (got %.1f min)" % goal_min)

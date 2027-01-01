@@ -6,6 +6,7 @@ var _spinning: bool = false
 var _reel_timers: Array = [0.0, 0.0, 0.0]
 var _tick_cd: float = 0.0
 var _lever_anim: float = 0.0
+var _locked_bet: float = 0.0
 var _msg_lbl: Label
 var _stats_lbl: Label
 var _buffs_lbl: Label
@@ -91,6 +92,9 @@ func _start_spin(use_token: bool) -> void:
 			AudioSynth.play("error", 1.0, -7.0)
 			return
 		GameState.data["tugriki"] = float(GameState.data["tugriki"]) - cost
+		_locked_bet = cost
+	if use_token:
+		_locked_bet = GameState.spin_slot_cost()
 	_spinning = true
 	_lever_anim = 1.0
 	_reel_timers = [0.65, 1.10, 1.60]
@@ -100,7 +104,7 @@ func _start_spin(use_token: bool) -> void:
 
 func _roll_weighted() -> int:
 	var luck := float(GameState.stats.get("slot_luck", 0.0))
-	var w := [24.0, 22.0, 16.0, 14.0, 12.0, 8.0 + luck * 26.0]
+	var w := [24.0, 22.0, 16.0, 14.0, 12.0, 7.0 + luck * 14.0]
 	var total := 0.0
 	for v in w:
 		total += float(v)
@@ -124,7 +128,7 @@ func _process(delta: float) -> void:
 				if float(_reel_timers[i]) <= 0.0:
 					_reels[i] = _roll_weighted()
 					# Подкрутка удачи: небольшой шанс дотянуть тройку/пару
-					if i == 2 and _reels[0] == _reels[1] and _rng.randf() < (0.14 + float(GameState.stats.get("slot_luck", 0.0)) * 0.4):
+					if i == 2 and _reels[0] == _reels[1] and _rng.randf() < (0.08 + float(GameState.stats.get("slot_luck", 0.0)) * 0.14):
 						_reels[2] = _reels[0]
 					AudioSynth.play("stamp", 0.9 + i * 0.14, -6.0)
 		_tick_cd -= dt
@@ -136,7 +140,7 @@ func _process(delta: float) -> void:
 			AudioSynth.play("slot_tick", 1.0, -11.0)
 		if not any:
 			_spinning = false
-			var res := GameState.resolve_slot_spin(_reels)
+			var res := GameState.resolve_slot_spin(_reels, _locked_bet)
 			_msg_lbl.text = String(res["msg"])
 			_refresh()
 	if GameState.is_slot_unlocked():

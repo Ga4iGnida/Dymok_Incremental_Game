@@ -22,6 +22,10 @@ func default_data() -> Dictionary:
 		"shred_queue": 0,
 		"shred_heat": 0.0,
 		"shred_auto": true,
+		"shred_jam_clicks": 0,
+		"shred_progress": 0.0,
+		"pending_gold_receipts": 0,
+		"shift_opened": 0,
 		"slot_spins": 0,
 		"slot_jackpots": 0,
 		"krsk_pressure": 12.0,
@@ -71,9 +75,60 @@ func sanitize(raw: Dictionary) -> Dictionary:
 			out[k] = val.duplicate(true)
 	if not out["tree"].has("hub_147"):
 		out["tree"]["hub_147"] = 1
+	# Строгая валидация вложенных структур (защита от битых/поддельных сейвов)
+	var clean_tree: Dictionary = {"hub_147": 1}
+	for k in out["tree"].keys():
+		var nid := String(k)
+		var def := DataRegistry.get_node_def(nid)
+		if def.is_empty():
+			continue
+		var lv_raw: Variant = out["tree"][k]
+		if typeof(lv_raw) == TYPE_INT or typeof(lv_raw) == TYPE_FLOAT:
+			clean_tree[nid] = clampi(int(lv_raw), 0, int(def["max_lv"]))
+	clean_tree["hub_147"] = 1
+	out["tree"] = clean_tree
+
+	var clean_cat: Dictionary = {}
+	for k in out["catalog"].keys():
+		var oid := String(k)
+		if DataRegistry.get_object_def(oid).is_empty():
+			continue
+		var c_raw: Variant = out["catalog"][k]
+		if typeof(c_raw) == TYPE_INT or typeof(c_raw) == TYPE_FLOAT:
+			var c_int := clampi(int(c_raw), 1, 999999)
+			clean_cat[oid] = c_int
+	out["catalog"] = clean_cat
+
+	var clean_notes: Array = []
+	for item in out["notes"]:
+		var nid := String(item)
+		if not DataRegistry.get_note_def(nid).is_empty() and not clean_notes.has(nid):
+			clean_notes.append(nid)
+	out["notes"] = clean_notes
+
+	var clean_perks: Array = []
+	for item in out["perks"]:
+		var pid := String(item)
+		if not DataRegistry.get_perk_def(pid).is_empty() and not clean_perks.has(pid):
+			clean_perks.append(pid)
+	out["perks"] = clean_perks
+
+	var es := String(out["ending_seen"])
+	if not (es in ["", "a", "b"]):
+		out["ending_seen"] = ""
 	out["selected_tier"] = clampi(int(out["selected_tier"]), 0, 5)
+	out["prestige"] = clampi(int(out["prestige"]), 0, 999)
+	out["tokens_777"] = clampi(int(out["tokens_777"]), 0, 9999)
+	out["shred_queue"] = clampi(int(out["shred_queue"]), 0, 999)
+	out["shred_jam_clicks"] = clampi(int(out["shred_jam_clicks"]), 0, 3)
+	out["shred_progress"] = clampf(float(out["shred_progress"]), 0.0, 1.0)
+	out["pending_gold_receipts"] = clampi(int(out["pending_gold_receipts"]), 0, 20)
 	out["krsk_pressure"] = clampf(float(out["krsk_pressure"]), 0.0, 100.0)
 	out["shred_heat"] = clampf(float(out["shred_heat"]), 0.0, 100.0)
+	out["krsk_comp_lv"] = clampi(int(out["krsk_comp_lv"]), 0, 50)
+	out["krsk_valve_lv"] = clampi(int(out["krsk_valve_lv"]), 0, 50)
+	out["krsk_sync_lv"] = clampi(int(out["krsk_sync_lv"]), 0, 50)
+	out["shift"] = maxi(1, int(out["shift"]))
 	out["lang"] = "en" if out["lang"] == "en" else "ru"
 	out["version"] = SAVE_VERSION
 	return out

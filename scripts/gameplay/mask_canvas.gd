@@ -1,7 +1,7 @@
 class_name MaskCanvas
 extends Control
 
-signal mask_opened(tier: int, seal_broken: bool, match3: bool)
+signal mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool)
 signal debris_emitted(global_pos: Vector2, col: Color, count: int)
 signal seal_popped(global_pos: Vector2)
 signal progress_changed(pct: float)
@@ -20,6 +20,7 @@ var seal_center: Vector2i = Vector2i(GRID_W / 2, GRID_H / 2)
 var seal_radius: int = 7
 var seal_hp: int = 2
 var seal_broken: bool = false
+var is_golden: bool = false
 var match3_row: Array = [] # [sym0, sym1, sym2]
 var is_match3_win: bool = false
 var is_open: bool = false
@@ -56,6 +57,7 @@ func spawn_parcel(new_tier: int) -> void:
 	is_open = false
 	open_anim = 0.0
 	seal_broken = false
+	is_golden = tier >= 1 and _rng.randf() < 0.16
 	seal_radius = int(pdef.get("seal_radius", 7))
 	seal_hp = maxi(1, int(pdef["hp"]))
 	seal_center = Vector2i(
@@ -65,7 +67,7 @@ func spawn_parcel(new_tier: int) -> void:
 	var c_dk := Color(String(pdef["col_dk"]))
 	var c_mid := Color(String(pdef["col_mid"]))
 	var c_lt := Color(String(pdef["col_lt"]))
-	var c_seal := Color(String(pdef["seal_col"]))
+	var c_seal := Palette.GOLD if is_golden else Color(String(pdef["seal_col"]))
 	var base_h := int(pdef["hp"])
 	var is_scratcher := bool(pdef.get("is_scratcher", false))
 	match3_row.clear()
@@ -245,7 +247,7 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 		var gpos := global_position + Vector2(gx * CELL_PX, gy * CELL_PX)
 		debris_emitted.emit(gpos, sample_col, clampi(dmg / 3 + 1, 1, 6))
 		if not from_helper:
-			GameState.bump_combo(0.015 * minf(dmg, 8))
+			GameState.bump_combo(0.008 * minf(dmg, 8))
 			AudioSynth.play_scratch(int(pdef["material"]), GameState.combo)
 		if hit_seal and not seal_broken:
 			seal_hp -= 1
@@ -313,7 +315,7 @@ func force_open() -> void:
 	hp.fill(0)
 	_rebuild_image()
 	progress_changed.emit(1.0)
-	mask_opened.emit(tier, seal_broken, is_match3_win)
+	mask_opened.emit(tier, seal_broken, is_match3_win, is_golden)
 	queue_redraw()
 
 func _rebuild_image() -> void:
@@ -396,8 +398,8 @@ func _draw() -> void:
 		var f := Palette.get_ui_font()
 		draw_string(f, sp + Vector2(-22, 5), "SCP", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
 
-	# Наружный контур посылки
-	draw_rect(Rect2(0, 0, w, h), Palette.INK, false, 3.0)
+	# Наружный контур посылки (золотая рамка на бонусной посылке!)
+	draw_rect(Rect2(0, 0, w, h), Palette.GOLD if is_golden else Palette.INK, false, 4.0 if is_golden else 3.0)
 
 	# Вспышка при полном вскрытии
 	if is_open and open_anim < 0.35:

@@ -84,7 +84,7 @@ func _on_feed_pressed() -> void:
 	if GameState.shred_jam_clicks > 0:
 		_on_unjam_pressed()
 		return
-	var gained := GameState.process_shred_item()
+	var gained := GameState.process_shred_item(false)
 	if gained > 0.0:
 		_spawn_strips(6, Palette.PAPER_LT)
 		ash_popped.emit(global_position + Vector2(135, 220), gained)
@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 			_roller_phase += dt * (8.0 * speed)
 			if GameState.shred_progress >= 1.0:
 				GameState.shred_progress -= 1.0
-				var g := GameState.process_shred_item()
+				var g := GameState.process_shred_item(true)
 				if g > 0.0:
 					_spawn_strips(5, Palette.PAPER)
 					ash_popped.emit(global_position + Vector2(135, 240), g)
@@ -175,7 +175,8 @@ func _draw() -> void:
 	var heat := float(GameState.data.get("shred_heat", 0.0))
 	draw_rect(Rect2(40, 80, 10, 10), Palette.BURN if heat > 65.0 else Palette.GOLD_DK)
 	draw_rect(Rect2(40, 80, 10, 10), Palette.INK, false, 2.0)
-	draw_string(Palette.get_ui_font(), Vector2(58, 90), Loc.t("shred_heat") + ": %d%%" % int(heat), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.MUTED)
+	var hz := " x1.5!" if (heat >= 55.0 and heat < 99.0 and not jammed) else ""
+	draw_string(Palette.get_ui_font(), Vector2(58, 90), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.TOXIC if hz != "" else Palette.MUTED)
 
 	# Приёмный зев + зубцы валов
 	draw_rect(Rect2(26, 106, 218, 52), Palette.INK)

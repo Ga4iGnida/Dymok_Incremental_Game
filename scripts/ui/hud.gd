@@ -123,6 +123,8 @@ func _refresh() -> void:
 			bg = Palette.BG_DEEP
 		elif tid == "krsk" and not GameState.is_krsk_unlocked():
 			bg = Palette.BG_DEEP
+		elif tid == "desk" and bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == "":
+			brd = Palette.CYAN
 		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 12)
 	_btn_lang.text = "RU" if Loc.lang == "ru" else "EN"
 	_btn_mute.text = "OFF" if AudioSynth.muted else "SFX"
