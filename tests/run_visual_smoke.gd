@@ -142,8 +142,10 @@ func _run() -> void:
 		waited += 0.25
 	_require(int(_gs.data["slot_spins"]) >= 1, "Slot 777 token spin resolves via UI button")
 
+	_gs.data["krsk_pressure"] = 84.0
 	var img_krsk: Image = await _tab("krsk", "11-krsk-ru")
 	_check_region_variety(img_krsk, Rect2(140, 144, 330, 406), 4, "11-krsk tank")
+	_gs.data["krsk_pressure"] = 84.0
 	var mist_before: float = float(_gs.data["mist"])
 	_scene._krsk._btn_condense.pressed.emit()
 	_require(float(_gs.data["mist"]) > mist_before, "KRSK condense button yields Mist")
