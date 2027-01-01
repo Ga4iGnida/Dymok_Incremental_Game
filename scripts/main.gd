@@ -32,7 +32,6 @@ var _rng := RandomNumberGenerator.new()
 
 func _fit_full(c: Control) -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	c.size = Vector2(1280, 720)
 
 func _ready() -> void:
 	_rng.randomize()

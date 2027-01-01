@@ -3,7 +3,8 @@
 [![CI](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/ci.yml/badge.svg)](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/ci.yml)
 [![Deploy Web](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/deploy-pages.yml)
 
-**Браузерная версия (GitHub Pages):** https://ga4ignida.github.io/Dymok_Incremental_Game/  
+**Статус:** Release Candidate **`v1.1.0-rc1`** на ветке `release/dymok-night-intake` (список изменений: [CHANGELOG.md](CHANGELOG.md), лицензии: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).  
+**Браузерная версия (GitHub Pages, `main`):** https://ga4ignida.github.io/Dymok_Incremental_Game/  
 **Релизы (Windows / Linux / Web ZIP):** https://github.com/Ga4iGnida/Dymok_Incremental_Game/releases
 
 Пиксельная **2.5D** сюжетная инкрементальная игра на **Godot 4.7.2** про **свою** мистику вокруг сибирской сети вейп-шопов **«Дым'ОК»** (Новосибирск — *Немировича, 156* ↔ Красноярск — *Взлётка*).  
@@ -28,11 +29,11 @@
 - **ЛКМ (зажать и водить)** — сдирать обёртку, разгонять дым при сквозняке.
 - **`Space`** — удар штампом / прочистка зажора шредера.
 - **`1–6`** — вкладки (`ПРИЁМ`, `777`, `КРСК`, `СХЕМА`, `ОПИСЬ`, `ОПЦ`).
-- **`M`** — звук вкл/выкл · **`L`** — RU/EN · **`Esc`** — вернуться на приёмку.
+- **`M`** — звук вкл/выкл (ползунок громкости `0–100%` и `ТЕСТ` в **`[6] ОПЦ`**) · **`P`** — пауза · **`L`** — RU/EN · **`Esc`** — вернуться на приёмку / пауза.
 
 ## Локальный запуск и сборка (Godot 4.7.2)
 - Логический канвас: **`1280×720`** (`canvas_items`, резко на `1920×1080` и `2560×1440`).
-- Шрифты (SIL OFL, оффлайн): `Pixelify Sans` и `Press Start 2P` в `assets/fonts/`.
+- Шрифты (SIL OFL 1.1, оффлайн): `Pixelify Sans` и `Press Start 2P` в `assets/fonts/` (см. [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 - Проверка импорта:
   ```powershell
   C:\DymokGame\Godot_v4.7.2-stable_win64.exe --headless --path . --import --quit

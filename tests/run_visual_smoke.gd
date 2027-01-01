@@ -136,7 +136,10 @@ func _run() -> void:
 	var img_777: Image = await _tab("777", "10-777-ru")
 	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
 	_scene._slot._btn_tok.pressed.emit()
-	await create_timer(1.85).timeout
+	var waited: float = 0.0
+	while _scene._slot._spinning and waited < 5.0:
+		await create_timer(0.25).timeout
+		waited += 0.25
 	_require(int(_gs.data["slot_spins"]) >= 1, "Slot 777 token spin resolves via UI button")
 
 	var img_krsk: Image = await _tab("krsk", "11-krsk-ru")

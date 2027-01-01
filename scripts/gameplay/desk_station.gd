@@ -677,10 +677,10 @@ func _draw() -> void:
 		draw_string(f, pp + Vector2(2, 2), String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, a))
 		draw_string(f, pp, String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(c.r, c.g, c.b, a))
 
-	# 9. Активные баффы 777 / КРСК прямо на столе
+	# 9. Активные баффы 777 / КРСК прямо над шредером
 	if not GameState.active_buffs.is_empty():
-		var bx := 968.0
-		var by := 148.0
+		var bx := 950.0
+		var by := 134.0
 		var ui_f := Palette.get_ui_font()
 		for bk in GameState.active_buffs.keys():
 			var bkey := String(bk)
@@ -704,10 +704,10 @@ func _draw() -> void:
 				bcol = Palette.TOXIC
 			else:
 				lbl_txt = "%s %ds" % [bkey.to_upper(), sec]
-			draw_rect(Rect2(bx, by, 134, 24), Palette.BG_ROOM)
-			draw_rect(Rect2(bx, by, 134, 24), bcol, false, 2.0)
-			draw_string(ui_f, Vector2(bx + 8, by + 17), lbl_txt, HORIZONTAL_ALIGNMENT_LEFT, 120, 11, bcol)
-			bx += 140.0
+			draw_rect(Rect2(bx, by, 132, 22), Palette.BG_ROOM)
+			draw_rect(Rect2(bx, by, 132, 22), bcol, false, 2.0)
+			draw_string(ui_f, Vector2(bx + 6, by + 16), lbl_txt, HORIZONTAL_ALIGNMENT_LEFT, 120, 11, bcol)
+			bx += 138.0
 			if bx > 1180.0:
-				bx = 968.0
-				by += 28.0
+				bx = 950.0
+				by -= 26.0
