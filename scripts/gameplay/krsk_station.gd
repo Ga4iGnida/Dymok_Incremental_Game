@@ -19,6 +19,7 @@ var _btn_valve: Button
 var _btn_sync: Button
 var _lore_lbl: Label
 var _bubbles: Array = []
+var _pipe_t: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -169,16 +170,27 @@ func _build_ui() -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if GameState.is_paused():
+		queue_redraw()
+		return
+	_pipe_t += dt
 	for b in _bubbles:
 		b["y"] = float(b["y"]) - float(b["spd"]) * dt
 		if float(b["y"]) < 168.0:
 			b["y"] = 516.0
 			b["x"] = _rng.randf_range(160.0, 440.0)
 	if GameState.is_krsk_unlocked():
-		_pres_bar.value = float(GameState.data["krsk_pressure"])
+		var p: float = float(GameState.data["krsk_pressure"])
+		_pres_bar.value = p
 		_rate_lbl.text = Loc.tf("krsk_mist_rate", [GameState.get_krsk_mist_rate()])
-		var est: float = round((2.5 + float(GameState.data["krsk_pressure"]) * 0.16) * (1.0 + int(GameState.data["krsk_comp_lv"]) * 0.45) * float(GameState.stats["mist_mult"]))
-		_btn_condense.text = Loc.tf("krsk_condense", [Palette.fmt_num(est)])
+		var redline: bool = p >= 75.0
+		var est: float = round((2.5 + p * 0.16) * (1.0 + int(GameState.data["krsk_comp_lv"]) * 0.45) * float(GameState.stats["mist_mult"]) * (1.25 if redline else 1.0))
+		if redline:
+			_btn_condense.text = Loc.tf("krsk_surge_ready", [Palette.fmt_num(est)])
+			Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, true)
+		else:
+			_btn_condense.text = Loc.tf("krsk_condense", [Palette.fmt_num(est)])
+			Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 14)
 	queue_redraw()
 
 func _refresh() -> void:
@@ -221,6 +233,12 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 320, 140, 28), Palette.INK, false, 3.0)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.STEEL_DK)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.INK, false, 3.0)
+	# Импульсы тумана в трубе НСК↔КРСК
+	if int(GameState.data.get("krsk_sync_lv", 0)) > 0 or GameState.active_buffs.has("krsk_surge"):
+		var pulse_col := Palette.AMBER if GameState.active_buffs.has("krsk_surge") else Palette.CYAN
+		for pi in range(3):
+			var px := 124.0 - fmod(_pipe_t * 68.0 + float(pi) * 44.0, 128.0)
+			draw_rect(Rect2(px, 328, 14, 12), pulse_col)
 
 	var tx := 140.0
 	var ty := 144.0
@@ -229,6 +247,9 @@ func _draw() -> void:
 	draw_rect(Rect2(tx + 16, ty + 16, tw, th), Color(0, 0, 0, 0.72))
 	draw_rect(Rect2(tx, ty, tw, th), Palette.STEEL_DK)
 	draw_rect(Rect2(tx + 16, ty + 20, tw - 32, th - 40), Palette.BG_DEEP)
+	# Иней на крышке бака (-36°C)
+	for fi in range(6):
+		draw_rect(Rect2(tx + 18.0 + fi * 52.0, ty - 4.0, 22, 6), Palette.CYAN.lightened(0.55))
 	# Уровень давления и тумана внутри стеклянного бака
 	var p := clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
 	var fill_h := 60.0 + p * (th - 104.0)
@@ -242,7 +263,18 @@ func _draw() -> void:
 		if by > ty + th - 22 - fill_h:
 			var sz := float(b["sz"])
 			draw_rect(Rect2(bx, by, sz, sz), fog_col.lightened(0.25))
-	# Решётка стекла и болты
+	# Решётка стекла, LED разгона и болты
 	draw_rect(Rect2(tx, ty, tw, th), Palette.INK, false, 4.0)
 	draw_rect(Rect2(tx + 16, ty + 20, tw - 32, th - 40), Palette.STEEL_LT, false, 3.0)
+	var rl_on: bool = p >= 0.75 and (int(Time.get_ticks_msec() / 160) % 2 == 0)
+	draw_rect(Rect2(tx + 28, ty + 32, 16, 16), Palette.AMBER if rl_on else Palette.STEEL_DK)
+	draw_rect(Rect2(tx + 28, ty + 32, 16, 16), Palette.INK, false, 2.0)
 	draw_string(Palette.get_title_font(), Vector2(tx + 82, ty + 52), "KRSK-01", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Palette.PAPER_LT)
+	# Скобки зоны разгона 75–94% на шкале давления
+	var rz_x0: float = _pres_bar.position.x + _pres_bar.size.x * 0.75
+	var rz_x1: float = _pres_bar.position.x + _pres_bar.size.x * 0.94
+	var rz_y: float = _pres_bar.position.y - 4.0
+	draw_rect(Rect2(rz_x0, rz_y, rz_x1 - rz_x0, 3.0), Palette.AMBER)
+	draw_rect(Rect2(rz_x0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
+	draw_rect(Rect2(rz_x1 - 2.0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
+	draw_string(Palette.get_ui_font(), Vector2(_pres_bar.position.x, _pres_bar.position.y - 9.0), Loc.t("krsk_redline_hint"), HORIZONTAL_ALIGNMENT_LEFT, 580, 11, Palette.AMBER if p >= 0.75 else Palette.MUTED)

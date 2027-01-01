@@ -13,6 +13,7 @@ var _goal_lbl: Label
 var _tab_btns: Dictionary = {}
 var _btn_lang: Button
 var _btn_mute: Button
+var _btn_pause: Button
 
 func _ready() -> void:
 	position = Vector2(0, 0)
@@ -21,35 +22,36 @@ func _ready() -> void:
 	_build()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.pause_changed.connect(func(_p: bool): _refresh())
 	_refresh()
 
 func _build() -> void:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
+	h.add_theme_constant_override("separation", 7)
 	add_child(h)
 
 	_lbl_cash = Label.new()
-	_lbl_cash.custom_minimum_size = Vector2(118, 0)
-	Palette.style_label(_lbl_cash, Palette.GOLD, 16)
+	_lbl_cash.custom_minimum_size = Vector2(106, 0)
+	Palette.style_label(_lbl_cash, Palette.GOLD, 15)
 	h.add_child(_lbl_cash)
 
 	_lbl_ash = Label.new()
-	_lbl_ash.custom_minimum_size = Vector2(96, 0)
-	Palette.style_label(_lbl_ash, Palette.TOXIC, 16)
+	_lbl_ash.custom_minimum_size = Vector2(86, 0)
+	Palette.style_label(_lbl_ash, Palette.TOXIC, 15)
 	h.add_child(_lbl_ash)
 
 	_lbl_mist = Label.new()
-	_lbl_mist.custom_minimum_size = Vector2(88, 0)
-	Palette.style_label(_lbl_mist, Palette.CYAN, 16)
+	_lbl_mist.custom_minimum_size = Vector2(78, 0)
+	Palette.style_label(_lbl_mist, Palette.CYAN, 15)
 	h.add_child(_lbl_mist)
 
 	_lbl_shift = Label.new()
-	_lbl_shift.custom_minimum_size = Vector2(106, 0)
-	Palette.style_label(_lbl_shift, Palette.PAPER_LT, 14)
+	_lbl_shift.custom_minimum_size = Vector2(94, 0)
+	Palette.style_label(_lbl_shift, Palette.PAPER_LT, 13)
 	h.add_child(_lbl_shift)
 
 	_goal_bar = ProgressBar.new()
-	_goal_bar.custom_minimum_size = Vector2(124, 16)
+	_goal_bar.custom_minimum_size = Vector2(100, 14)
 	_goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_bar.min_value = 0.0
 	_goal_bar.max_value = 100.0
@@ -65,8 +67,8 @@ func _build() -> void:
 	h.add_child(_goal_bar)
 
 	_goal_lbl = Label.new()
-	_goal_lbl.custom_minimum_size = Vector2(104, 0)
-	Palette.style_label(_goal_lbl, Palette.CYAN, 13)
+	_goal_lbl.custom_minimum_size = Vector2(88, 0)
+	Palette.style_label(_goal_lbl, Palette.CYAN, 12)
 	h.add_child(_goal_lbl)
 
 	var spacer := Control.new()
@@ -75,7 +77,7 @@ func _build() -> void:
 
 	for tid in ["desk", "777", "krsk", "tree", "catalog", "settings"]:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(78, 34)
+		btn.custom_minimum_size = Vector2(72, 34)
 		btn.pressed.connect(func():
 			set_active_tab(tid)
 			tab_selected.emit(tid)
@@ -84,16 +86,22 @@ func _build() -> void:
 		_tab_btns[tid] = btn
 
 	_btn_lang = Button.new()
-	_btn_lang.custom_minimum_size = Vector2(48, 34)
-	Palette.style_button(_btn_lang, Palette.CONCRETE, Palette.NICOTINE, Palette.WHITE, 12)
+	_btn_lang.custom_minimum_size = Vector2(40, 34)
+	Palette.style_button(_btn_lang, Palette.CONCRETE, Palette.NICOTINE, Palette.WHITE, 11)
 	_btn_lang.pressed.connect(func(): GameState.toggle_lang())
 	h.add_child(_btn_lang)
 
 	_btn_mute = Button.new()
-	_btn_mute.custom_minimum_size = Vector2(46, 34)
-	Palette.style_button(_btn_mute, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 12)
+	_btn_mute.custom_minimum_size = Vector2(42, 34)
+	Palette.style_button(_btn_mute, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 11)
 	_btn_mute.pressed.connect(func(): GameState.toggle_mute())
 	h.add_child(_btn_mute)
+
+	_btn_pause = Button.new()
+	_btn_pause.custom_minimum_size = Vector2(36, 34)
+	Palette.style_button(_btn_pause, Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12, true)
+	_btn_pause.pressed.connect(func(): GameState.toggle_pause())
+	h.add_child(_btn_pause)
 
 func set_active_tab(tid: String) -> void:
 	_cur_tab = tid
@@ -146,3 +154,6 @@ func _refresh() -> void:
 		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 12)
 	_btn_lang.text = "RU" if Loc.lang == "ru" else "EN"
 	_btn_mute.text = "OFF" if AudioSynth.muted else "SFX"
+	if _btn_pause != null:
+		_btn_pause.text = "▶" if GameState.paused else "||"
+		Palette.style_button(_btn_pause, Palette.RUST if GameState.paused else Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12, true)

@@ -14,6 +14,7 @@ var _detail_icon: TextureRect
 var _detail_title: Label
 var _detail_meta: Label
 var _detail_desc: Label
+var _unread_note_ids: Array = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -21,6 +22,16 @@ func _ready() -> void:
 	_build()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	_refresh()
+
+func open_with_mode(m: String, unread_count: int = 0) -> void:
+	_mode = m
+	_unread_note_ids.clear()
+	if m == "notes" and unread_count > 0:
+		var notes_arr: Array = GameState.data.get("notes", [])
+		var start_idx: int = maxi(0, notes_arr.size() - unread_count)
+		for i in range(start_idx, notes_arr.size()):
+			_unread_note_ids.append(String(notes_arr[i]))
 	_refresh()
 
 func _build() -> void:
@@ -180,8 +191,9 @@ func _refresh() -> void:
 			var v := VBoxContainer.new()
 			p.add_child(v)
 			var t := Label.new()
-			Palette.style_label(t, Palette.MAGENTA if unlocked else Palette.STEEL, 15, true)
-			t.text = Loc.pick(n["title_ru"], n["title_en"]) if unlocked else "LOCKED // " + String(n["id"]).to_upper()
+			var is_new_note: bool = unlocked and _unread_note_ids.has(String(n["id"]))
+			Palette.style_label(t, Palette.GOLD if is_new_note else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
+			t.text = (Loc.pick(n["title_ru"], n["title_en"]) + (Loc.t("cat_new_tag") if is_new_note else "")) if unlocked else "LOCKED // " + String(n["id"]).to_upper()
 			v.add_child(t)
 			var body := Label.new()
 			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

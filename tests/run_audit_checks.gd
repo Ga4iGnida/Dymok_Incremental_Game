@@ -28,6 +28,7 @@ func _run() -> void:
 	_check_slot_cash_ev()
 	_check_fairness_and_keystones()
 	_check_onboarding_and_story_beats()
+	_check_causal_notes_and_new_mechanics()
 	_check_endings_and_prestige()
 	_simulate_progression()
 
@@ -138,6 +139,8 @@ func _check_save_sanitization() -> void:
 		"notes": ["n01", "n01", "bogus"],
 		"perks": ["p_nail", "p_nail", "bogus"],
 		"ending_seen": "zzz",
+		"endings_unlocked": ["a", "a", "bogus"],
+		"sfx_volume": 5.0,
 		"shred_jam_clicks": 99,
 		"pending_gold_receipts": 99,
 		"shred_progress": 5.5,
@@ -156,8 +159,13 @@ func _check_save_sanitization() -> void:
 	_assert(d["notes"].size() == 1 and d["notes"][0] == "n01", "Notes deduplicated & filtered")
 	_assert(d["perks"].size() == 1 and d["perks"][0] == "p_nail", "Perks deduplicated & filtered")
 	_assert(String(d["ending_seen"]) == "", "Invalid ending_seen cleared")
+	_assert(d["endings_unlocked"].size() == 1 and d["endings_unlocked"][0] == "a", "endings_unlocked deduplicated & filtered")
+	_assert(float(d["sfx_volume"]) == 1.0, "sfx_volume clamped to max 1.0")
 	_assert(int(_gs.shred_jam_clicks) == 3 and float(_gs.shred_progress) == 1.0 and int(_gs.pending_gold_receipts) == 20, "Volatile shredder state persisted & clamped")
 	_assert(float(d["krsk_pressure"]) == 100.0 and int(d["prestige"]) == 999 and String(d["lang"]) == "ru", "Bounds & lang fallback enforced")
+	# Legacy save migration: ending_seen auto-populates endings_unlocked & negative sfx_volume clamps to 0.0
+	_assert(_gs.import_save(JSON.stringify({"ending_seen": "b", "sfx_volume": -2.0})), "Legacy save imported cleanly")
+	_assert(_gs.data["endings_unlocked"].has("b") and float(_gs.data["sfx_volume"]) == 0.0, "Legacy ending migrated & negative sfx_volume clamped to 0.0")
 
 func _check_slot_cash_ev() -> void:
 	for case_info in [{"name": "base", "luck": 0.0}, {"name": "max_luck", "luck": 0.36}]:
@@ -264,20 +272,67 @@ func _check_onboarding_and_story_beats() -> void:
 	var ms2: Dictionary = _gs.get_next_milestone()
 	_assert(String(ms2["label_key"]) == "ms_t6", "Milestone advances to ms_t6 once tiers 2..5 & stations unlocked (got %s)" % String(ms2["label_key"]))
 
+func _check_causal_notes_and_new_mechanics() -> void:
+	_gs.wipe_all()
+	# Pause & modal_pause behavior
+	_assert(not _gs.is_paused(), "Not paused on fresh run")
+	_gs.set_paused(true)
+	_assert(_gs.is_paused(), "is_paused true when paused")
+	_gs.set_paused(false)
+	_gs.set_modal_pause(true)
+	_assert(_gs.is_paused(), "is_paused true during modal_pause")
+	_gs.set_modal_pause(false)
+
+	# Causal note gating: early Tier 1 run must NOT unlock late-game notes
+	for late_id in ["n09", "n10", "n13", "n14", "n15", "n16", "n17", "n18"]:
+		_assert(not _gs._is_note_eligible(late_id), "Late note %s gated in early run" % late_id)
+
+	# Deterministic milestone notes for midgame & endgame
+	_gs.open_parcel(3, false, false, false)
+	_assert(_gs.data["notes"].has("n10"), "Tier 4 open grants n10")
+	_gs.open_parcel(4, false, false, false)
+	_assert(_gs.data["notes"].has("n15"), "Tier 5 open grants n15")
+	_gs.open_parcel(5, false, false, false)
+	_assert(_gs.data["notes"].has("n16"), "Tier 6 open grants n16")
+
+	# KRSK Redline Surge (75–94%)
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	_gs.data["krsk_pressure"] = 70.0
+	var mist_normal: float = _gs.krsk_condense()
+	_assert(_gs.data["notes"].has("n14"), "First KRSK condense grants n14")
+	_assert(not _gs.active_buffs.has("krsk_surge"), "Normal condense below 75% does not trigger krsk_surge")
+	_gs.data["krsk_pressure"] = 82.0
+	var mist_surge: float = _gs.krsk_condense()
+	_assert(_gs.active_buffs.has("krsk_surge") and mist_surge > mist_normal, "Redline condense (>=75%) triggers krsk_surge & bonus Mist")
+
+	# High-Roller Slot 777 resolution
+	_gs.active_buffs.clear()
+	_gs.resolve_slot_spin([2, 2, 2], 1000.0, false)
+	var base_hot: float = float(_gs.active_buffs.get("hot", 0.0))
+	_gs.active_buffs.clear()
+	_gs.resolve_slot_spin([2, 2, 2], 3000.0, true)
+	var hi_hot: float = float(_gs.active_buffs.get("hot", 0.0))
+	_assert(hi_hot > base_hot * 1.7, "High-Roller spin extends buff duration x1.75")
+
 func _check_endings_and_prestige() -> void:
 	_gs.wipe_all()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
 	_assert(bool(_gs.data["vault_unlocked"]), "Vault 001 unlocks at GOAL_CLEARANCE")
+	_assert(_gs.data["notes"].has("n17"), "n17 granted upon reaching GOAL_CLEARANCE")
 	_gs.data["notes"].append("n01")
 	_gs.choose_ending("a")
-	_assert(String(_gs.data["ending_seen"]) == "a" and _gs.data["catalog"].has("dym_001"), "Ending A recorded and dym_001 logged")
+	_assert(String(_gs.data["ending_seen"]) == "a" and _gs.has_ending("a") and _gs.data["catalog"].has("dym_001"), "Ending A recorded and dym_001 logged")
+	_assert(_gs.data["notes"].has("n18"), "Ending grants epilogue note n18")
+	_assert(absf(float(_gs.stats["shred_heat_mult"]) - 0.85) < 0.001, "Ending A grants -15% shredder heat perk")
 	_gs.choose_ending("b")
-	_assert(String(_gs.data["ending_seen"]) == "b", "Ending B reachable too")
+	_assert(String(_gs.data["ending_seen"]) == "b" and _gs.has_ending("a") and _gs.has_ending("b"), "Ending B recorded while keeping Ending A")
+	_assert(float(_gs.stats["cash_pct"]) >= 0.149 and float(_gs.stats["ash_pct"]) >= 0.149, "Both Ending A & B permanent bonuses stack")
 	_gs.shred_jam_clicks = 2
 	_gs.shred_progress = 0.7
 	_gs.trigger_prestige()
 	_assert(int(_gs.data["prestige"]) == 1 and float(_gs.data["tugriki"]) == 0.0 and not bool(_gs.data["vault_unlocked"]), "Prestige resets run and bumps prestige")
 	_assert(_gs.data["catalog"].has("dym_001") and _gs.data["notes"].has("n01"), "Prestige preserves catalog & notes")
+	_assert(_gs.has_ending("a") and _gs.has_ending("b") and int(_gs.data["tokens_777"]) == 4, "Prestige keeps ending perks & grants 4 starting 777 tokens for Ending B")
 	_assert(int(_gs.shred_jam_clicks) == 0 and float(_gs.shred_progress) == 0.0, "Prestige resets volatile shredder state")
 	_assert(absf(_gs.get_prestige_mult() - 1.65) < 0.001, "Prestige multiplier is 1.65x on cycle 1")
 

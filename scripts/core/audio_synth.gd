@@ -5,11 +5,20 @@ const MIX_RATE := 22050
 const PENTA := [1.0, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5, 3.0]
 
 var muted: bool = false
+var sfx_volume: float = 0.75
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _last_scratch_ms: int = 0
+var _last_key_ms: Dictionary = {}
 var _next_player: int = 0
 var _rng := RandomNumberGenerator.new()
+
+const _THROTTLE_MS := {
+	"shred": 90,
+	"coin": 65,
+	"slot_tick": 45,
+	"tab": 40,
+}
 
 func _ready() -> void:
 	_rng.seed = 147777
@@ -43,19 +52,30 @@ func _build_cache() -> void:
 	_streams["error"] = _gen_tone(0.14, 175.0, 110.0, 0.30, true)
 	_streams["ending"] = _gen_arp([262.0, 330.0, 392.0, 523.0, 659.0, 784.0], 0.11, 0.36, false)
 	_streams["vent"] = _gen_noise(0.28, 0.45, 0.24, 0.25)
+	_streams["tab"] = _gen_tone(0.035, 620.0, 460.0, 0.14, false)
+	_streams["note_chime"] = _gen_arp([587.0, 880.0], 0.12, 0.24, false)
+	_streams["krsk_surge"] = _gen_arp([440.0, 659.0, 880.0, 1175.0], 0.055, 0.30, false)
+	_streams["pause"] = _gen_tone(0.045, 290.0, 210.0, 0.16, false)
+	_streams["stamp_idle"] = _gen_pop(0.05, 190.0, 95.0, 0.18)
 
 func play(key: String, pitch: float = 1.0, vol_db: float = -4.0) -> void:
-	if muted or not _streams.has(key):
+	if muted or sfx_volume <= 0.001 or not _streams.has(key):
 		return
+	if _THROTTLE_MS.has(key):
+		var now: int = Time.get_ticks_msec()
+		var last: int = int(_last_key_ms.get(key, 0))
+		if now - last < int(_THROTTLE_MS[key]):
+			return
+		_last_key_ms[key] = now
 	var p := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = _streams[key]
 	p.pitch_scale = clampf(pitch, 0.5, 2.8)
-	p.volume_db = vol_db
+	p.volume_db = vol_db + linear_to_db(clampf(sfx_volume, 0.001, 1.0))
 	p.play()
 
 func play_scratch(material: int, combo: float) -> void:
-	if muted:
+	if muted or sfx_volume <= 0.001:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last_scratch_ms < 58:

@@ -8,6 +8,7 @@ func default_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"lang": "ru",
 		"muted": false,
+		"sfx_volume": 0.75,
 		"tugriki": 0.0,
 		"lifetime_tugriki": 0.0,
 		"ash": 0.0,
@@ -37,6 +38,7 @@ func default_data() -> Dictionary:
 		"catalog": {},
 		"notes": [],
 		"ending_seen": "",
+		"endings_unlocked": [],
 		"vault_unlocked": false,
 	}
 
@@ -116,6 +118,15 @@ func sanitize(raw: Dictionary) -> Dictionary:
 	var es := String(out["ending_seen"])
 	if not (es in ["", "a", "b"]):
 		out["ending_seen"] = ""
+	var clean_endings: Array = []
+	for item in out["endings_unlocked"]:
+		var eid := String(item)
+		if (eid in ["a", "b"]) and not clean_endings.has(eid):
+			clean_endings.append(eid)
+	if out["ending_seen"] in ["a", "b"] and not clean_endings.has(out["ending_seen"]):
+		clean_endings.append(out["ending_seen"])
+	out["endings_unlocked"] = clean_endings
+	out["sfx_volume"] = clampf(float(out["sfx_volume"]), 0.0, 1.0)
 	out["selected_tier"] = clampi(int(out["selected_tier"]), 0, 5)
 	out["prestige"] = clampi(int(out["prestige"]), 0, 999)
 	out["tokens_777"] = clampi(int(out["tokens_777"]), 0, 9999)

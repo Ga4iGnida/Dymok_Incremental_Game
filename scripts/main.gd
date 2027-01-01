@@ -10,6 +10,12 @@ var _settings: SettingsView
 var _hud: GameHUD
 var _perk_draft: PerkDraftView
 var _ending: EndingView
+var _pause_layer: Control
+var _pause_title: Label
+var _pause_hint: Label
+var _pause_resume: Button
+var _pause_save: Button
+var _pause_settings: Button
 var _title_layer: Control
 var _title_sub: Label
 var _title_flavor: Label
@@ -33,7 +39,10 @@ func _ready() -> void:
 	add_child(_stage)
 
 	_desk = DeskStation.new()
-	_desk.request_ending.connect(func(): _ending.open_ending())
+	_desk.request_ending.connect(func():
+		GameState.set_modal_pause(true)
+		_ending.open_ending()
+	)
 	_desk.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_desk)
 
@@ -75,15 +84,20 @@ func _ready() -> void:
 
 	_perk_draft = PerkDraftView.new()
 	_perk_draft.visible = false
+	_perk_draft.picked.connect(func(): GameState.set_modal_pause(false))
 	add_child(_perk_draft)
 
 	_ending = EndingView.new()
 	_ending.visible = false
+	_ending.closed.connect(func(): GameState.set_modal_pause(false))
 	_ending.prestiged.connect(func():
+		GameState.set_modal_pause(false)
 		_switch_tab("desk")
 		_desk.mask.spawn_parcel(0)
 	)
 	add_child(_ending)
+
+	_build_pause_overlay()
 
 	_flash_rect = ColorRect.new()
 	_flash_rect.color = Color(1, 1, 1, 0)
@@ -96,9 +110,90 @@ func _ready() -> void:
 	GameState.toast_posted.connect(_show_toast)
 	GameState.screen_fx.connect(_trigger_fx)
 	GameState.audit_finished.connect(func(_ok, choices):
+		GameState.set_modal_pause(true)
 		_perk_draft.show_choices(choices)
 	)
-	GameState.lang_changed.connect(_refresh_title)
+	GameState.pause_changed.connect(func(is_p: bool):
+		_pause_layer.visible = is_p and GameState.in_game
+		if is_p:
+			_refresh_pause_overlay()
+	)
+	GameState.lang_changed.connect(func():
+		_refresh_title()
+		_refresh_pause_overlay()
+	)
+
+func _build_pause_overlay() -> void:
+	_pause_layer = Control.new()
+	_pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_layer.visible = false
+	add_child(_pause_layer)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.05, 0.78)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.add_child(dim)
+
+	var card := PanelContainer.new()
+	card.position = Vector2(390, 210)
+	card.size = Vector2(500, 300)
+	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.AMBER, 22, 8))
+	_pause_layer.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+
+	_pause_title = Label.new()
+	_pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_pause_title, Palette.AMBER, 22, true)
+	v.add_child(_pause_title)
+
+	_pause_hint = Label.new()
+	_pause_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_pause_hint, Palette.PAPER_LT, 13)
+	v.add_child(_pause_hint)
+
+	_pause_resume = Button.new()
+	_pause_resume.custom_minimum_size = Vector2(320, 44)
+	_pause_resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Palette.style_button(_pause_resume, Palette.MAT, Palette.AMBER, Palette.WHITE, 14, true)
+	_pause_resume.pressed.connect(func(): GameState.set_paused(false))
+	v.add_child(_pause_resume)
+
+	_pause_save = Button.new()
+	_pause_save.custom_minimum_size = Vector2(320, 38)
+	_pause_save.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Palette.style_button(_pause_save, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 13)
+	_pause_save.pressed.connect(func():
+		GameState.save_now()
+		_show_toast(Loc.t("set_saved"), Palette.TOXIC)
+		AudioSynth.play("buy", 1.0, -7.0)
+	)
+	v.add_child(_pause_save)
+
+	_pause_settings = Button.new()
+	_pause_settings.custom_minimum_size = Vector2(320, 38)
+	_pause_settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Palette.style_button(_pause_settings, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
+	_pause_settings.pressed.connect(func():
+		GameState.set_paused(false)
+		_switch_tab("settings")
+	)
+	v.add_child(_pause_settings)
+	_refresh_pause_overlay()
+
+func _refresh_pause_overlay() -> void:
+	if _pause_layer == null:
+		return
+	_pause_title.text = Loc.t("paused_title")
+	_pause_hint.text = Loc.t("paused_hint")
+	_pause_resume.text = Loc.t("resume_btn")
+	_pause_save.text = Loc.t("set_save_now")
+	_pause_settings.text = Loc.t("pause_open_settings")
 
 func _build_title() -> void:
 	_title_layer = Control.new()
@@ -185,6 +280,9 @@ func _open_tree_node(node_id: String) -> void:
 func _switch_tab(tab_id: String) -> void:
 	_cur_tab = tab_id
 	if tab_id == "catalog":
+		var unread_before: int = GameState.unread_notes
+		if unread_before > 0:
+			_catalog.open_with_mode("notes", unread_before)
 		GameState.mark_notes_read()
 	_hud.set_active_tab(tab_id)
 	var views := {
@@ -204,7 +302,7 @@ func _switch_tab(tab_id: String) -> void:
 			tw.tween_property(v, "position", Vector2.ZERO, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		else:
 			v.visible = false
-	AudioSynth.play("coin", 0.92, -10.0)
+	AudioSynth.play("tab", 1.0, -10.0)
 
 func _show_toast(text: String, col: Color) -> void:
 	_toast_lbl.text = text
@@ -236,21 +334,50 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.in_game:
 		return
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	if focus_owner is TextEdit:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).keycode
+		if _perk_draft.visible:
+			return
+		if _ending.visible:
+			if k == KEY_ESCAPE and _ending.can_close_post():
+				_ending.visible = false
+				GameState.set_modal_pause(false)
+			return
 		match k:
-			KEY_SPACE: GameState.stamp_action()
-			KEY_1: _switch_tab("desk")
-			KEY_2: _switch_tab("777")
-			KEY_3: _switch_tab("krsk")
-			KEY_4: _switch_tab("tree")
-			KEY_5: _switch_tab("catalog")
-			KEY_6: _switch_tab("settings")
+			KEY_P: GameState.toggle_pause()
+			KEY_SPACE:
+				if not GameState.is_paused():
+					GameState.stamp_action()
+			KEY_1:
+				GameState.set_paused(false)
+				_switch_tab("desk")
+			KEY_2:
+				GameState.set_paused(false)
+				_switch_tab("777")
+			KEY_3:
+				GameState.set_paused(false)
+				_switch_tab("krsk")
+			KEY_4:
+				GameState.set_paused(false)
+				_switch_tab("tree")
+			KEY_5:
+				GameState.set_paused(false)
+				_switch_tab("catalog")
+			KEY_6:
+				GameState.set_paused(false)
+				_switch_tab("settings")
 			KEY_M: GameState.toggle_mute()
 			KEY_L: GameState.toggle_lang()
 			KEY_ESCAPE:
-				if _cur_tab != "desk":
+				if GameState.paused:
+					GameState.set_paused(false)
+				elif _cur_tab != "desk":
 					_switch_tab("desk")
+				else:
+					GameState.toggle_pause()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

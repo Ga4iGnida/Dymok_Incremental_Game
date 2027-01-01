@@ -10,6 +10,9 @@ var _btn_save: Button
 var _btn_exp: Button
 var _btn_imp: Button
 var _btn_reset: Button
+var _vol_lbl: Label
+var _vol_slider: HSlider
+var _vol_test: Button
 var _msg: Label
 var _json_box: TextEdit
 var _reset_armed: bool = false
@@ -65,6 +68,34 @@ func _ready() -> void:
 		AudioSynth.play("buy", 1.0, -7.0)
 	)
 	row1.add_child(_btn_save)
+
+	var vol_row := HBoxContainer.new()
+	vol_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vol_row.add_theme_constant_override("separation", 14)
+	v.add_child(vol_row)
+
+	_vol_lbl = Label.new()
+	_vol_lbl.custom_minimum_size = Vector2(220, 0)
+	Palette.style_label(_vol_lbl, Palette.PAPER_LT, 14)
+	vol_row.add_child(_vol_lbl)
+
+	_vol_slider = HSlider.new()
+	_vol_slider.min_value = 0.0
+	_vol_slider.max_value = 100.0
+	_vol_slider.step = 5.0
+	_vol_slider.custom_minimum_size = Vector2(300, 26)
+	_vol_slider.value = float(GameState.data.get("sfx_volume", 0.75)) * 100.0
+	_vol_slider.value_changed.connect(func(val: float):
+		GameState.set_sfx_volume(val / 100.0)
+		_vol_lbl.text = Loc.tf("sfx_vol", [int(round(val))])
+	)
+	vol_row.add_child(_vol_slider)
+
+	_vol_test = Button.new()
+	_vol_test.custom_minimum_size = Vector2(120, 32)
+	Palette.style_button(_vol_test, Palette.CONCRETE, Palette.CYAN, Palette.WHITE, 12)
+	_vol_test.pressed.connect(func(): AudioSynth.play("note_chime", 1.0, -7.0))
+	vol_row.add_child(_vol_test)
 
 	_json_box = TextEdit.new()
 	_json_box.custom_minimum_size = Vector2(0, 190)
@@ -156,4 +187,9 @@ func _refresh() -> void:
 		int(GameState.data["prestige"]),
 		ts,
 	])
-	_hotkeys.text = Loc.t("set_hotkeys")
+	if _vol_slider != null:
+		var pct: int = int(round(float(GameState.data.get("sfx_volume", 0.75)) * 100.0))
+		_vol_slider.set_value_no_signal(float(pct))
+		_vol_lbl.text = Loc.tf("sfx_vol", [pct])
+		_vol_test.text = Loc.t("vol_test")
+	_hotkeys.text = Loc.t("set_hotkeys_ext")

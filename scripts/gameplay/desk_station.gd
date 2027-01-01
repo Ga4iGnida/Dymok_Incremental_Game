@@ -336,6 +336,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if GameState.is_paused():
+		queue_redraw()
+		return
 	_t += dt
 	# 2.5D мягкий параллакс за курсором
 	var vp := get_viewport_rect().size
@@ -530,6 +533,21 @@ func _draw() -> void:
 	for bx in range(-20, 1340, 160):
 		draw_rect(Rect2(bx + px_wall.x, wall_y, 2, 290), Palette.BG_ROOM)
 	draw_rect(Rect2(-20 + px_wall.x, wall_y + 150, w + 40, 3), Palette.BG_ROOM)
+	# Полка с флаконами «Дым'ОК» слева на стене
+	var sh_x := 896.0 + px_wall.x
+	var sh_y := 112.0 + px_wall.y * 0.4
+	draw_rect(Rect2(sh_x, sh_y + 22, 168, 6), Palette.DESK_DK)
+	draw_rect(Rect2(sh_x, sh_y + 22, 168, 6), Palette.INK, false, 2.0)
+	var bottle_cols: Array = [Palette.MAGENTA, Palette.CYAN, Palette.TOXIC, Palette.GOLD, Palette.RED_LT]
+	for bi in range(5):
+		var bx0 := sh_x + 14.0 + bi * 30.0
+		draw_rect(Rect2(bx0, sh_y + 2, 14, 20), bottle_cols[bi])
+		draw_rect(Rect2(bx0 + 3, sh_y - 4, 8, 6), Palette.PAPER_LT)
+		draw_rect(Rect2(bx0, sh_y + 2, 14, 20), Palette.INK, false, 1.5)
+	# Неоновая полоска (криво повешена)
+	var neon_on: bool = (int(_t * 6.0) % 17) != 0
+	var neon_col := Palette.AMBER if neon_on else Palette.GOLD_DK
+	draw_rect(Rect2(44 + px_wall.x, 96 + px_wall.y * 0.4, 152, 4), neon_col)
 	# Трафарет на стене
 	draw_string(Palette.get_title_font(), Vector2(44 + px_wall.x, 128 + px_wall.y * 0.4), "ДЫМ'ОК // 156", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.32, 0.38, 0.46, 0.65))
 	draw_string(Palette.get_ui_font(), Vector2(44 + px_wall.x, 154 + px_wall.y * 0.4), Loc.t("desk_header"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.NICOTINE_DK)
@@ -545,6 +563,10 @@ func _draw() -> void:
 	draw_rect(Rect2(-16 + px_desk.x, 618 + px_desk.y * 0.4, w + 32, 34), Palette.DESK_DK)
 	draw_rect(Rect2(-16 + px_desk.x, 618 + px_desk.y * 0.4, w + 32, 4), Palette.DESK_EDGE)
 	draw_rect(Rect2(-16 + px_desk.x, 652 + px_desk.y * 0.4, w + 32, 70), Palette.INK)
+	# Тёплый отблеск из-под плитки (намёк на шахту n02/n08)
+	var vent_glow := 0.14 + sin(_t * 2.2) * 0.05
+	draw_rect(Rect2(60 + px_desk.x, 662 + px_desk.y * 0.4, 210, 10), Color(1.0, 0.48, 0.20, vent_glow))
+	draw_line(Vector2(118 + px_desk.x, 668 + px_desk.y * 0.4), Vector2(180 + px_desk.x, 694 + px_desk.y * 0.4), Color(0.05, 0.03, 0.04, 0.8), 2.0)
 
 	# Рабочий коврик для резки (под маской!)
 	var mat_r := Rect2(334 + px_desk.x * 0.5, 184, 532, 348)
@@ -632,3 +654,38 @@ func _draw() -> void:
 		var pp: Vector2 = po["pos"]
 		draw_string(f, pp + Vector2(2, 2), String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, a))
 		draw_string(f, pp, String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(c.r, c.g, c.b, a))
+
+	# 9. Активные баффы 777 / КРСК прямо на столе
+	if not GameState.active_buffs.is_empty():
+		var bx := 968.0
+		var by := 148.0
+		var ui_f := Palette.get_ui_font()
+		for bk in GameState.active_buffs.keys():
+			var bkey := String(bk)
+			var sec := int(ceil(float(GameState.active_buffs[bk])))
+			var lbl_txt := ""
+			var bcol := Palette.GOLD
+			if bkey == "krsk_surge":
+				lbl_txt = Loc.tf("buff_surge", [sec])
+				bcol = Palette.AMBER
+			elif bkey == "veil":
+				lbl_txt = "VEIL ×3 %ds" % sec
+				bcol = Palette.MAGENTA
+			elif bkey == "surge":
+				lbl_txt = "SURGE %ds" % sec
+				bcol = Palette.CYAN
+			elif bkey == "hot":
+				lbl_txt = "HOT ×2.5 %ds" % sec
+				bcol = Palette.BURN
+			elif bkey == "magnet":
+				lbl_txt = "MAGNET %ds" % sec
+				bcol = Palette.TOXIC
+			else:
+				lbl_txt = "%s %ds" % [bkey.to_upper(), sec]
+			draw_rect(Rect2(bx, by, 134, 24), Palette.BG_ROOM)
+			draw_rect(Rect2(bx, by, 134, 24), bcol, false, 2.0)
+			draw_string(ui_f, Vector2(bx + 8, by + 17), lbl_txt, HORIZONTAL_ALIGNMENT_LEFT, 120, 11, bcol)
+			bx += 140.0
+			if bx > 1180.0:
+				bx = 968.0
+				by += 28.0

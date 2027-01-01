@@ -98,9 +98,15 @@ func _on_unjam_pressed() -> void:
 		ash_popped.emit(global_position + Vector2(135, 190), burst)
 	_refresh()
 
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mp := (event as InputEventMouseButton).position
+		if GameState.shred_jam_clicks > 0 and Rect2(22, 100, 226, 70).has_point(mp):
+			_on_unjam_pressed()
+
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
-	if not GameState.in_game:
+	if not GameState.in_game or GameState.is_paused():
 		return
 	var cooling := (9.5 + float(GameState.stats.get("cyclone", 0.0)) * 5.0)
 	if GameState.shred_jam_clicks <= 0:
@@ -143,7 +149,9 @@ func _refresh() -> void:
 	if title != null:
 		title.text = Loc.t("shred_title")
 	var q := int(GameState.data.get("shred_queue", 0))
-	_queue_lbl.text = Loc.tf("shred_queue", [q]) if q > 0 else Loc.t("shred_empty")
+	var batch: int = maxi(1, int(GameState.stats.get("shred_batch", 1.0)))
+	var batch_txt: String = Loc.tf("shred_batch_lbl", [batch]) if batch > 1 else ""
+	_queue_lbl.text = (Loc.tf("shred_queue", [q]) if q > 0 else Loc.t("shred_empty")) + batch_txt
 	_feed_btn.text = Loc.tf("shred_feed", [q])
 	_feed_btn.disabled = q <= 0 and GameState.shred_jam_clicks <= 0
 	_auto_btn.text = Loc.t("shred_auto_on") if bool(GameState.data.get("shred_auto", true)) else Loc.t("shred_auto_off")

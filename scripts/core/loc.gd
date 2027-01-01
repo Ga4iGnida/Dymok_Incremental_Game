@@ -198,6 +198,49 @@ const STRINGS := {
 	"ms_krsk": {"ru": "КРСК", "en": "KRSK"},
 	"ms_t6": {"ru": "ПАРТ.6", "en": "B.6"},
 	"ms_001": {"ru": "№001", "en": "#001"},
+
+	# Pause, Volume, Buffs, KRSK Redline, Slot High-Roller, Endings, Tree, Catalog
+	"pause_btn": {"ru": "||", "en": "||"},
+	"paused_title": {"ru": "СМЕНА НА ПАУЗЕ", "en": "SHIFT PAUSED"},
+	"paused_hint": {"ru": "Таймеры смен, проверок, шредера и КРСК остановлены.", "en": "Shift, incident, shredder, and KRSK timers are paused."},
+	"resume_btn": {"ru": "ПРОДОЛЖИТЬ [P]", "en": "RESUME [P]"},
+	"pause_open_settings": {"ru": "НАСТРОЙКИ [6]", "en": "SETTINGS [6]"},
+	"sfx_vol": {"ru": "ГРОМКОСТЬ SFX: %d%%", "en": "SFX VOLUME: %d%%"},
+	"vol_test": {"ru": "ТЕСТ", "en": "TEST"},
+	"set_hotkeys_ext": {"ru": "[1–6] станции · [SPACE] штамп/зажор · [P] пауза · [M] звук · [L] RU/EN · [ESC] стол/пауза", "en": "[1–6] tabs · [SPACE] stamp/jam · [P] pause · [M] mute · [L] RU/EN · [ESC] desk/pause"},
+
+	"buff_cash": {"ru": "×%s ₮ %ds", "en": "×%s ₮ %ds"},
+	"buff_ash": {"ru": "×%s ✦ %ds", "en": "×%s ✦ %ds"},
+	"buff_surge": {"ru": "КРСК +25%% %ds", "en": "KRSK +25%% %ds"},
+	"krsk_redline_hint": {"ru": "ЗОНА РАЗГОНА 75–94%% = +25%% ТУМАНА И 15с БАФФА НСК", "en": "OVERDRIVE 75–94%% = +25%% MIST & 15s NSK SURGE"},
+	"krsk_surge_ready": {"ru": "КОНДЕНС +%s◌ · РАЗГОН!", "en": "CONDENSE +%s◌ · SURGE!"},
+	"toast_krsk_surge": {"ru": "СИБИРСКИЙ РАЗГОН! +25% ₮/✦ на 15с", "en": "SIBERIAN SURGE! +25% ₮/✦ for 15s"},
+
+	"slot_high_tok": {"ru": "ДОРОГОЙ ×3 (2 ЖЕТ.)", "en": "HIGH ROLL ×3 (2 TOK)"},
+	"slot_high_cash": {"ru": "ДОРОГОЙ ×3 (%s₮)", "en": "HIGH ROLL ×3 (%s₮)"},
+	"slot_high_hint": {"ru": "×3 ставка: ×2.5 Зола/Туман, ×1.75 длительность баффов (EV ₮ прежний)", "en": "×3 stake: ×2.5 Ash/Mist, ×1.75 buff duration (same Cash EV)"},
+	"slot_legend_title": {"ru": "ВЫПЛАТЫ 777", "en": "777 PAYTABLE"},
+	"slot_leg_777": {"ru": "7-7-7 → ×18₮ + ВЕЙЛ", "en": "7-7-7 → ×18₮ + VEIL"},
+	"slot_leg_tug": {"ru": "₮-₮-₮ → ×10.5₮ (пара ×2.55)", "en": "₮-₮-₮ → ×10.5₮ (pair ×2.55)"},
+	"slot_leg_ash": {"ru": "✦-✦-✦ → Зола · ◌ → Туман", "en": "✦-✦-✦ → Ash · ◌ → Mist"},
+	"slot_leg_buff": {"ru": "⚡/♨/🧲 → баффы 14–32с", "en": "⚡/♨/🧲 → buffs 14–32s"},
+	"slot_unplugged_tag": {"ru": "НЕ В СЕТИ!", "en": "UNPLUGGED!"},
+
+	"end_summary_line": {"ru": "Время: %s · Смен: %d · Паков: %d · Опись: %d/40 · Записок: %d/18", "en": "Time: %s · Shifts: %d · Packs: %d · Archive: %d/40 · Notes: %d/18"},
+	"end_perk_a": {"ru": "Перманентный бонус: +15% Золы · −15% перегрев шредера", "en": "Permanent perk: +15% Ash · −15% shredder heat"},
+	"end_perk_b": {"ru": "Перманентный бонус: +15% Тугриков · 4 жетона 777 со старта", "en": "Permanent perk: +15% Tugriki · 4 starting 777 tokens"},
+	"end_kept_line": {"ru": "СОХРАНИТСЯ: Опись, Записки, бонусы финалов (%s), ×%.2f", "en": "KEPT: Archive, Notes, ending perks (%s), ×%.2f"},
+	"end_reset_line": {"ru": "СБРОСИТСЯ: Тугрики, Зола, Туман, Схема, Смены, Перки смены", "en": "RESET: Tugriki, Ash, Mist, Skill Tree, Shifts, Shift Perks"},
+	"end_none": {"ru": "пока нет", "en": "none"},
+
+	"tree_req_prefix": {"ru": "НУЖНО: %s", "en": "NEEDS: %s"},
+	"tree_jump_desk": {"ru": "ПРИЁМ", "en": "DESK"},
+	"tree_jump_shred": {"ru": "ШРЕД", "en": "SHRED"},
+	"tree_jump_slot": {"ru": "777", "en": "777"},
+	"tree_jump_krsk": {"ru": "КРСК", "en": "KRSK"},
+	"cat_new_tag": {"ru": " [НОВАЯ]", "en": " [NEW]"},
+	"shred_batch_lbl": {"ru": "  ×%d/цикл", "en": "  ×%d/cycle"},
+	"perk_owned_count": {"ru": "Перков на смене: %d/%d", "en": "Active run perks: %d/%d"},
 }
 
 static func t(key: String) -> String:

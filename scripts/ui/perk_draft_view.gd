@@ -4,6 +4,7 @@ extends Control
 signal picked
 
 var _header: Label
+var _sub: Label
 var _cards_row: HBoxContainer
 
 func _ready() -> void:
@@ -15,11 +16,18 @@ func _ready() -> void:
 	add_child(dim)
 
 	_header = Label.new()
-	_header.position = Vector2(140, 120)
+	_header.position = Vector2(140, 110)
 	_header.size = Vector2(1000, 48)
 	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(_header, Palette.GOLD, 22, true)
 	add_child(_header)
+
+	_sub = Label.new()
+	_sub.position = Vector2(140, 162)
+	_sub.size = Vector2(1000, 28)
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_sub, Palette.TOXIC, 14)
+	add_child(_sub)
 
 	_cards_row = HBoxContainer.new()
 	_cards_row.position = Vector2(160, 210)
@@ -30,6 +38,7 @@ func _ready() -> void:
 
 func show_choices(choices: Array) -> void:
 	_header.text = Loc.t("audit_survived")
+	_sub.text = Loc.tf("perk_owned_count", [GameState.data.get("perks", []).size(), DataRegistry.PERKS.size()])
 	for ch in _cards_row.get_children():
 		ch.queue_free()
 	for p in choices:

@@ -5,8 +5,12 @@ signal closed
 signal prestiged
 
 var _title: Label
+var _summary: Label
 var _body: Label
+var _perk_a_lbl: Label
+var _perk_b_lbl: Label
 var _choice_box: HBoxContainer
+var _post_info: Label
 var _post_box: HBoxContainer
 var _btn_a: Button
 var _btn_b: Button
@@ -22,26 +26,31 @@ func _ready() -> void:
 	add_child(dim)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(160, 100)
-	panel.size = Vector2(960, 520)
-	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.CYAN, 26, 8))
+	panel.position = Vector2(140, 74)
+	panel.size = Vector2(1000, 576)
+	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.CYAN, 24, 8))
 	add_child(panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 20)
+	v.add_theme_constant_override("separation", 14)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_child(v)
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_title, Palette.CYAN, 24, true)
+	Palette.style_label(_title, Palette.CYAN, 23, true)
 	v.add_child(_title)
+
+	_summary = Label.new()
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_summary, Palette.GOLD, 13)
+	v.add_child(_summary)
 
 	_body = Label.new()
 	_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(880, 240)
-	Palette.style_label(_body, Palette.PAPER_LT, 17)
+	_body.custom_minimum_size = Vector2(920, 175)
+	Palette.style_label(_body, Palette.PAPER_LT, 16)
 	v.add_child(_body)
 
 	_choice_box = HBoxContainer.new()
@@ -49,17 +58,42 @@ func _ready() -> void:
 	_choice_box.add_theme_constant_override("separation", 28)
 	v.add_child(_choice_box)
 
+	var col_a := VBoxContainer.new()
+	col_a.add_theme_constant_override("separation", 6)
 	_btn_a = Button.new()
-	_btn_a.custom_minimum_size = Vector2(360, 74)
+	_btn_a.custom_minimum_size = Vector2(400, 68)
 	Palette.style_button(_btn_a, Palette.MAT, Palette.CYAN, Palette.WHITE, 14)
 	_btn_a.pressed.connect(func(): _pick("a"))
-	_choice_box.add_child(_btn_a)
+	col_a.add_child(_btn_a)
+	_perk_a_lbl = Label.new()
+	_perk_a_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_perk_a_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_perk_a_lbl.custom_minimum_size = Vector2(400, 36)
+	Palette.style_label(_perk_a_lbl, Palette.CYAN, 12)
+	col_a.add_child(_perk_a_lbl)
+	_choice_box.add_child(col_a)
 
+	var col_b := VBoxContainer.new()
+	col_b.add_theme_constant_override("separation", 6)
 	_btn_b = Button.new()
-	_btn_b.custom_minimum_size = Vector2(360, 74)
+	_btn_b.custom_minimum_size = Vector2(400, 68)
 	Palette.style_button(_btn_b, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 14)
 	_btn_b.pressed.connect(func(): _pick("b"))
-	_choice_box.add_child(_btn_b)
+	col_b.add_child(_btn_b)
+	_perk_b_lbl = Label.new()
+	_perk_b_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_perk_b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_perk_b_lbl.custom_minimum_size = Vector2(400, 36)
+	Palette.style_label(_perk_b_lbl, Palette.GOLD, 12)
+	col_b.add_child(_perk_b_lbl)
+	_choice_box.add_child(col_b)
+
+	_post_info = Label.new()
+	_post_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_post_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_post_info.visible = false
+	Palette.style_label(_post_info, Palette.TOXIC, 13)
+	v.add_child(_post_info)
 
 	_post_box = HBoxContainer.new()
 	_post_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -77,7 +111,7 @@ func _ready() -> void:
 	_post_box.add_child(_btn_keep)
 
 	_btn_pres = Button.new()
-	_btn_pres.custom_minimum_size = Vector2(360, 52)
+	_btn_pres.custom_minimum_size = Vector2(380, 52)
 	Palette.style_button(_btn_pres, Palette.MAGENTA_DK, Palette.GOLD, Palette.WHITE, 14, true)
 	_btn_pres.pressed.connect(func():
 		GameState.trigger_prestige()
@@ -88,18 +122,37 @@ func _ready() -> void:
 
 func open_ending() -> void:
 	_title.text = Loc.t("end_title")
+	var secs: int = int(float(GameState.data.get("total_playtime", 0.0)))
+	var ts: String = "%02d:%02d" % [secs / 60, secs % 60]
+	_summary.text = Loc.tf("end_summary_line", [
+		ts,
+		int(GameState.data.get("shift", 1)),
+		int(GameState.data.get("opened_count", 0)),
+		GameState.data.get("catalog", {}).size(),
+		GameState.data.get("notes", []).size(),
+	])
 	_body.text = Loc.t("end_intro")
 	_btn_a.text = Loc.t("end_choice_a")
 	_btn_b.text = Loc.t("end_choice_b")
+	_perk_a_lbl.text = Loc.t("end_perk_a")
+	_perk_b_lbl.text = Loc.t("end_perk_b")
 	_choice_box.visible = true
+	_post_info.visible = false
 	_post_box.visible = false
 	visible = true
+
+func can_close_post() -> bool:
+	return _post_box.visible
 
 func _pick(ending_id: String) -> void:
 	GameState.choose_ending(ending_id)
 	var next_mult := 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
 	var bonus_pct := int(round((next_mult - 1.0) * 100.0))
 	_body.text = Loc.tf("end_a_text" if ending_id == "a" else "end_b_text", [bonus_pct])
+	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
+	var e_str: String = ", ".join(unlocked_e).to_upper() if not unlocked_e.is_empty() else Loc.t("end_none")
+	_post_info.text = Loc.tf("end_kept_line", [e_str, next_mult]) + "\n" + Loc.t("end_reset_line")
+	_post_info.visible = true
 	_choice_box.visible = false
 	_btn_keep.text = Loc.t("end_keep_playing")
 	_btn_pres.text = Loc.tf("end_prestige", [next_mult])

@@ -9,11 +9,15 @@ var _reel_timers: Array = [0.0, 0.0, 0.0]
 var _tick_cd: float = 0.0
 var _lever_anim: float = 0.0
 var _locked_bet: float = 0.0
+var _locked_high: bool = false
 var _msg_lbl: Label
 var _stats_lbl: Label
 var _buffs_lbl: Label
 var _btn_tok: Button
 var _btn_cash: Button
+var _btn_hi_tok: Button
+var _btn_hi_cash: Button
+var _high_hint: Label
 var _lock_panel: PanelContainer
 var _lock_lbl: Label
 var _lock_why: Label
@@ -99,51 +103,74 @@ func _build_ui() -> void:
 	add_child(_msg_lbl)
 
 	_btn_tok = Button.new()
-	_btn_tok.position = Vector2(290, 496)
-	_btn_tok.size = Vector2(340, 52)
-	Palette.style_button(_btn_tok, Palette.TOXIC_DK, Palette.TOXIC, Palette.WHITE, 14)
-	_btn_tok.pressed.connect(func(): _start_spin(true))
+	_btn_tok.position = Vector2(290, 488)
+	_btn_tok.size = Vector2(340, 44)
+	Palette.style_button(_btn_tok, Palette.TOXIC_DK, Palette.TOXIC, Palette.WHITE, 13)
+	_btn_tok.pressed.connect(func(): _start_spin(true, false))
 	add_child(_btn_tok)
 
 	_btn_cash = Button.new()
-	_btn_cash.position = Vector2(650, 496)
-	_btn_cash.size = Vector2(340, 52)
-	Palette.style_button(_btn_cash, Palette.RUST, Palette.GOLD, Palette.WHITE, 14)
-	_btn_cash.pressed.connect(func(): _start_spin(false))
+	_btn_cash.position = Vector2(650, 488)
+	_btn_cash.size = Vector2(340, 44)
+	Palette.style_button(_btn_cash, Palette.RUST, Palette.GOLD, Palette.WHITE, 13)
+	_btn_cash.pressed.connect(func(): _start_spin(false, false))
 	add_child(_btn_cash)
 
+	_btn_hi_tok = Button.new()
+	_btn_hi_tok.position = Vector2(290, 538)
+	_btn_hi_tok.size = Vector2(340, 36)
+	Palette.style_button(_btn_hi_tok, Palette.MAGENTA_DK, Palette.MAGENTA, Palette.WHITE, 12)
+	_btn_hi_tok.pressed.connect(func(): _start_spin(true, true))
+	add_child(_btn_hi_tok)
+
+	_btn_hi_cash = Button.new()
+	_btn_hi_cash.position = Vector2(650, 538)
+	_btn_hi_cash.size = Vector2(340, 36)
+	Palette.style_button(_btn_hi_cash, Palette.RED_DK, Palette.AMBER, Palette.WHITE, 12)
+	_btn_hi_cash.pressed.connect(func(): _start_spin(false, true))
+	add_child(_btn_hi_cash)
+
+	_high_hint = Label.new()
+	_high_hint.position = Vector2(200, 580)
+	_high_hint.size = Vector2(880, 22)
+	_high_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_high_hint, Palette.NICOTINE, 12)
+	add_child(_high_hint)
+
 	_buffs_lbl = Label.new()
-	_buffs_lbl.position = Vector2(200, 570)
-	_buffs_lbl.size = Vector2(880, 44)
+	_buffs_lbl.position = Vector2(200, 608)
+	_buffs_lbl.size = Vector2(880, 38)
 	_buffs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_buffs_lbl, Palette.CYAN, 15)
+	Palette.style_label(_buffs_lbl, Palette.CYAN, 14)
 	add_child(_buffs_lbl)
 
 	_stats_lbl = Label.new()
-	_stats_lbl.position = Vector2(200, 626)
-	_stats_lbl.size = Vector2(880, 28)
+	_stats_lbl.position = Vector2(200, 654)
+	_stats_lbl.size = Vector2(880, 26)
 	_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_stats_lbl, Palette.MUTED, 14)
+	Palette.style_label(_stats_lbl, Palette.MUTED, 13)
 	add_child(_stats_lbl)
 
-func _start_spin(use_token: bool) -> void:
-	if _spinning or not GameState.is_slot_unlocked():
+func _start_spin(use_token: bool, high_roller: bool = false) -> void:
+	if _spinning or not GameState.is_slot_unlocked() or GameState.is_paused():
 		return
+	var tok_cost: int = 2 if high_roller else 1
+	var cost_mult: float = 3.0 if high_roller else 1.0
 	if use_token:
-		if int(GameState.data["tokens_777"]) <= 0:
+		if int(GameState.data["tokens_777"]) < tok_cost:
 			AudioSynth.play("error", 1.0, -7.0)
 			return
-		GameState.data["tokens_777"] = int(GameState.data["tokens_777"]) - 1
+		GameState.data["tokens_777"] = int(GameState.data["tokens_777"]) - tok_cost
+		_locked_bet = GameState.spin_slot_cost() * cost_mult
 	else:
-		var cost := GameState.spin_slot_cost()
+		var cost: float = GameState.spin_slot_cost() * cost_mult
 		if float(GameState.data["tugriki"]) < cost:
 			AudioSynth.play("error", 1.0, -7.0)
 			return
 		GameState.data["tugriki"] = float(GameState.data["tugriki"]) - cost
 		_locked_bet = cost
-	if use_token:
-		_locked_bet = GameState.spin_slot_cost()
+	_locked_high = high_roller
 	_spinning = true
 	_lever_anim = 1.0
 	_reel_timers = [0.65, 1.10, 1.60]
@@ -166,6 +193,8 @@ func _roll_weighted() -> int:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if GameState.is_paused():
+		return
 	if _lever_anim > 0.0:
 		_lever_anim = maxf(0.0, _lever_anim - dt * 2.5)
 	if _spinning:
@@ -189,7 +218,7 @@ func _process(delta: float) -> void:
 			AudioSynth.play("slot_tick", 1.0, -11.0)
 		if not any:
 			_spinning = false
-			var res := GameState.resolve_slot_spin(_reels, _locked_bet)
+			var res := GameState.resolve_slot_spin(_reels, _locked_bet, _locked_high)
 			_msg_lbl.text = String(res["msg"])
 			_refresh()
 	if GameState.is_slot_unlocked():
@@ -203,7 +232,11 @@ func _update_buffs_text() -> void:
 	var parts: Array = []
 	for k in GameState.active_buffs.keys():
 		var sec := int(ceil(float(GameState.active_buffs[k])))
-		parts.append(Loc.tf("slot_buff_" + String(k), [sec]))
+		var bkey := String(k)
+		if bkey == "krsk_surge":
+			parts.append(Loc.tf("buff_surge", [sec]))
+		else:
+			parts.append(Loc.tf("slot_buff_" + bkey, [sec]))
 	_buffs_lbl.text = Loc.t("slot_buffs") + "  " + " · ".join(parts)
 
 func _refresh() -> void:
@@ -221,6 +254,9 @@ func _refresh() -> void:
 	_msg_lbl.visible = unlocked
 	_btn_tok.visible = unlocked
 	_btn_cash.visible = unlocked
+	_btn_hi_tok.visible = unlocked
+	_btn_hi_cash.visible = unlocked
+	_high_hint.visible = unlocked
 	_buffs_lbl.visible = unlocked
 	_stats_lbl.visible = unlocked
 	if unlocked:
@@ -230,6 +266,11 @@ func _refresh() -> void:
 		var cost := GameState.spin_slot_cost()
 		_btn_cash.text = Loc.tf("slot_spin_cash", [Palette.fmt_num(cost)])
 		_btn_cash.disabled = _spinning or float(GameState.data.get("tugriki", 0.0)) < cost
+		_btn_hi_tok.text = Loc.t("slot_high_tok")
+		_btn_hi_tok.disabled = _spinning or tok < 2
+		_btn_hi_cash.text = Loc.tf("slot_high_cash", [Palette.fmt_num(cost * 3.0)])
+		_btn_hi_cash.disabled = _spinning or float(GameState.data.get("tugriki", 0.0)) < cost * 3.0
+		_high_hint.text = Loc.t("slot_high_hint")
 		_stats_lbl.text = Loc.tf("slot_stats", [int(GameState.data["slot_spins"]), int(GameState.data["slot_jackpots"])])
 		_update_buffs_text()
 
@@ -282,3 +323,26 @@ func _draw() -> void:
 	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.RED)
 	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.INK, false, 3.0)
 	draw_rect(Rect2(lx0 - 4, ly_knob - 12, 10, 10), Palette.RED_LT)
+
+	# Выдернутая вилка питания (отсылка к записке #09!)
+	var ui_f := Palette.get_ui_font()
+	var cord_x := cx + cw + 24.0
+	var cord_y := cy + ch - 46.0
+	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.INK, 5.0)
+	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.INK, 5.0)
+	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.STEEL_LT)
+	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.INK, false, 2.0)
+	draw_rect(Rect2(cord_x + 72.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
+	draw_rect(Rect2(cord_x + 82.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
+	draw_string(ui_f, Vector2(cord_x + 42.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 120, 11, Palette.AMBER)
+
+	# Компактная таблица выплат слева от автомата
+	var leg_r := Rect2(34, 152, 266, 220)
+	draw_rect(leg_r, Palette.BG_ROOM)
+	draw_rect(leg_r, Palette.GOLD_DK, false, 2.0)
+	draw_string(Palette.get_title_font(), Vector2(48, 180), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 240, 14, Palette.GOLD)
+	draw_string(ui_f, Vector2(48, 214), Loc.t("slot_leg_777"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.MAGENTA)
+	draw_string(ui_f, Vector2(48, 246), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.GOLD)
+	draw_string(ui_f, Vector2(48, 278), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.TOXIC)
+	draw_string(ui_f, Vector2(48, 310), Loc.t("slot_leg_buff"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.CYAN)
+	draw_string(ui_f, Vector2(48, 348), "DYM'OK · 777", HORIZONTAL_ALIGNMENT_LEFT, 240, 12, Palette.MUTED)

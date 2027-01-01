@@ -9,10 +9,11 @@ signal toast_posted(text: String, col: Color)
 signal screen_fx(shake: float, flash_col: Color)
 signal vault_ready
 signal ending_triggered(ending_id: String)
+signal pause_changed(is_paused: bool)
 
 var data: Dictionary = {}
 var stats: Dictionary = {}
-var active_buffs: Dictionary = {} # "surge" | "hot" | "magnet" | "veil" -> seconds left
+var active_buffs: Dictionary = {} # "surge" | "hot" | "magnet" | "veil" | "krsk_surge" -> seconds left
 var active_audit: Dictionary = {} # {"id", "name_ru", "name_en", "left", "dur", "curator_open", "curator_cd", "gold_pending"}
 var combo: float = 1.0
 var combo_timer: float = 0.0
@@ -22,6 +23,8 @@ var pending_gold_receipts: int = 0
 var pending_perk_choices: Array = []
 var unread_notes: int = 0
 var in_game: bool = false
+var paused: bool = false
+var modal_pause: bool = false
 var _autosave_cd: float = 15.0
 var _rng := RandomNumberGenerator.new()
 
@@ -33,11 +36,37 @@ func _ready() -> void:
 	pending_gold_receipts = int(data.get("pending_gold_receipts", 0))
 	Loc.set_lang(String(data.get("lang", "ru")))
 	AudioSynth.muted = bool(data.get("muted", false))
+	AudioSynth.sfx_volume = float(data.get("sfx_volume", 0.75))
 	recalc_stats()
+
+func is_paused() -> bool:
+	return paused or modal_pause
+
+func toggle_pause() -> void:
+	set_paused(not paused)
+
+func set_paused(v: bool) -> void:
+	if paused == v:
+		return
+	paused = v
+	AudioSynth.play("pause", 1.0 if v else 1.15, -10.0)
+	pause_changed.emit(paused)
+
+func set_modal_pause(v: bool) -> void:
+	modal_pause = v
+
+func set_sfx_volume(v: float) -> void:
+	var clamped: float = clampf(v, 0.0, 1.0)
+	data["sfx_volume"] = clamped
+	AudioSynth.sfx_volume = clamped
+	SaveManager.write_save(data)
+
+func has_ending(which: String) -> bool:
+	return data.get("endings_unlocked", []).has(which)
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
-	if not in_game:
+	if not in_game or is_paused():
 		return
 	data["total_playtime"] = float(data["total_playtime"]) + dt
 	# Комбо
@@ -121,6 +150,9 @@ func _complete_shift() -> void:
 		}
 		if def["id"] == "kkt_audit":
 			pending_gold_receipts = maxi(1, pending_gold_receipts + 1)
+			_grant_story_note("n05")
+		elif def["id"] == "curator_eye":
+			_grant_story_note("n12")
 		AudioSynth.play("audit", 1.0, -4.0)
 		toast_posted.emit(Loc.tf("audit_banner", [Loc.pick(def["name_ru"], def["name_en"])]), Palette.BURN)
 		audit_started.emit(active_audit)
@@ -216,6 +248,7 @@ func recalc_stats() -> void:
 		"shred_speed": 1.0,
 		"shred_batch": 1.0,
 		"shred_cool": 0.0,
+		"shred_heat_mult": 1.0,
 		"jam_bonus": 0.0,
 		"shred_mist": 0.0,
 		"slot_luck": 0.0,
@@ -263,6 +296,11 @@ func recalc_stats() -> void:
 		s["combo_keep"] = maxf(1.2, float(s["combo_keep"]) - 0.5)
 	if float(s["kp_chain"]) > 0.0:
 		s["helper_spd"] = float(s["helper_spd"]) * 2.0
+	if has_ending("a"):
+		s["ash_pct"] = float(s["ash_pct"]) + 0.15
+		s["shred_heat_mult"] = float(s["shred_heat_mult"]) * 0.85
+	if has_ending("b"):
+		s["cash_pct"] = float(s["cash_pct"]) + 0.15
 	s["cash_mult"] = (1.0 + float(s["cash_pct"])) * pres_mult
 	s["ash_mult"] = (1.0 + float(s["ash_pct"])) * pres_mult
 	s["mist_mult"] = (1.0 + float(s["mist_pct"])) * pres_mult
@@ -311,8 +349,11 @@ func add_tugriki(amount: float) -> void:
 	if not was_krsk and is_krsk_unlocked():
 		toast_posted.emit(Loc.t("toast_krsk_unlocked"), Palette.CYAN)
 		_grant_story_note("n13")
+	if not data["notes"].has("n17") and float(data["lifetime_tugriki"]) >= 20000000.0:
+		_grant_story_note("n17")
 	if not bool(data["vault_unlocked"]) and float(data["lifetime_tugriki"]) >= DataRegistry.GOAL_CLEARANCE:
 		data["vault_unlocked"] = true
+		_grant_story_note("n17")
 		AudioSynth.play("ending", 1.0, -2.0)
 		toast_posted.emit(Loc.t("desk_vault_ready"), Palette.CYAN)
 		vault_ready.emit()
@@ -322,6 +363,34 @@ func mark_notes_read() -> void:
 		unread_notes = 0
 		state_changed.emit()
 
+func _is_note_eligible(note_id: String) -> bool:
+	var max_t: int = int(stats.get("max_tier", 0))
+	var opened: int = int(data.get("opened_count", 0))
+	match note_id:
+		"n01", "n02":
+			return true
+		"n03", "n04", "n05":
+			return opened >= 5
+		"n06", "n07":
+			return max_t >= 1
+		"n08", "n11", "n12":
+			return max_t >= 2
+		"n09":
+			return is_slot_unlocked()
+		"n10":
+			return max_t >= 3
+		"n13", "n14":
+			return is_krsk_unlocked()
+		"n15":
+			return max_t >= 4
+		"n16":
+			return max_t >= 5
+		"n17":
+			return max_t >= 5 or float(data.get("lifetime_tugriki", 0.0)) >= 20000000.0
+		"n18":
+			return bool(data.get("vault_unlocked", false)) or not data.get("endings_unlocked", []).is_empty()
+	return true
+
 func _grant_story_note(note_id: String) -> Dictionary:
 	if data["notes"].has(note_id):
 		return {}
@@ -330,6 +399,8 @@ func _grant_story_note(note_id: String) -> Dictionary:
 		return {}
 	data["notes"].append(note_id)
 	unread_notes += 1
+	if in_game:
+		AudioSynth.play("note_chime", 1.0, -9.0)
 	toast_posted.emit(Loc.tf("note_found", [data["notes"].size()]), Palette.MAGENTA)
 	return ndef
 
@@ -449,6 +520,8 @@ func buy_node(id: String) -> bool:
 	elif id == "unlock_krsk":
 		toast_posted.emit(Loc.t("toast_krsk_unlocked"), Palette.CYAN)
 		_grant_story_note("n13")
+	elif id == "h_beetle":
+		_grant_story_note("n07")
 	recalc_stats()
 	AudioSynth.play("buy", 1.0 + lv * 0.08, -4.0)
 	SaveManager.write_save(data)
@@ -493,6 +566,8 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 
 	var syn := get_krsk_synergy()
 	var cash_mult := float(stats["cash_mult"]) * float(syn["cash"]) * combo
+	if active_buffs.has("krsk_surge"):
+		cash_mult *= 1.25
 	if active_buffs.has("veil"):
 		cash_mult *= 3.0
 	elif active_buffs.has("surge"):
@@ -509,7 +584,8 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	var cash: float = round(float(pdef["base_cash"]) * rarity_val * cash_mult)
 	if not is_new:
 		cash = round(cash * (1.0 + float(stats["dup_pct"]) * 0.20))
-	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * (0.65 if is_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]))
+	var ash_surge: float = 1.25 if active_buffs.has("krsk_surge") else 1.0
+	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * (0.65 if is_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]) * ash_surge)
 
 	add_tugriki(cash)
 	add_ash(ash_gain)
@@ -524,7 +600,7 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	# Редкие находки стравливают давление КРСК!
 	if is_krsk_unlocked() and picked_rarity in ["keter", "thaumiel", "redacted"]:
 		data["krsk_pressure"] = maxf(0.0, float(data["krsk_pressure"]) - 10.0)
-	# Секретная записка: сюжетные вехи первых минут + случайный добор по порядку
+	# Секретная записка: сюжетные вехи первых минут + причинно-следственный добор по порядку
 	var note_found: Dictionary = {}
 	var opened_now: int = int(data["opened_count"])
 	if opened_now == 1:
@@ -535,16 +611,20 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 		note_found = _grant_story_note("n03")
 	elif tier == 2 and not data["notes"].has("n08"):
 		note_found = _grant_story_note("n08")
+	elif tier == 3 and not data["notes"].has("n10"):
+		note_found = _grant_story_note("n10")
+	elif tier == 4 and not data["notes"].has("n15"):
+		note_found = _grant_story_note("n15")
+	elif tier == 5 and not data["notes"].has("n16"):
+		note_found = _grant_story_note("n16")
 	if note_found.is_empty() and _rng.randf() < float(pdef["note_chance"]) + float(stats["note_bonus"]):
 		var missing: Array = []
 		for n in DataRegistry.NOTES:
-			if not data["notes"].has(n["id"]):
+			var nid: String = String(n["id"])
+			if not data["notes"].has(nid) and _is_note_eligible(nid):
 				missing.append(n)
 		if not missing.is_empty():
-			note_found = missing[0] # по порядку сюжета!
-			data["notes"].append(note_found["id"])
-			unread_notes += 1
-			toast_posted.emit(Loc.tf("note_found", [data["notes"].size()]), Palette.MAGENTA)
+			note_found = _grant_story_note(String(missing[0]["id"]))
 	# Жетон 777
 	var got_token := false
 	if is_slot_unlocked() and _rng.randf() < float(stats["token_chance"]):
@@ -597,7 +677,7 @@ func process_shred_item(from_auto: bool = false) -> float:
 	if is_krsk_unlocked() and float(stats["shred_mist"]) > 0.0:
 		add_mist(0.6 * float(batch) * float(stats["shred_mist"]))
 	var heat_add := (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(batch))
-	heat_add *= (1.0 - float(stats["shred_cool"]))
+	heat_add *= (1.0 - float(stats["shred_cool"])) * float(stats.get("shred_heat_mult", 1.0))
 	if active_buffs.has("hot"):
 		heat_add *= 0.65
 	data["shred_heat"] = clampf(heat_now + heat_add, 0.0, 100.0)
@@ -632,9 +712,9 @@ func slam_unjam() -> float:
 	return 0.0
 
 func stamp_action() -> void:
-	AudioSynth.play("stamp", 1.0, -4.0)
-	screen_fx.emit(3.0, Palette.GOLD)
 	if not active_audit.is_empty() and active_audit["id"] == "curator_eye" and bool(active_audit["curator_open"]):
+		AudioSynth.play("stamp", 1.0, -4.0)
+		screen_fx.emit(3.0, Palette.GOLD)
 		active_audit["curator_open"] = false
 		active_audit["curator_cd"] = _rng.randf_range(6.0, 8.5)
 		var bonus: float = round((45.0 + float(data["opened_count"]) * 4.0) * float(stats["ash_mult"]))
@@ -643,6 +723,8 @@ func stamp_action() -> void:
 		state_changed.emit()
 		return
 	if pending_gold_receipts > 0:
+		AudioSynth.play("stamp", 1.0, -4.0)
+		screen_fx.emit(3.0, Palette.GOLD)
 		pending_gold_receipts -= 1
 		var reward: float = round(40.0 * (1.0 + int(data["selected_tier"]) * 2.5) * float(stats["cash_mult"]))
 		add_tugriki(reward)
@@ -651,16 +733,21 @@ func stamp_action() -> void:
 		return
 	if shred_jam_clicks > 0:
 		slam_unjam()
+		return
+	AudioSynth.play("stamp_idle", 1.0, -10.0)
 
 func spin_slot_cost() -> float:
 	var base := maxf(250.0, round(float(data["lifetime_tugriki"]) * 0.035))
 	base = minf(base, 85000.0)
 	return round(base * (1.0 - float(stats["slot_cost_cut"])))
 
-func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
+func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool = false) -> Dictionary:
 	var bet := locked_bet if locked_bet > 0.0 else spin_slot_cost()
+	if high_roller and locked_bet <= 0.0:
+		bet = bet * 3.0
 	data["slot_spins"] = int(data["slot_spins"]) + 1
-	var dur_mult := 1.0 + float(stats["slot_dur"])
+	var dur_mult := (1.0 + float(stats["slot_dur"])) * (1.75 if high_roller else 1.0)
+	var res_mult := 2.5 if high_roller else 1.0
 	var syn := get_krsk_synergy()
 	var s0 := int(reels[0])
 	var s1 := int(reels[1])
@@ -673,7 +760,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 			data["slot_jackpots"] = int(data["slot_jackpots"]) + 1
 			active_buffs["veil"] = 26.0 * dur_mult
 			add_tugriki(round(bet * 18.0))
-			add_ash(round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"])))
+			add_ash(round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult))
 			AudioSynth.play("slot_jackpot", 1.0, -2.0)
 			screen_fx.emit(9.0, Palette.GOLD)
 			msg = Loc.t("slot_jackpot")
@@ -685,7 +772,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 			AudioSynth.play("slot_win", 1.0, -3.0)
 		elif s0 == 1:
 			outcome = "triple"
-			var g: float = round(140.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * float(syn["slot"]))
+			var g: float = round(140.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult)
 			add_ash(g)
 			msg = "+%s✦!" % Palette.fmt_num(g)
 			AudioSynth.play("slot_win", 1.0, -3.0)
@@ -702,8 +789,9 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 		else:
 			outcome = "triple"
 			if is_krsk_unlocked():
-				add_mist(round(12.0 * float(stats["mist_mult"])))
-				msg = "+%s◌!" % Palette.fmt_num(12.0 * float(stats["mist_mult"]))
+				var mg: float = round(12.0 * float(stats["mist_mult"]) * res_mult)
+				add_mist(mg)
+				msg = "+%s◌!" % Palette.fmt_num(mg)
 			else:
 				active_buffs["surge"] = 28.0 * dur_mult
 				msg = Loc.tf("slot_buff_surge", [int(28.0 * dur_mult)])
@@ -714,13 +802,13 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 		if match_sym == 0:
 			add_tugriki(round(bet * 2.55))
 		elif match_sym == 1:
-			add_ash(round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"])))
+			add_ash(round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * res_mult))
 		elif match_sym == 2:
 			active_buffs["hot"] = 14.0 * dur_mult
 		elif match_sym == 3:
 			active_buffs["magnet"] = 15.0 * dur_mult
 		elif match_sym == 4 and is_krsk_unlocked():
-			add_mist(round(4.0 * float(stats["mist_mult"])))
+			add_mist(round(4.0 * float(stats["mist_mult"]) * res_mult))
 		else:
 			active_buffs["surge"] = 14.0 * dur_mult
 		AudioSynth.play("slot_win", 0.92, -5.0)
@@ -744,11 +832,19 @@ func krsk_condense() -> float:
 	if p < 15.0:
 		AudioSynth.play("error", 1.0, -9.0)
 		return 0.0
-	var gain: float = round((2.5 + p * 0.16) * (1.0 + int(data["krsk_comp_lv"]) * 0.45) * float(stats["mist_mult"]))
+	var redline := p >= 75.0
+	var gain: float = round((2.5 + p * 0.16) * (1.0 + int(data["krsk_comp_lv"]) * 0.45) * float(stats["mist_mult"]) * (1.25 if redline else 1.0))
 	data["krsk_pressure"] = maxf(0.0, p - 18.0)
 	add_mist(gain)
-	AudioSynth.play("open_thaumiel", 1.1, -6.0)
-	screen_fx.emit(2.5, Palette.CYAN)
+	_grant_story_note("n14")
+	if redline:
+		active_buffs["krsk_surge"] = 15.0
+		AudioSynth.play("krsk_surge", 1.0, -6.0)
+		screen_fx.emit(4.5, Palette.AMBER)
+		toast_posted.emit(Loc.t("toast_krsk_surge"), Palette.AMBER)
+	else:
+		AudioSynth.play("open_thaumiel", 1.1, -6.0)
+		screen_fx.emit(2.5, Palette.CYAN)
 	state_changed.emit()
 	return gain
 
@@ -780,8 +876,13 @@ func krsk_buy(kind: String) -> bool:
 
 func choose_ending(ending_id: String) -> void:
 	data["ending_seen"] = ending_id
+	var unlocked: Array = data["endings_unlocked"]
+	if ending_id in ["a", "b"] and not unlocked.has(ending_id):
+		unlocked.append(ending_id)
 	if not data["catalog"].has("dym_001"):
 		data["catalog"]["dym_001"] = 1
+	_grant_story_note("n18")
+	recalc_stats()
 	AudioSynth.play("ending", 1.0, -2.0)
 	SaveManager.write_save(data)
 	ending_triggered.emit(ending_id)
@@ -790,18 +891,22 @@ func choose_ending(ending_id: String) -> void:
 func trigger_prestige() -> void:
 	var keep_lang := String(data["lang"])
 	var keep_mute := bool(data["muted"])
+	var keep_vol := float(data.get("sfx_volume", 0.75))
 	var keep_cat: Dictionary = data["catalog"].duplicate(true)
 	var keep_notes: Array = data["notes"].duplicate(true)
+	var keep_endings: Array = data.get("endings_unlocked", []).duplicate(true)
 	var keep_time := float(data["total_playtime"])
 	var next_p := int(data["prestige"]) + 1
 	data = SaveManager.default_data()
 	data["lang"] = keep_lang
 	data["muted"] = keep_mute
+	data["sfx_volume"] = keep_vol
 	data["catalog"] = keep_cat
 	data["notes"] = keep_notes
+	data["endings_unlocked"] = keep_endings
 	data["total_playtime"] = keep_time
 	data["prestige"] = next_p
-	data["tokens_777"] = 3 + next_p
+	data["tokens_777"] = 4 if keep_endings.has("b") else 2
 	active_buffs.clear()
 	active_audit.clear()
 	pending_perk_choices.clear()
@@ -811,6 +916,8 @@ func trigger_prestige() -> void:
 	shred_progress = 0.0
 	combo = 1.0
 	combo_timer = 0.0
+	paused = false
+	modal_pause = false
 	recalc_stats()
 	_sync_volatile_to_data()
 	SaveManager.write_save(data)
@@ -846,6 +953,9 @@ func import_save(raw: String) -> bool:
 	unread_notes = 0
 	Loc.set_lang(String(data["lang"]))
 	AudioSynth.muted = bool(data["muted"])
+	AudioSynth.sfx_volume = float(data.get("sfx_volume", 0.75))
+	paused = false
+	modal_pause = false
 	recalc_stats()
 	_sync_volatile_to_data()
 	SaveManager.write_save(data)
@@ -858,6 +968,9 @@ func wipe_all() -> void:
 	data = SaveManager.default_data()
 	Loc.set_lang(String(data["lang"]))
 	AudioSynth.muted = false
+	AudioSynth.sfx_volume = float(data.get("sfx_volume", 0.75))
+	paused = false
+	modal_pause = false
 	active_buffs.clear()
 	active_audit.clear()
 	pending_perk_choices.clear()

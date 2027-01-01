@@ -18,6 +18,7 @@ var _buy_btn: Button
 var _title_lbl: Label
 var _hint_lbl: Label
 var _center_btn: Button
+var _jump_btns: Dictionary = {}
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -50,10 +51,30 @@ func _build_ui() -> void:
 	)
 	add_child(_center_btn)
 
+	# Быстрые переходы по веткам
+	var jump_row := HBoxContainer.new()
+	jump_row.position = Vector2(430, 66)
+	jump_row.add_theme_constant_override("separation", 6)
+	add_child(jump_row)
+	var jump_defs := [
+		["tree_jump_desk", "d_rad1"],
+		["tree_jump_shred", "s_spd"],
+		["tree_jump_slot", "unlock_slot"],
+		["tree_jump_krsk", "unlock_krsk"],
+	]
+	for jd in jump_defs:
+		var jb := Button.new()
+		jb.custom_minimum_size = Vector2(88, 34)
+		var target_id: String = String(jd[1])
+		Palette.style_button(jb, Palette.CONCRETE_DK, Palette.STEEL_LT, Palette.PAPER_LT, 11)
+		jb.pressed.connect(func(): focus_node(target_id))
+		jump_row.add_child(jb)
+		_jump_btns[String(jd[0])] = jb
+
 	# Инспектор узла справа
 	_info_panel = PanelContainer.new()
 	_info_panel.position = Vector2(964, 70)
-	_info_panel.size = Vector2(292, 320)
+	_info_panel.size = Vector2(292, 346)
 	_info_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 14, 5))
 	add_child(_info_panel)
 
@@ -145,6 +166,8 @@ func _refresh_info() -> void:
 	_title_lbl.text = Loc.t("tree_title")
 	_hint_lbl.text = Loc.t("tree_drag_hint")
 	_center_btn.text = Loc.t("tree_reset_center")
+	for jk in _jump_btns.keys():
+		(_jump_btns[jk] as Button).text = Loc.t(String(jk))
 	var def := DataRegistry.get_node_def(_selected_id)
 	if def.is_empty():
 		return
@@ -166,6 +189,15 @@ func _refresh_info() -> void:
 		var cur := String(def["cur"])
 		_info_cost.text = "%s %s" % [Palette.fmt_num(cost), _cur_sym(cur)]
 		if not GameState.is_node_reachable(_selected_id):
+			var missing_names: Array[String] = []
+			for rid in def["req"]:
+				var rstr := String(rid)
+				if int(tree.get(rstr, 0)) <= 0:
+					var rdef := DataRegistry.get_node_def(rstr)
+					if not rdef.is_empty():
+						missing_names.append(Loc.pick(rdef["name_ru"], rdef["name_en"]))
+			if not missing_names.is_empty():
+				_info_desc.text = Loc.pick(def["desc_ru"], def["desc_en"]) + "\n\n" + Loc.tf("tree_req_prefix", [", ".join(missing_names)])
 			_buy_btn.text = Loc.t("tree_locked")
 			_buy_btn.disabled = true
 		else:
