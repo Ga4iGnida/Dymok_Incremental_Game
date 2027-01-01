@@ -158,14 +158,14 @@ func _check_slot_cash_ev() -> void:
 					var p := p_ab * p_c
 					var mult := 0.0
 					if a == b and b == c:
-						if a == 5: mult = 7.5
-						elif a == 0: mult = 3.8
+						if a == 5: mult = 18.0
+						elif a == 0: mult = 10.5
 					elif a == b or b == c or a == c:
 						var ms := a if (a == b or a == c) else b
-						if ms == 0: mult = 1.15
+						if ms == 0: mult = 2.55
 					cash_ev += p * mult
 		print("INFO: Slot 777 Cash EV (%s, luck=%.2f) = %.3f x bet" % [case_info["name"], luck, cash_ev])
-		_assert(cash_ev < 1.0, "Slot 777 Cash EV < 1.0 (%s: %.3f)" % [case_info["name"], cash_ev])
+		_assert(cash_ev >= 0.45 and cash_ev < 0.95, "Slot 777 Cash EV in 0.45–0.95 (%s: %.3f)" % [case_info["name"], cash_ev])
 
 func _check_fairness_and_keystones() -> void:
 	_gs.wipe_all()
@@ -307,4 +307,4 @@ func _simulate_progression() -> void:
 	])
 	_assert(milestones.has("slot_777") and milestones.has("krsk") and milestones.has("goal"), "All 4 stations + Goal 001 reachable")
 	var goal_min := float(milestones.get("goal", 999.0))
-	_assert(goal_min >= 50.0 and goal_min <= 145.0, "Goal pacing in 50–145 min active window (got %.1f min)" % goal_min)
+	_assert(goal_min >= 70.0 and goal_min <= 140.0, "Goal pacing in 70–140 min active window (got %.1f min)" % goal_min)

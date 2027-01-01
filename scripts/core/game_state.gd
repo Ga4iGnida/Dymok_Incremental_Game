@@ -190,9 +190,9 @@ func get_krsk_synergy() -> Dictionary:
 	var sync := int(data["krsk_sync_lv"])
 	var m := float(data["mist"])
 	var log_m := log(1.0 + m) / log(10.0)
-	var mult_c := 1.0 + log_m * (0.35 + sync * 0.22)
-	var mult_a := 1.0 + log_m * (0.30 + sync * 0.20)
-	var mult_s := 1.0 + sync * 0.12
+	var mult_c := 1.0 + log_m * (0.18 + sync * 0.10)
+	var mult_a := 1.0 + log_m * (0.18 + sync * 0.10)
+	var mult_s := 1.0 + sync * 0.08
 	return {"cash": mult_c, "ash": mult_a, "slot": mult_s}
 
 func recalc_stats() -> void:
@@ -286,8 +286,8 @@ func get_scratch_radius() -> float:
 		r += 5.0
 	return r
 
-func bump_combo(amount: float = 0.03) -> void:
-	var cap := 3.5 + (0.75 if float(stats.get("combo_keep", 2.4)) >= 3.2 else 0.0)
+func bump_combo(amount: float = 0.02) -> void:
+	var cap := 2.4 + (0.6 if float(stats.get("combo_keep", 2.4)) >= 3.2 else 0.0)
 	combo = minf(cap, combo + amount)
 	combo_timer = float(stats.get("combo_keep", 2.4))
 
@@ -425,17 +425,18 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	elif active_buffs.has("surge"):
 		cash_mult *= 1.4
 	if seal_broken:
-		cash_mult *= 1.3 + float(stats["seal_cash"])
+		cash_mult *= 1.18 + float(stats["seal_cash"]) * 0.45
 	if match3:
-		cash_mult *= 3.0
+		cash_mult *= 2.25
 	if is_golden:
-		cash_mult *= 2.2
+		cash_mult *= 1.75
 	if float(stats["kp_dark"]) > 0.0 and picked_rarity in ["keter", "thaumiel", "redacted"]:
-		cash_mult *= 1.5
-	var cash: float = round(float(pdef["base_cash"]) * float(obj["val"]) * cash_mult)
+		cash_mult *= 1.4
+	var rarity_val: float = pow(maxf(1.0, float(obj["val"])), 0.45)
+	var cash: float = round(float(pdef["base_cash"]) * rarity_val * cash_mult)
 	if not is_new:
-		cash = round(cash * (1.0 + float(stats["dup_pct"]) * 0.4))
-	var ash_gain: float = round(float(pdef["base_ash"]) * float(obj["ash"]) * (0.7 if is_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]))
+		cash = round(cash * (1.0 + float(stats["dup_pct"]) * 0.20))
+	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * (0.65 if is_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]))
 
 	add_tugriki(cash)
 	add_ash(ash_gain)
@@ -586,14 +587,14 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 			outcome = "jackpot"
 			data["slot_jackpots"] = int(data["slot_jackpots"]) + 1
 			active_buffs["veil"] = 26.0 * dur_mult
-			add_tugriki(round(bet * 7.5))
+			add_tugriki(round(bet * 18.0))
 			add_ash(round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"])))
 			AudioSynth.play("slot_jackpot", 1.0, -2.0)
 			screen_fx.emit(9.0, Palette.GOLD)
 			msg = Loc.t("slot_jackpot")
 		elif s0 == 0:
 			outcome = "triple"
-			var win_c: float = round(bet * 3.8)
+			var win_c: float = round(bet * 10.5)
 			add_tugriki(win_c)
 			msg = "+%s₮!" % Palette.fmt_num(win_c)
 			AudioSynth.play("slot_win", 1.0, -3.0)
@@ -626,7 +627,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 		outcome = "pair"
 		var match_sym := s0 if (s0 == s1 or s0 == s2) else s1
 		if match_sym == 0:
-			add_tugriki(round(bet * 1.15))
+			add_tugriki(round(bet * 2.55))
 		elif match_sym == 1:
 			add_ash(round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"])))
 		elif match_sym == 2:
