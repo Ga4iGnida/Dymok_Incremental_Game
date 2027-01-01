@@ -6,6 +6,7 @@ var _filter: String = "all"
 var _btn_objs: Button
 var _btn_notes: Button
 var _btn_all: Button
+var _filter_btns: Dictionary = {}
 var _grid: GridContainer
 var _notes_list: VBoxContainer
 var _scroll: ScrollContainer
@@ -53,8 +54,14 @@ func _build() -> void:
 		var fb := Button.new()
 		fb.custom_minimum_size = Vector2(96, 36)
 		fb.text = flt.to_upper() if flt != "all" else Loc.t("cat_all")
+		if flt != "all":
+			var short_ru := {"safe": "БЫТ", "euclid": "БРАК", "keter": "ЖУТЬ", "thaumiel": "ПРИВ", "redacted": "ЗАПР"}
+			var short_en := {"safe": "MUND", "euclid": "DEF", "keter": "HNT", "thaumiel": "OLD", "redacted": "BOOT"}
+			fb.text = Loc.pick(String(short_ru[flt]), String(short_en[flt]))
 		if flt == "all":
 			_btn_all = fb
+		else:
+			_filter_btns[flt] = fb
 		Palette.style_button(fb, Palette.CONCRETE, Palette.RARITY_COLOR.get(flt, Palette.STEEL_LT), Palette.PAPER_LT, 11)
 		fb.pressed.connect(func():
 			_mode = "objects"
@@ -117,6 +124,10 @@ func _refresh() -> void:
 	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 	if _btn_all != null:
 		_btn_all.text = Loc.t("cat_all")
+	var short_ru := {"safe": "БЫТ", "euclid": "БРАК", "keter": "ЖУТЬ", "thaumiel": "ПРИВ", "redacted": "ЗАПР"}
+	var short_en := {"safe": "MUND", "euclid": "DEF", "keter": "HNT", "thaumiel": "OLD", "redacted": "BOOT"}
+	for flt in _filter_btns.keys():
+		(_filter_btns[flt] as Button).text = Loc.pick(String(short_ru[flt]), String(short_en[flt]))
 	Palette.style_button(_btn_objs, Palette.MAT if _mode == "objects" else Palette.CONCRETE, Palette.GOLD if _mode == "objects" else Palette.STEEL_LT, Palette.WHITE, 13)
 	Palette.style_button(_btn_notes, Palette.MAT if _mode == "notes" else Palette.CONCRETE, Palette.GOLD if _mode == "notes" else Palette.STEEL_LT, Palette.WHITE, 13)
 
@@ -150,7 +161,7 @@ func _refresh() -> void:
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			Palette.style_label(lb, rcol if found else Palette.STEEL, 10)
-			lb.text = String(obj["code"]).replace("SCP-", "") if found else "???"
+			lb.text = String(obj["code"]) if found else "???"
 			cell.add_child(lb)
 			cell.pressed.connect(func(): _show_object(obj, found))
 			_grid.add_child(cell)
@@ -180,8 +191,8 @@ func _refresh() -> void:
 			_notes_list.add_child(p)
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
-		_detail_meta.text = "SCP-DYM // 147"
-		_detail_desc.text = Loc.pick("18 фрагментов переписки и отчётов о разломе под Новосибирском и Красноярском.", "18 intercepted logs about the smoke rift under Novosibirsk and Krasnoyarsk.")
+		_detail_meta.text = "ДЫМ'ОК // 156"
+		_detail_desc.text = Loc.pick("18 оборванных записок и накладных о шахте между Немировича, 156 и Красноярском.", "18 torn slips and notes tracing the duct between Nemirovicha 156 and Krasnoyarsk.")
 
 func _show_object(obj: Dictionary, found: bool) -> void:
 	var r := String(obj["rarity"])
@@ -194,7 +205,7 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 		_detail_meta.text = "[%s] · %s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt])]
 		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
 	else:
-		_detail_title.text = "SCP-DYM-???"
+		_detail_title.text = "ЛОТ-???"
 		_detail_title.add_theme_color_override("font_color", Palette.STEEL_LT)
 		_detail_meta.text = "[%s]" % Loc.t("class_" + r)
 		_detail_desc.text = Loc.t("cat_unknown")

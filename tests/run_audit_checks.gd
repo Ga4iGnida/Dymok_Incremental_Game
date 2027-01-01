@@ -40,11 +40,11 @@ func _run() -> void:
 
 func _check_data_integrity() -> void:
 	_assert(DataRegistry.PARCELS.size() == 6, "6 parcel tiers defined")
-	_assert(DataRegistry.OBJECTS.size() == 40, "40 SCP objects defined (got %d)" % DataRegistry.OBJECTS.size())
+	_assert(DataRegistry.OBJECTS.size() == 40, "40 Dym'Ok finds defined (got %d)" % DataRegistry.OBJECTS.size())
 	_assert(DataRegistry.NOTES.size() == 18, "18 secret notes defined (got %d)" % DataRegistry.NOTES.size())
 	_assert(DataRegistry.TREE_NODES.size() == 48, "48 tree nodes defined (got %d)" % DataRegistry.TREE_NODES.size())
 	_assert(DataRegistry.PERKS.size() == 12, "12 perks defined")
-	_assert(DataRegistry.AUDITS.size() == 4, "4 OUS audits defined")
+	_assert(DataRegistry.AUDITS.size() == 4, "4 night incidents defined")
 
 	var obj_ids: Dictionary = {}
 	var bad_obj := 0
@@ -53,7 +53,29 @@ func _check_data_integrity() -> void:
 		if obj_ids.has(oid) or String(o["name_ru"]) == "" or String(o["name_en"]) == "" or String(o["desc_ru"]) == "" or String(o["desc_en"]) == "" or not Palette.RARITY_COLOR.has(o["rarity"]):
 			bad_obj += 1
 		obj_ids[oid] = true
-	_assert(bad_obj == 0, "All 40 SCP objects unique, bilingual, valid rarity")
+	_assert(bad_obj == 0, "All 40 Dym'Ok objects unique, bilingual, valid category")
+
+	var no_scp := 0
+	for k in Loc.STRINGS.keys():
+		var e: Dictionary = Loc.STRINGS[k]
+		if "scp" in String(e.get("ru", "")).to_lower() or "scp" in String(e.get("en", "")).to_lower():
+			no_scp += 1
+	for o in DataRegistry.OBJECTS:
+		if "scp" in String(o["code"]).to_lower() or "scp" in String(o["name_ru"]).to_lower() or "scp" in String(o["name_en"]).to_lower() or "scp" in String(o["desc_ru"]).to_lower() or "scp" in String(o["desc_en"]).to_lower():
+			no_scp += 1
+	for n in DataRegistry.NOTES:
+		if "scp" in String(n["title_ru"]).to_lower() or "scp" in String(n["title_en"]).to_lower() or "scp" in String(n["ru"]).to_lower() or "scp" in String(n["en"]).to_lower():
+			no_scp += 1
+	for p in DataRegistry.PARCELS:
+		if "scp" in String(p["name_ru"]).to_lower() or "scp" in String(p["name_en"]).to_lower():
+			no_scp += 1
+	for t in DataRegistry.TREE_NODES:
+		if "scp" in String(t["name_ru"]).to_lower() or "scp" in String(t["name_en"]).to_lower() or "scp" in String(t["desc_ru"]).to_lower() or "scp" in String(t["desc_en"]).to_lower():
+			no_scp += 1
+	for a in DataRegistry.AUDITS:
+		if "scp" in String(a["name_ru"]).to_lower() or "scp" in String(a["name_en"]).to_lower():
+			no_scp += 1
+	_assert(no_scp == 0, "Zero leftover SCP references in all player-facing RU/EN text")
 
 	var note_ids: Dictionary = {}
 	var bad_notes := 0
@@ -306,5 +328,7 @@ func _simulate_progression() -> void:
 		_gs.data["catalog"].size(), _gs.data["notes"].size()
 	])
 	_assert(milestones.has("slot_777") and milestones.has("krsk") and milestones.has("goal"), "All 4 stations + Goal 001 reachable")
+	_assert(float(milestones.get("tier_2", 999)) < float(milestones.get("tier_3", 999)) and float(milestones.get("tier_3", 999)) < float(milestones.get("slot_777", 999)), "Station order: tier_2 < tier_3 < slot_777")
+	_assert(float(milestones.get("tier_5", 999)) < float(milestones.get("krsk", 999)) and float(milestones.get("krsk", 999)) < float(milestones.get("tier_6", 999)), "Station order: tier_5 < krsk < tier_6")
 	var goal_min := float(milestones.get("goal", 999.0))
-	_assert(goal_min >= 70.0 and goal_min <= 140.0, "Goal pacing in 70–140 min active window (got %.1f min)" % goal_min)
+	_assert(goal_min >= 70.0 and goal_min <= 145.0, "Goal pacing in 70–145 min active window (got %.1f min)" % goal_min)

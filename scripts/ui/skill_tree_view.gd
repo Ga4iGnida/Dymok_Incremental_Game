@@ -208,4 +208,4 @@ func _draw() -> void:
 		var badge := "★" if is_kp else ("%d/%d" % [lv, max_lv])
 		draw_string(f, p + Vector2(-14, 5), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.WHITE if lv > 0 or afford else Palette.MUTED)
 		if nid == "hub_147":
-			draw_string(f, p + Vector2(-36, 36), "147", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.TOXIC)
+			draw_string(f, p + Vector2(-36, 36), "156", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.TOXIC)

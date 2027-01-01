@@ -129,7 +129,7 @@ func spawn_parcel(new_tier: int) -> void:
 				elif (x + y * 2) % 7 == 0:
 					col = c_lt
 			else:
-				# Кейс SCP-DYM-001: решётка и углы-болты
+				# Короб «Партия №001»: решётка и углы-болты
 				if x % 16 == 0 or y % 13 == 0:
 					col = Palette.CYAN_DK
 					h = base_h + 1
@@ -384,7 +384,7 @@ func _draw() -> void:
 		# Штамп «СЕКРЕТНО / ДЫМ'ОК» внутри
 		var font_t := Palette.get_title_font()
 		var accent := Color(String(pdef["seal_col"]))
-		draw_string(font_t, Vector2(36, 68), "SCP-DYM // " + String(pdef["id"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent.darkened(0.2))
+		draw_string(font_t, Vector2(36, 68), "ОТД.156 // " + String(pdef["id"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent.darkened(0.2))
 		draw_rect(Rect2(w * 0.5 - 56, h * 0.5 - 56, 112, 112), Palette.BG_ROOM)
 		draw_rect(Rect2(w * 0.5 - 56, h * 0.5 - 56, 112, 112), accent, false, 3.0)
 		draw_string(font_t, Vector2(w * 0.5 - 26, h * 0.5 + 16), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, accent)
@@ -396,7 +396,7 @@ func _draw() -> void:
 	if not seal_broken and not is_open:
 		var sp := Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
 		var f := Palette.get_ui_font()
-		draw_string(f, sp + Vector2(-22, 5), "SCP", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
+		draw_string(f, sp + Vector2(-24, 5), "ДЫМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
 
 	# Наружный контур посылки (золотая рамка на бонусной посылке!)
 	draw_rect(Rect2(0, 0, w, h), Palette.GOLD if is_golden else Palette.INK, false, 4.0 if is_golden else 3.0)

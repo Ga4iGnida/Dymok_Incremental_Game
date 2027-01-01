@@ -24,18 +24,18 @@ jobs:
           - target: windows
             preset: "Windows Desktop"
             out_dir: build/windows
-            out_file: build/windows/SCP-DYM.exe
-            zip_name: SCP-DYM-windows-x86_64.zip
+            out_file: build/windows/DYMOK.exe
+            zip_name: DYMOK-windows-x86_64.zip
           - target: web
             preset: "Web"
             out_dir: build/web
             out_file: build/web/index.html
-            zip_name: SCP-DYM-web-html5.zip
+            zip_name: DYMOK-web-html5.zip
           - target: linux
             preset: "Linux"
             out_dir: build/linux
-            out_file: build/linux/SCP-DYM.x86_64
-            zip_name: SCP-DYM-linux-x86_64.zip
+            out_file: build/linux/DYMOK.x86_64
+            zip_name: DYMOK-linux-x86_64.zip
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,5 +79,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/*.zip --generate-notes --title "SCP-DYM $TAG" --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" dist/*.zip --generate-notes --title "DYM'OK: Night Intake $TAG" --repo "$GITHUB_REPOSITORY"
           fi

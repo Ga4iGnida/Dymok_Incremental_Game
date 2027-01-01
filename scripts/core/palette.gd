@@ -1,7 +1,7 @@
 class_name Palette
 extends RefCounted
 
-# PC-палитра SCP-DYM (уютно-мрачная ночная подсобка 2.5D: тёплая лампа, дым, бетон, яркие аномалии)
+# PC-палитра «ДЫМ'ОК» (уютно-мрачная ночная подсобка 2.5D: тёплая лампа, дым, бетон, яркие находки)
 const INK := Color("#070A0E")
 const BG_DEEP := Color("#090C12")
 const BG_ROOM := Color("#12171F")

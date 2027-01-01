@@ -434,7 +434,7 @@ func _draw() -> void:
 		draw_rect(Rect2(bx + px_wall.x, wall_y, 2, 290), Palette.BG_ROOM)
 	draw_rect(Rect2(-20 + px_wall.x, wall_y + 150, w + 40, 3), Palette.BG_ROOM)
 	# Трафарет на стене
-	draw_string(Palette.get_title_font(), Vector2(44 + px_wall.x, 128 + px_wall.y * 0.4), "SCP-DYM // 147", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.32, 0.38, 0.46, 0.65))
+	draw_string(Palette.get_title_font(), Vector2(44 + px_wall.x, 128 + px_wall.y * 0.4), "ДЫМ'ОК // 156", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.32, 0.38, 0.46, 0.65))
 	draw_string(Palette.get_ui_font(), Vector2(44 + px_wall.x, 154 + px_wall.y * 0.4), Loc.t("desk_header"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.NICOTINE_DK)
 	# Вентрешётка под потолком
 	draw_rect(Rect2(550 + px_wall.x, 62 + px_wall.y * 0.3, 180, 38), Palette.INK)
