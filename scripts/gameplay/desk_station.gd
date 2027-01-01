@@ -26,6 +26,7 @@ var _tier_hint_lbl: Label
 var _tier_prev: Button
 var _tier_next: Button
 var _pct_bar: ProgressBar
+var _pct_lbl: Label
 var _combo_lbl: Label
 var _stamp_btn: Button
 var _vault_btn: Button
@@ -67,6 +68,8 @@ func _build_scene() -> void:
 	mask.progress_changed.connect(func(pct):
 		if _pct_bar != null:
 			_pct_bar.value = pct * 100.0
+		if _pct_lbl != null:
+			_pct_lbl.text = "%d%%" % int(round(pct * 100.0))
 	)
 	add_child(mask)
 
@@ -90,8 +93,8 @@ func _build_scene() -> void:
 
 	# Прогресс вскрытия и подсказка над посылкой
 	_pct_bar = ProgressBar.new()
-	_pct_bar.position = Vector2(360, 162)
-	_pct_bar.size = Vector2(360, 18)
+	_pct_bar.position = Vector2(346, 158)
+	_pct_bar.size = Vector2(396, 18)
 	_pct_bar.min_value = 0.0
 	_pct_bar.max_value = 100.0
 	_pct_bar.show_percentage = false
@@ -105,11 +108,18 @@ func _build_scene() -> void:
 	_pct_bar.add_theme_stylebox_override("fill", pb_fg)
 	add_child(_pct_bar)
 
+	_pct_lbl = Label.new()
+	_pct_lbl.position = Vector2(748, 156)
+	_pct_lbl.size = Vector2(54, 22)
+	Palette.style_label(_pct_lbl, Palette.TOXIC, 13, false)
+	_pct_lbl.text = "0%"
+	add_child(_pct_lbl)
+
 	_combo_lbl = Label.new()
-	_combo_lbl.position = Vector2(730, 156)
-	_combo_lbl.size = Vector2(120, 26)
+	_combo_lbl.position = Vector2(804, 156)
+	_combo_lbl.size = Vector2(70, 24)
 	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	Palette.style_label(_combo_lbl, Palette.GOLD, 16, true)
+	Palette.style_label(_combo_lbl, Palette.GOLD, 15, true)
 	add_child(_combo_lbl)
 
 	_hint_lbl = Label.new()
@@ -527,8 +537,8 @@ func _refresh() -> void:
 		_dismiss_result(true)
 
 func _draw() -> void:
-	var w := size.x
-	var h := size.y
+	var w := maxf(1280.0, size.x)
+	var h := maxf(720.0, size.y)
 	var px_wall := _parallax * -10.0
 	var px_desk := _parallax * -4.0
 
@@ -584,6 +594,11 @@ func _draw() -> void:
 		draw_rect(Rect2(mx, mat_r.position.y + 8, 1, mat_r.size.y - 16), Palette.MAT_DK)
 	for my in range(int(mat_r.position.y) + 32, int(mat_r.end.y), 32):
 		draw_rect(Rect2(mat_r.position.x + 8, my, mat_r.size.x - 16, 1), Palette.MAT_DK)
+
+	# Подложка под селектор партии для контраста на дереве
+	draw_rect(Rect2(36, 188, 280, 86), Color(0, 0, 0, 0.45))
+	draw_rect(Rect2(36, 188, 280, 86), Palette.BG_ROOM)
+	draw_rect(Rect2(36, 188, 280, 86), Palette.STEEL, false, 2.0)
 
 	# 3. Стопка «следующих посылок» слева (2.5D)
 	var pdef := DataRegistry.get_parcel(int(GameState.data.get("selected_tier", 0)))

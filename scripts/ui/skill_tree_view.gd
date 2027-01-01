@@ -1,14 +1,23 @@
 class_name SkillTreeView
 extends Control
 
-const NODE_W := 40.0
-const NODE_H := 40.0
-const SCALE_POS := 1.55
+const NODE_W := 38.0
+const NODE_H := 38.0
+const SCALE_POS := 1.24
+const MAP_POS := Vector2(0, 108)
+const MAP_SIZE := Vector2(956, 612)
 
-var _pan: Vector2 = Vector2(510, 385)
+const SHORT_LABELS := {
+	"tier_2": "П2", "tier_3": "П3", "tier_4": "П4", "tier_5": "П5", "tier_6": "П6",
+	"unlock_slot": "777", "unlock_krsk": "КРС",
+	"h_beetle": "ЖУК", "h_intern": "СТЖ", "h_cyclone": "ЦИК",
+}
+
+var _pan: Vector2 = Vector2(478, 306)
 var _dragging: bool = false
 var _drag_last: Vector2 = Vector2.ZERO
 var _selected_id: String = "hub_147"
+var _map: Control
 var _info_panel: PanelContainer
 var _info_title: Label
 var _info_branch: Label
@@ -29,31 +38,35 @@ func _ready() -> void:
 	_refresh_info()
 
 func _build_ui() -> void:
+	# Непрозрачная верхняя панель карты — заголовки и кнопки НИКОГДА не пересекаются с узлами
+	var hdr := ColorRect.new()
+	hdr.position = Vector2(0, 52)
+	hdr.size = Vector2(956, 56)
+	hdr.color = Palette.BG_ROOM
+	add_child(hdr)
+
+	var hdr_line := ColorRect.new()
+	hdr_line.position = Vector2(0, 106)
+	hdr_line.size = Vector2(956, 2)
+	hdr_line.color = Palette.STEEL_DK
+	add_child(hdr_line)
+
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(24, 66)
-	_title_lbl.size = Vector2(880, 28)
-	Palette.style_label(_title_lbl, Palette.TOXIC, 16, true)
+	_title_lbl.position = Vector2(18, 60)
+	_title_lbl.size = Vector2(490, 24)
+	_title_lbl.clip_text = true
+	Palette.style_label(_title_lbl, Palette.TOXIC, 13, true)
 	add_child(_title_lbl)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.position = Vector2(24, 96)
-	_hint_lbl.size = Vector2(400, 22)
-	Palette.style_label(_hint_lbl, Palette.MUTED, 13)
+	_hint_lbl.position = Vector2(18, 84)
+	_hint_lbl.size = Vector2(490, 18)
+	Palette.style_label(_hint_lbl, Palette.MUTED, 11)
 	add_child(_hint_lbl)
 
-	_center_btn = Button.new()
-	_center_btn.position = Vector2(840, 66)
-	_center_btn.size = Vector2(104, 34)
-	Palette.style_button(_center_btn, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 12)
-	_center_btn.pressed.connect(func():
-		_pan = Vector2(490, 380)
-		queue_redraw()
-	)
-	add_child(_center_btn)
-
-	# Быстрые переходы по веткам
+	# Быстрые переходы по веткам + ЦЕНТР в одной ровной строке
 	var jump_row := HBoxContainer.new()
-	jump_row.position = Vector2(430, 66)
+	jump_row.position = Vector2(520, 63)
 	jump_row.add_theme_constant_override("separation", 6)
 	add_child(jump_row)
 	var jump_defs := [
@@ -64,17 +77,36 @@ func _build_ui() -> void:
 	]
 	for jd in jump_defs:
 		var jb := Button.new()
-		jb.custom_minimum_size = Vector2(88, 34)
+		jb.custom_minimum_size = Vector2(78, 32)
 		var target_id: String = String(jd[1])
 		Palette.style_button(jb, Palette.CONCRETE_DK, Palette.STEEL_LT, Palette.PAPER_LT, 11)
 		jb.pressed.connect(func(): focus_node(target_id))
 		jump_row.add_child(jb)
 		_jump_btns[String(jd[0])] = jb
 
+	_center_btn = Button.new()
+	_center_btn.custom_minimum_size = Vector2(88, 32)
+	Palette.style_button(_center_btn, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 11)
+	_center_btn.pressed.connect(func():
+		_pan = Vector2(478, 306)
+		_map.queue_redraw()
+	)
+	jump_row.add_child(_center_btn)
+
+	# Обрезанный холст карты под заголовком
+	_map = Control.new()
+	_map.position = MAP_POS
+	_map.size = MAP_SIZE
+	_map.clip_contents = true
+	_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map.draw.connect(_draw_map)
+	_map.gui_input.connect(_on_map_input)
+	add_child(_map)
+
 	# Инспектор узла справа
 	_info_panel = PanelContainer.new()
-	_info_panel.position = Vector2(964, 70)
-	_info_panel.size = Vector2(292, 346)
+	_info_panel.position = Vector2(964, 62)
+	_info_panel.size = Vector2(304, 360)
 	_info_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 14, 5))
 	add_child(_info_panel)
 
@@ -106,7 +138,7 @@ func _build_ui() -> void:
 	Palette.style_button(_buy_btn, Palette.TOXIC_DK, Palette.TOXIC, Palette.WHITE, 14, true)
 	_buy_btn.pressed.connect(func():
 		GameState.buy_node(_selected_id)
-		queue_redraw()
+		_map.queue_redraw()
 	)
 	v.add_child(_buy_btn)
 
@@ -115,16 +147,16 @@ func focus_node(node_id: String) -> void:
 	if def.is_empty():
 		return
 	_selected_id = node_id
-	_pan = Vector2(470.0 - float(def["x"]) * SCALE_POS, 380.0 - float(def["y"]) * SCALE_POS)
-	_pan.x = clampf(_pan.x, 120.0, 920.0)
-	_pan.y = clampf(_pan.y, 120.0, 620.0)
+	_pan = Vector2(MAP_SIZE.x * 0.5 - float(def["x"]) * SCALE_POS, MAP_SIZE.y * 0.5 - float(def["y"]) * SCALE_POS)
+	_pan.x = clampf(_pan.x, 120.0, 840.0)
+	_pan.y = clampf(_pan.y, 80.0, 540.0)
 	_refresh_info()
-	queue_redraw()
+	_map.queue_redraw()
 
 func _node_screen_pos(def: Dictionary) -> Vector2:
 	return _pan + Vector2(float(def["x"]) * SCALE_POS, float(def["y"]) * SCALE_POS)
 
-func _gui_input(event: InputEvent) -> void:
+func _on_map_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -135,7 +167,7 @@ func _gui_input(event: InputEvent) -> void:
 					if GameState.can_buy_node(hit) and mb.double_click:
 						GameState.buy_node(hit)
 					_refresh_info()
-					queue_redraw()
+					_map.queue_redraw()
 				else:
 					_dragging = true
 					_drag_last = mb.position
@@ -145,9 +177,9 @@ func _gui_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		_pan += mm.position - _drag_last
 		_drag_last = mm.position
-		_pan.x = clampf(_pan.x, 120.0, 920.0)
-		_pan.y = clampf(_pan.y, 120.0, 620.0)
-		queue_redraw()
+		_pan.x = clampf(_pan.x, 120.0, 840.0)
+		_pan.y = clampf(_pan.y, 80.0, 540.0)
+		_map.queue_redraw()
 
 func _hit_node(mp: Vector2) -> String:
 	for def in DataRegistry.TREE_NODES:
@@ -203,15 +235,27 @@ func _refresh_info() -> void:
 		else:
 			_buy_btn.text = Loc.t("tree_buy")
 			_buy_btn.disabled = not GameState.can_buy_node(_selected_id)
+	_map.queue_redraw()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, size.x, size.y), Palette.BG_DEEP)
+	draw_rect(Rect2(0, 0, maxf(1280.0, size.x), maxf(720.0, size.y)), Palette.BG_DEEP)
+
+func _draw_map() -> void:
+	var mw := MAP_SIZE.x
+	var mh := MAP_SIZE.y
 	# Лёгкая архитектурная сетка
-	for gx in range(0, 960, 48):
-		draw_rect(Rect2(gx, 52, 1, 668), Color(0.16, 0.22, 0.28, 0.4))
-	for gy in range(52, 720, 48):
-		draw_rect(Rect2(0, gy, 960, 1), Color(0.16, 0.22, 0.28, 0.4))
+	for gx in range(0, int(mw), 48):
+		_map.draw_rect(Rect2(gx, 0, 1, mh), Color(0.16, 0.22, 0.28, 0.35))
+	for gy in range(0, int(mh), 48):
+		_map.draw_rect(Rect2(0, gy, mw, 1), Color(0.16, 0.22, 0.28, 0.35))
+
+	# Водяные знаки 4 веток
+	var tf := Palette.get_title_font()
+	_map.draw_string(tf, Vector2(20, 44), Loc.t("tree_branch_map_anom"), HORIZONTAL_ALIGNMENT_LEFT, 260, 12, Color(0.92, 0.39, 0.74, 0.32))
+	_map.draw_string(tf, Vector2(20, mh - 20), Loc.t("tree_branch_map_desk"), HORIZONTAL_ALIGNMENT_LEFT, 220, 12, Color(1.0, 0.48, 0.17, 0.32))
+	_map.draw_string(tf, Vector2(mw - 200, 44), Loc.t("tree_branch_map_slot"), HORIZONTAL_ALIGNMENT_RIGHT, 180, 12, Color(1.0, 0.82, 0.30, 0.32))
+	_map.draw_string(tf, Vector2(mw - 200, mh - 20), Loc.t("tree_branch_map_krsk"), HORIZONTAL_ALIGNMENT_RIGHT, 180, 12, Color(0.31, 0.85, 0.91, 0.32))
 
 	var tree: Dictionary = GameState.data["tree"]
 	# Линии связей
@@ -226,14 +270,14 @@ func _draw() -> void:
 			var p1 := _node_screen_pos(rdef)
 			var bcol: Color = Palette.BRANCH_COLOR.get(String(def["branch"]), Palette.STEEL)
 			var col := bcol if owned else (bcol.darkened(0.45) if reach else Palette.CONCRETE)
-			draw_line(p1, p2, col, 4.0 if owned else 2.0)
+			_map.draw_line(p1, p2, col, 3.5 if owned else 2.0)
 
 	# Узлы
 	var f := Palette.get_ui_font()
 	for def in DataRegistry.TREE_NODES:
 		var nid := String(def["id"])
 		var p := _node_screen_pos(def)
-		if p.x > 960.0 or p.x < -40.0 or p.y < 30.0 or p.y > 750.0:
+		if p.x > mw + 30.0 or p.x < -30.0 or p.y < -30.0 or p.y > mh + 30.0:
 			continue
 		var lv := int(tree.get(nid, 0))
 		var max_lv := int(def["max_lv"])
@@ -241,14 +285,14 @@ func _draw() -> void:
 		var afford := GameState.can_buy_node(nid)
 		var bcol: Color = Palette.BRANCH_COLOR.get(String(def["branch"]), Palette.TOXIC)
 		var is_kp := bool(def.get("keystone", false))
-		var sz := Vector2(46, 46) if is_kp else Vector2(NODE_W, NODE_H)
+		var sz := Vector2(44, 44) if is_kp else Vector2(NODE_W, NODE_H)
 		var r := Rect2(p - sz * 0.5, sz)
-		draw_rect(Rect2(r.position + Vector2(3, 3), r.size), Color(0, 0, 0, 0.72))
+		_map.draw_rect(Rect2(r.position + Vector2(3, 3), r.size), Color(0, 0, 0, 0.72))
 		var bg := bcol.darkened(0.55) if lv > 0 else (Palette.CONCRETE if reach else Palette.BG_ROOM)
 		var brd := Palette.WHITE if nid == _selected_id else (Palette.GOLD if (is_kp or afford) else (bcol if lv > 0 else Palette.STEEL_DK))
-		draw_rect(r, bg)
-		draw_rect(r, brd, false, 3.0 if (nid == _selected_id or is_kp) else 2.0)
-		var badge := "★" if is_kp else ("%d/%d" % [lv, max_lv])
-		draw_string(f, p + Vector2(-14, 5), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.WHITE if lv > 0 or afford else Palette.MUTED)
+		_map.draw_rect(r, bg)
+		_map.draw_rect(r, brd, false, 3.0 if (nid == _selected_id or is_kp) else 2.0)
+		var badge := "★" if is_kp else (String(SHORT_LABELS[nid]) if SHORT_LABELS.has(nid) else ("%d/%d" % [lv, max_lv]))
+		_map.draw_string(f, p + Vector2(-14, 5), badge, HORIZONTAL_ALIGNMENT_CENTER, 28, 10, Palette.WHITE if lv > 0 or afford else Palette.MUTED)
 		if nid == "hub_147":
-			draw_string(f, p + Vector2(-36, 36), "156", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.TOXIC)
+			_map.draw_string(f, p + Vector2(-22, 34), "156", HORIZONTAL_ALIGNMENT_CENTER, 44, 11, Palette.TOXIC)

@@ -212,6 +212,7 @@ func _draw() -> void:
 	draw_rect(Rect2(hz_x0, hz_y, hz_x1 - hz_x0, 2.0), Palette.TOXIC)
 	draw_rect(Rect2(hz_x0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
 	draw_rect(Rect2(hz_x1 - 2.0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
+	draw_string(Palette.get_ui_font(), Vector2(hz_x0 + 20.0, hz_y - 3.0), "×1.5", HORIZONTAL_ALIGNMENT_LEFT, 48, 10, Palette.TOXIC)
 	# Краткая подсказка состояния прямо в корзине
 	var q: int = int(GameState.data.get("shred_queue", 0))
 	var opened_n: int = int(GameState.data.get("opened_count", 0))

@@ -187,10 +187,10 @@ func _process(delta: float) -> void:
 		var est: float = round((2.5 + p * 0.16) * (1.0 + int(GameState.data["krsk_comp_lv"]) * 0.45) * float(GameState.stats["mist_mult"]) * (1.25 if redline else 1.0))
 		if redline:
 			_btn_condense.text = Loc.tf("krsk_surge_ready", [Palette.fmt_num(est)])
-			Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, true)
+			Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
 		else:
 			_btn_condense.text = Loc.tf("krsk_condense", [Palette.fmt_num(est)])
-			Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 14)
+			Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
 	queue_redraw()
 
 func _refresh() -> void:
@@ -223,30 +223,45 @@ func _refresh() -> void:
 		_btn_sync.disabled = float(GameState.data["mist"]) < c3
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, size.x, size.y), Palette.BG_DEEP)
-	draw_rect(Rect2(0, 52, size.x, 480), Palette.CONCRETE_DK)
-	draw_rect(Rect2(0, 532, size.x, 188), Palette.BG_ROOM)
+	var w := maxf(1280.0, size.x)
+	var h := maxf(720.0, size.y)
+	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
+	draw_rect(Rect2(0, 52, w, 480), Palette.CONCRETE_DK)
+	for sx in range(0, int(w) + 160, 160):
+		draw_rect(Rect2(sx, 52, 2, 480), Palette.BG_ROOM)
+	draw_rect(Rect2(0, 290, w, 2), Palette.BG_ROOM)
+	draw_rect(Rect2(0, 532, w, h - 532.0), Palette.BG_ROOM)
+	draw_rect(Rect2(0, 532, w, 6), Palette.STEEL_DK)
 	if not GameState.is_krsk_unlocked():
 		return
 	# 2.5D Дымовой Контейнер Красноярска + трубы на НСК!
 	draw_rect(Rect2(0, 320, 140, 28), Palette.STEEL)
 	draw_rect(Rect2(0, 320, 140, 28), Palette.INK, false, 3.0)
+	draw_rect(Rect2(126, 314, 14, 40), Palette.STEEL_LT)
+	draw_rect(Rect2(126, 314, 14, 40), Palette.INK, false, 2.0)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.STEEL_DK)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.INK, false, 3.0)
 	# Импульсы тумана в трубе НСК↔КРСК
 	if int(GameState.data.get("krsk_sync_lv", 0)) > 0 or GameState.active_buffs.has("krsk_surge"):
 		var pulse_col := Palette.AMBER if GameState.active_buffs.has("krsk_surge") else Palette.CYAN
 		for pi in range(3):
-			var px := 124.0 - fmod(_pipe_t * 68.0 + float(pi) * 44.0, 128.0)
-			draw_rect(Rect2(px, 328, 14, 12), pulse_col)
+			var px := 112.0 - fmod(_pipe_t * 68.0 + float(pi) * 40.0, 112.0)
+			draw_rect(Rect2(px, 328, 12, 12), pulse_col)
 
 	var tx := 140.0
 	var ty := 144.0
 	var tw := 330.0
 	var th := 406.0
+	# Предупреждающий подиум под баком (чёрно-жёлтые полосы)
+	draw_rect(Rect2(tx - 12, ty + th, tw + 24, 24), Palette.INK)
+	for hi in range(0, int(tw + 16), 28):
+		draw_rect(Rect2(tx - 8 + hi, ty + th + 4, 14, 16), Palette.GOLD_DK)
 	draw_rect(Rect2(tx + 16, ty + 16, tw, th), Color(0, 0, 0, 0.72))
 	draw_rect(Rect2(tx, ty, tw, th), Palette.STEEL_DK)
 	draw_rect(Rect2(tx + 16, ty + 20, tw - 32, th - 40), Palette.BG_DEEP)
+	# Заклёпки корпуса бака
+	for rpt in [Vector2(tx + 6, ty + 6), Vector2(tx + tw - 12, ty + 6), Vector2(tx + 6, ty + th - 12), Vector2(tx + tw - 12, ty + th - 12)]:
+		draw_rect(Rect2(rpt, Vector2(6, 6)), Palette.STEEL_LT)
 	# Иней на крышке бака (-36°C)
 	for fi in range(6):
 		draw_rect(Rect2(tx + 18.0 + fi * 52.0, ty - 4.0, 22, 6), Palette.CYAN.lightened(0.55))

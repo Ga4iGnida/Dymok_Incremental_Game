@@ -51,7 +51,7 @@ func _build() -> void:
 	h.add_child(_lbl_shift)
 
 	_goal_bar = ProgressBar.new()
-	_goal_bar.custom_minimum_size = Vector2(100, 14)
+	_goal_bar.custom_minimum_size = Vector2(92, 14)
 	_goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_bar.min_value = 0.0
 	_goal_bar.max_value = 100.0
@@ -67,7 +67,7 @@ func _build() -> void:
 	h.add_child(_goal_bar)
 
 	_goal_lbl = Label.new()
-	_goal_lbl.custom_minimum_size = Vector2(88, 0)
+	_goal_lbl.custom_minimum_size = Vector2(104, 0)
 	Palette.style_label(_goal_lbl, Palette.CYAN, 12)
 	h.add_child(_goal_lbl)
 
@@ -119,7 +119,7 @@ func _process(_delta: float) -> void:
 	var ms: Dictionary = GameState.get_next_milestone()
 	var pct: float = float(ms["pct"])
 	_goal_bar.value = pct
-	_goal_lbl.text = "%s %d%%" % [Loc.t(String(ms["label_key"])), int(pct)]
+	_goal_lbl.text = "%s · %d%%" % [Loc.t(String(ms["label_key"])), int(pct)]
 
 func _refresh() -> void:
 	var labels := {

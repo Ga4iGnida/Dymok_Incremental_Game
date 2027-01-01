@@ -161,6 +161,7 @@ func _reset_run_view() -> void:
 	_lever_anim = 0.0
 	_msg_lbl.text = ""
 	_refresh()
+	queue_redraw()
 
 func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	if _spinning or not GameState.is_slot_unlocked() or GameState.is_paused():
@@ -283,12 +284,22 @@ func _refresh() -> void:
 		_high_hint.text = Loc.t("slot_high_hint")
 		_stats_lbl.text = Loc.tf("slot_stats", [int(GameState.data["slot_spins"]), int(GameState.data["slot_jackpots"])])
 		_update_buffs_text()
+	queue_redraw()
 
 func _draw() -> void:
-	# Фон подсобки
-	draw_rect(Rect2(0, 0, size.x, size.y), Palette.BG_DEEP)
-	draw_rect(Rect2(0, 52, size.x, 420), Palette.SMOKE_DK.darkened(0.35))
-	draw_rect(Rect2(0, 472, size.x, 248), Palette.DESK_DK)
+	var w := maxf(1280.0, size.x)
+	var h := maxf(720.0, size.y)
+	# Фон подсобки с кирпичными швами и деревянной стойкой
+	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
+	draw_rect(Rect2(0, 52, w, 404), Palette.SMOKE_DK.darkened(0.32))
+	for sx in range(0, int(w) + 160, 160):
+		draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
+	for sy in range(132, 452, 96):
+		draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
+	# Тёплый ореол за автоматом
+	draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
+	draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
+	draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
 	if not GameState.is_slot_unlocked():
 		return
 	# 2.5D корпус автомата «ДЫМ'ОК-777»
@@ -338,13 +349,15 @@ func _draw() -> void:
 	var ui_f := Palette.get_ui_font()
 	var cord_x := cx + cw + 24.0
 	var cord_y := cy + ch - 46.0
-	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.INK, 5.0)
-	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.INK, 5.0)
+	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.INK, 7.0)
+	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.INK, 7.0)
+	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.STEEL_LT, 3.0)
+	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.STEEL_LT, 3.0)
 	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.STEEL_LT)
 	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.INK, false, 2.0)
 	draw_rect(Rect2(cord_x + 72.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
 	draw_rect(Rect2(cord_x + 82.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
-	draw_string(ui_f, Vector2(cord_x + 42.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 120, 11, Palette.AMBER)
+	draw_string(ui_f, Vector2(cord_x + 16.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 150, 12, Palette.AMBER)
 
 	# Компактная таблица выплат слева от автомата
 	var leg_r := Rect2(34, 152, 266, 220)

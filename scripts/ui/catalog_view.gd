@@ -14,6 +14,8 @@ var _detail_icon: TextureRect
 var _detail_title: Label
 var _detail_meta: Label
 var _detail_desc: Label
+var _prog_bar: ProgressBar
+var _prog_lbl: Label
 var _unread_note_ids: Array = []
 var _render_key: String = ""
 var _selected_id: String = ""
@@ -131,6 +133,25 @@ func _build() -> void:
 	Palette.style_label(_detail_desc, Palette.PAPER_LT, 16)
 	dv.add_child(_detail_desc)
 
+	_prog_lbl = Label.new()
+	Palette.style_label(_prog_lbl, Palette.GOLD, 12)
+	dv.add_child(_prog_lbl)
+
+	_prog_bar = ProgressBar.new()
+	_prog_bar.custom_minimum_size = Vector2(380, 14)
+	_prog_bar.min_value = 0.0
+	_prog_bar.max_value = 100.0
+	_prog_bar.show_percentage = false
+	var cbg := StyleBoxFlat.new()
+	cbg.bg_color = Palette.BG_DEEP
+	cbg.border_color = Palette.STEEL_LT
+	cbg.set_border_width_all(1)
+	var cfg := StyleBoxFlat.new()
+	cfg.bg_color = Palette.TOXIC
+	_prog_bar.add_theme_stylebox_override("background", cbg)
+	_prog_bar.add_theme_stylebox_override("fill", cfg)
+	dv.add_child(_prog_bar)
+
 func _refresh() -> void:
 	if not is_visible_in_tree():
 		return
@@ -143,11 +164,19 @@ func _refresh() -> void:
 	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
 	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 	if _btn_all != null:
+		_btn_all.visible = _mode == "objects"
 		_btn_all.text = Loc.t("cat_all")
 	var short_ru := {"safe": "БЫТ", "euclid": "БРАК", "keter": "ЖУТЬ", "thaumiel": "ПРИВ", "redacted": "ЗАПР"}
 	var short_en := {"safe": "MUND", "euclid": "DEF", "keter": "HNT", "thaumiel": "OLD", "redacted": "BOOT"}
 	for flt in _filter_btns.keys():
-		(_filter_btns[flt] as Button).text = Loc.pick(String(short_ru[flt]), String(short_en[flt]))
+		var fb := _filter_btns[flt] as Button
+		fb.visible = _mode == "objects"
+		fb.text = Loc.pick(String(short_ru[flt]), String(short_en[flt]))
+	if _prog_bar != null:
+		var done_n: int = cat.size() if _mode == "objects" else notes.size()
+		var tot_n: int = DataRegistry.OBJECTS.size() if _mode == "objects" else DataRegistry.NOTES.size()
+		_prog_bar.value = clampf(float(done_n) / maxf(1.0, float(tot_n)) * 100.0, 0.0, 100.0)
+		_prog_lbl.text = Loc.tf("cat_progress_bar", [done_n, tot_n])
 	Palette.style_button(_btn_objs, Palette.MAT if _mode == "objects" else Palette.CONCRETE, Palette.GOLD if _mode == "objects" else Palette.STEEL_LT, Palette.WHITE, 13)
 	Palette.style_button(_btn_notes, Palette.MAT if _mode == "notes" else Palette.CONCRETE, Palette.GOLD if _mode == "notes" else Palette.STEEL_LT, Palette.WHITE, 13)
 

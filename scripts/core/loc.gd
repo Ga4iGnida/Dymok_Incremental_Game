@@ -93,8 +93,8 @@ const STRINGS := {
 	"krsk_upg_tank": {"ru": "КОМПРЕССОР УР.%d (%s₮)", "en": "COMPRESSOR LV.%d (%s₮)"},
 	"krsk_upg_valve": {"ru": "КЛАПАН УР.%d (%s✦)", "en": "VALVE LV.%d (%s✦)"},
 	"krsk_upg_link": {"ru": "СИНЕРГИЯ НСК УР.%d (%s◌)", "en": "NSK SYNC LV.%d (%s◌)"},
-	"krsk_lore": {"ru": "Старый короб на Взлётке гудит в такт Немировича, 156.\nРедкие находки в НСК сами сбрасывают тягу.\nНа 100%% бахнет клапан — минус 20%% тумана.", "en": "The Vzlyotka depot duct hums in sync with Nemirovicha 156.\nRare NSK drops passively ease pressure.\nHit 100%% and the valve blows — losing 20%% mist."},
-	"krsk_pop": {"ru": "БАХНУЛА ТРУБА! -20%% ТУМАНА", "en": "PIPE BLOWOUT! -20%% MIST"},
+	"krsk_lore": {"ru": "Старый короб на Взлётке гудит в такт Немировича, 156.\nРедкие находки в НСК сами сбрасывают тягу.\nНа 100% бахнет клапан — минус 20% тумана.", "en": "The Vzlyotka depot duct hums in sync with Nemirovicha 156.\nRare NSK drops passively ease pressure.\nHit 100% and the valve blows — losing 20% mist."},
+	"krsk_pop": {"ru": "БАХНУЛА ТРУБА! -20% ТУМАНА", "en": "PIPE BLOWOUT! -20% MIST"},
 
 	# Tree
 	"tree_title": {"ru": "СХЕМА ПОДСОБКИ · НЕМИРОВИЧА, 156", "en": "BACKROOM MAP · NEMIROVICHA 156"},
@@ -181,7 +181,7 @@ const STRINGS := {
 	"stamp_receipt": {"ru": "ШТАМП! ЧЕК ×%d [SPACE]", "en": "STAMP! RECEIPT ×%d [SPACE]"},
 	"stamp_jam": {"ru": "ПРОБИТЬ ЗАЖОР [SPACE]", "en": "SLAM JAM [SPACE]"},
 	"shred_hint_empty": {"ru": "Дубли → Зола (✦) для Схемы", "en": "Dups → Ash (✦) for Tree"},
-	"shred_hint_hot": {"ru": "ЖАР 55–89%% = ×1.5 ЗОЛЫ", "en": "HEAT 55–89%% = ×1.5 ASH"},
+	"shred_hint_hot": {"ru": "ЖАР 55–89% = ×1.5 ЗОЛЫ", "en": "HEAT 55–89% = ×1.5 ASH"},
 	"shred_paused_kkt": {"ru": "ПАУЗА: ШТАМПАНИ ЗОЛОТОЙ ЧЕК!", "en": "PAUSED: STAMP GOLD RECEIPT!"},
 
 	"slot_why": {"ru": "Стоит без розетки в подсобке. Жетоны с паков и Тугрики\nдают разгоны ×2 скретч, ×2.5 Зола, чуйку на рар и 7-7-7!", "en": "Unplugged in the backroom. Pack tokens & Tugriki spin up\n×2 scratch, ×2.5 Ash, Rare Nose, and 7-7-7 Overdrive!"},
@@ -213,7 +213,7 @@ const STRINGS := {
 	"buff_cash": {"ru": "×%s ₮ %ds", "en": "×%s ₮ %ds"},
 	"buff_ash": {"ru": "×%s ✦ %ds", "en": "×%s ✦ %ds"},
 	"buff_surge": {"ru": "КРСК +25%% %ds", "en": "KRSK +25%% %ds"},
-	"krsk_redline_hint": {"ru": "ЗОНА РАЗГОНА 75–94%% = +25%% ТУМАНА И 15с БАФФА НСК", "en": "OVERDRIVE 75–94%% = +25%% MIST & 15s NSK SURGE"},
+	"krsk_redline_hint": {"ru": "ЗОНА РАЗГОНА 75–94% = +25% ТУМАНА И 15с БАФФА НСК", "en": "OVERDRIVE 75–94% = +25% MIST & 15s NSK SURGE"},
 	"krsk_surge_ready": {"ru": "КОНДЕНС +%s◌ · РАЗГОН!", "en": "CONDENSE +%s◌ · SURGE!"},
 	"toast_krsk_surge": {"ru": "СИБИРСКИЙ РАЗГОН! +25% ₮/✦ на 15с", "en": "SIBERIAN SURGE! +25% ₮/✦ for 15s"},
 
@@ -224,7 +224,7 @@ const STRINGS := {
 	"slot_leg_777": {"ru": "7-7-7 → ×18₮ + ВЕЙЛ", "en": "7-7-7 → ×18₮ + VEIL"},
 	"slot_leg_tug": {"ru": "₮-₮-₮ → ×10.5₮ (пара ×2.55)", "en": "₮-₮-₮ → ×10.5₮ (pair ×2.55)"},
 	"slot_leg_ash": {"ru": "✦-✦-✦ → Зола · ◌ → Туман", "en": "✦-✦-✦ → Ash · ◌ → Mist"},
-	"slot_leg_buff": {"ru": "⚡/♨/🧲 → баффы 14–32с", "en": "⚡/♨/🧲 → buffs 14–32s"},
+	"slot_leg_buff": {"ru": "X2 / ЖАР / РАР → баффы 14–32с", "en": "X2 / HOT / RARE → buffs 14–32s"},
 	"slot_unplugged_tag": {"ru": "НЕ В СЕТИ!", "en": "UNPLUGGED!"},
 
 	"end_summary_line": {"ru": "Время: %s · Смен: %d · Паков: %d · Опись: %d/40 · Записок: %d/18", "en": "Time: %s · Shifts: %d · Packs: %d · Archive: %d/40 · Notes: %d/18"},
@@ -239,6 +239,11 @@ const STRINGS := {
 	"tree_jump_shred": {"ru": "ШРЕД", "en": "SHRED"},
 	"tree_jump_slot": {"ru": "777", "en": "777"},
 	"tree_jump_krsk": {"ru": "КРСК", "en": "KRSK"},
+	"tree_branch_map_desk": {"ru": "ПРИЁМ", "en": "DESK"},
+	"tree_branch_map_anom": {"ru": "АНОМАЛИИ", "en": "WEIRD"},
+	"tree_branch_map_slot": {"ru": "777 / ШРЕД", "en": "777 / SHRED"},
+	"tree_branch_map_krsk": {"ru": "КРСК", "en": "KRSK"},
+	"cat_progress_bar": {"ru": "ПРОГРЕСС: %d / %d", "en": "PROGRESS: %d / %d"},
 	"cat_new_tag": {"ru": " [НОВАЯ]", "en": " [NEW]"},
 	"shred_batch_lbl": {"ru": "  ×%d/цикл", "en": "  ×%d/cycle"},
 	"perk_owned_count": {"ru": "Перков на смене: %d/%d", "en": "Active run perks: %d/%d"},

@@ -21,6 +21,7 @@ var _title_sub: Label
 var _title_flavor: Label
 var _title_btn: Button
 var _title_lang: Button
+var _toast_panel: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
 var _flash_rect: ColorRect
@@ -29,14 +30,18 @@ var _shake: float = 0.0
 var _cur_tab: String = "desk"
 var _rng := RandomNumberGenerator.new()
 
+func _fit_full(c: Control) -> void:
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.size = Vector2(1280, 720)
+
 func _ready() -> void:
 	_rng.randomize()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fit_full(self)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	_stage = Control.new()
-	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_stage)
+	_fit_full(_stage)
 
 	_desk = DeskStation.new()
 	_desk.request_ending.connect(func():
@@ -45,47 +50,60 @@ func _ready() -> void:
 	)
 	_desk.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_desk)
+	_fit_full(_desk)
 
 	_slot = SlotStation.new()
 	_slot.visible = false
 	_slot.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_slot)
+	_fit_full(_slot)
 
 	_krsk = KrskStation.new()
 	_krsk.visible = false
 	_krsk.request_open_tree.connect(_open_tree_node)
 	_stage.add_child(_krsk)
+	_fit_full(_krsk)
 
 	_tree = SkillTreeView.new()
 	_tree.visible = false
 	_stage.add_child(_tree)
+	_fit_full(_tree)
 
 	_catalog = CatalogView.new()
 	_catalog.visible = false
 	_stage.add_child(_catalog)
+	_fit_full(_catalog)
 
 	_settings = SettingsView.new()
 	_settings.visible = false
 	_stage.add_child(_settings)
+	_fit_full(_settings)
 
 	_hud = GameHUD.new()
 	_hud.visible = false
 	_hud.tab_selected.connect(_switch_tab)
 	add_child(_hud)
 
+	_toast_panel = PanelContainer.new()
+	_toast_panel.position = Vector2(280, 668)
+	_toast_panel.size = Vector2(720, 38)
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.visible = false
+	_toast_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.GOLD, 8, 4))
+	add_child(_toast_panel)
+
 	_toast_lbl = Label.new()
-	_toast_lbl.position = Vector2(280, 62)
-	_toast_lbl.size = Vector2(720, 32)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_lbl.visible = false
-	Palette.style_label(_toast_lbl, Palette.GOLD, 16, true)
-	add_child(_toast_lbl)
+	Palette.style_label(_toast_lbl, Palette.GOLD, 13, false)
+	_toast_panel.add_child(_toast_lbl)
 
 	_perk_draft = PerkDraftView.new()
 	_perk_draft.visible = false
 	_perk_draft.picked.connect(func(): GameState.set_modal_pause(false))
 	add_child(_perk_draft)
+	_fit_full(_perk_draft)
 
 	_ending = EndingView.new()
 	_ending.visible = false
@@ -96,16 +114,19 @@ func _ready() -> void:
 		_desk.mask.spawn_parcel(0)
 	)
 	add_child(_ending)
+	_fit_full(_ending)
 
 	_build_pause_overlay()
+	_fit_full(_pause_layer)
 
 	_flash_rect = ColorRect.new()
 	_flash_rect.color = Color(1, 1, 1, 0)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_flash_rect)
+	_fit_full(_flash_rect)
 
 	_build_title()
+	_fit_full(_title_layer)
 
 	GameState.toast_posted.connect(_show_toast)
 	GameState.screen_fx.connect(_trigger_fx)
@@ -284,6 +305,10 @@ func _open_tree_node(node_id: String) -> void:
 
 func _switch_tab(tab_id: String) -> void:
 	_cur_tab = tab_id
+	_toast_panel.visible = false
+	_toast_timer = 0.0
+	_flash_alpha = 0.0
+	_flash_rect.color = Color(1, 1, 1, 0)
 	if tab_id == "catalog":
 		var unread_before: int = GameState.unread_notes
 		if unread_before > 0:
@@ -302,9 +327,11 @@ func _switch_tab(tab_id: String) -> void:
 		var v: Control = views[k]
 		if k == tab_id:
 			v.visible = true
-			v.position = Vector2(28, 0)
+			_fit_full(v)
+			v.modulate.a = 0.0
 			var tw := create_tween()
-			tw.tween_property(v, "position", Vector2.ZERO, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(v, "modulate:a", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			v.queue_redraw()
 		else:
 			v.visible = false
 	AudioSynth.play("tab", 1.0, -10.0)
@@ -312,13 +339,16 @@ func _switch_tab(tab_id: String) -> void:
 func _show_toast(text: String, col: Color) -> void:
 	_toast_lbl.text = text
 	_toast_lbl.add_theme_color_override("font_color", col)
-	_toast_lbl.visible = true
+	_toast_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, col, 8, 4))
+	_toast_panel.visible = true
 	_toast_timer = 2.6
 
 func _trigger_fx(shake: float, flash_col: Color) -> void:
-	_shake = maxf(_shake, shake)
-	_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.24)
-	_flash_alpha = 0.24
+	if _cur_tab != "desk":
+		return
+	_shake = maxf(_shake, minf(shake, 6.0))
+	_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.16)
+	_flash_alpha = 0.16
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
@@ -334,7 +364,7 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= dt
 		if _toast_timer <= 0.0:
-			_toast_lbl.visible = false
+			_toast_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.in_game:

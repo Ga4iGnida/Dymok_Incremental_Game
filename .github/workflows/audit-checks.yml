@@ -9,7 +9,7 @@ on:
 
 jobs:
   audit:
-    name: Headless Progression & Logic Audit
+    name: Headless Logic & Desktop Visual QA
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -30,10 +30,10 @@ jobs:
           godot --headless --path . --script res://tests/run_audit_checks.gd 2>&1 | tee audit.log
           if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' audit.log; then exit 1; fi
 
-      - name: Real scene visual smoke at desktop sizes
+      - name: Real scene visual smoke at desktop sizes (Dummy audio)
         shell: bash
         run: |
-          xvfb-run -a -s "-screen 0 2560x1440x24" godot --path . --rendering-method gl_compatibility --resolution 2560x1440 --script res://tests/run_visual_smoke.gd 2>&1 | tee visual.log
+          xvfb-run -a -s "-screen 0 2560x1440x24" godot --audio-driver Dummy --path . --rendering-method gl_compatibility --resolution 2560x1440 --script res://tests/run_visual_smoke.gd 2>&1 | tee visual.log
           if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' visual.log; then exit 1; fi
 
       - name: Upload visual evidence
@@ -45,3 +45,142 @@ jobs:
             ci-screens/
             audit.log
             visual.log
+
+  web-smoke:
+    name: Web Export & Headless Browser Smoke
+    if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export Web (nothreads)
+        shell: bash
+        run: |
+          mkdir -p build/web web-screens
+          godot --headless --path . --import --quit
+          godot --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.html
+          test -s build/web/index.js
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+          (cd build/web && zip -r ../../DYMOK-web-html5.zip .)
+
+      - name: Setup Node & Playwright Chromium smoke
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify Web build boots in Chromium
+        shell: bash
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          npx playwright install-deps chromium
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web > http.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          sleep 2
+          node - <<'EOF'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: [
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-webgl",
+                "--ignore-gpu-blocklist",
+                "--no-sandbox"
+              ]
+            });
+            const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+            const pageErrors = [];
+            const consoleErrors = [];
+            page.on("pageerror", (err) => pageErrors.push(String(err)));
+            page.on("console", (msg) => {
+              if (msg.type() === "error") consoleErrors.push(msg.text());
+            });
+            await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+            await page.waitForSelector("canvas", { timeout: 25000 });
+            await page.waitForTimeout(9000);
+            const canvasInfo = await page.evaluate(() => {
+              const c = document.querySelector("canvas");
+              return { w: c ? c.width : 0, h: c ? c.height : 0 };
+            });
+            console.log("WEB CANVAS:", JSON.stringify(canvasInfo));
+            await page.screenshot({ path: "web-screens/web-title.png" });
+            await browser.close();
+            console.log("PAGE ERRORS:", pageErrors.length, pageErrors);
+            console.log("CONSOLE ERRORS:", consoleErrors.length, consoleErrors);
+            if (canvasInfo.w < 300 || canvasInfo.h < 200) {
+              throw new Error("Canvas did not initialize properly");
+            }
+            if (pageErrors.length > 0) {
+              throw new Error("Uncaught page errors: " + pageErrors.join("; "));
+            }
+          })();
+          EOF
+
+      - name: Upload Web QA & HTML5 build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-qa
+          path: |
+            web-screens/
+            DYMOK-web-html5.zip
+            http.log
+
+  rc-builds:
+    name: Export RC Artifacts (${{ matrix.target }})
+    if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            preset: "Windows Desktop"
+            out_dir: build/windows
+            out_file: build/windows/DYMOK.exe
+            zip_name: DYMOK-windows-x86_64.zip
+          - target: linux
+            preset: "Linux"
+            out_dir: build/linux
+            out_file: build/linux/DYMOK.x86_64
+            zip_name: DYMOK-linux-x86_64.zip
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export & verify ${{ matrix.target }}
+        shell: bash
+        run: |
+          mkdir -p "${{ matrix.out_dir }}"
+          godot --headless --path . --import --quit
+          godot --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          test -s "${{ matrix.out_file }}"
+          if [ "${{ matrix.target }}" = "linux" ]; then chmod +x "${{ matrix.out_file }}"; fi
+          (cd "${{ matrix.out_dir }}" && zip -r "../../${{ matrix.zip_name }}" .)
+          ls -lh "${{ matrix.zip_name }}"
+
+      - name: Upload ${{ matrix.target }} RC artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-${{ matrix.target }}
+          path: ${{ matrix.zip_name }}

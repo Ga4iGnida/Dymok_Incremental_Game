@@ -19,7 +19,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _process(delta: float) -> void:
-	if not GameState.in_game or mask == null:
+	if not GameState.in_game or GameState.is_paused() or mask == null:
 		return
 	var dt := minf(delta, 0.05)
 	_anim_t += dt
@@ -101,6 +101,6 @@ func _draw() -> void:
 
 	# Дрон Циклон-04
 	if int(GameState.stats.get("cyclone", 0.0)) > 0:
-		var dp := Vector2(820.0 + sin(_drone_phase) * 70.0, 145.0 + cos(_drone_phase * 2.0) * 18.0)
+		var dp := Vector2(820.0 + sin(_drone_phase) * 44.0, 182.0 + cos(_drone_phase * 2.0) * 10.0)
 		draw_rect(Rect2(dp + Vector2(-14, 28), Vector2(28, 6)), Color(0, 0, 0, 0.35))
 		draw_texture_rect(PixelArt.get_drone_frame(frame), Rect2(dp - Vector2(24, 20), Vector2(48, 40)), false)

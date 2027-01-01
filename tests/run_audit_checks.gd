@@ -97,11 +97,21 @@ func _check_data_integrity() -> void:
 	_assert(bad_notes == 0, "All 18 notes unique and bilingual")
 
 	var bad_loc := 0
+	var bad_pct := 0
 	for k in Loc.STRINGS.keys():
 		var e: Dictionary = Loc.STRINGS[k]
-		if String(e.get("ru", "")) == "" or String(e.get("en", "")) == "":
+		var ru_s: String = String(e.get("ru", ""))
+		var en_s: String = String(e.get("en", ""))
+		if ru_s == "" or en_s == "":
 			bad_loc += 1
+		for txt in [ru_s, en_s]:
+			if "%%" in txt:
+				var has_fmt: bool = ("%d" in txt) or ("%s" in txt) or ("%." in txt)
+				if not has_fmt:
+					bad_pct += 1
+					printerr("Stray %%%% in Loc key '%s': %s" % [k, txt])
 	_assert(bad_loc == 0, "All Loc keys non-empty in RU and EN (%d keys)" % Loc.STRINGS.size())
+	_assert(bad_pct == 0, "Zero stray unformatted %%%% placeholders in Loc.STRINGS")
 
 func _check_tree_graph() -> void:
 	var by_id: Dictionary = {}
@@ -361,12 +371,13 @@ func _check_import_resets_run() -> void:
 	_assert(int(_gs.data["selected_tier"]) == 0, "Imported selected tier cannot bypass unlocks")
 	_assert(_gs.save_now() and int(_sm.load_save()["selected_tier"]) == 0, "Repeated atomic save and reload succeed")
 
-func _simulate_progression() -> void:
+func _run_sim(seed_val: int, pace_mult: float) -> Dictionary:
 	_reset_fixture()
 	_gs.in_game = true
+	_gs._rng.seed = seed_val
 	var milestones: Dictionary = {}
 	var sim_time := 0.0
-	var dt_parcel := 4.5
+	var dt_parcel := 4.5 * pace_mult
 	var next_parcel := 0.0
 	var shred_acc := 0.0
 	var max_sim := 180.0 * 60.0 # 180 min ceiling
@@ -388,9 +399,8 @@ func _simulate_progression() -> void:
 				if not _gs.pending_perk_choices.is_empty():
 					_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
 
-		# Active parcel opening (~4.5s early down to ~2.4s with upgrades/helpers)
 		var spd := 1.0 + float(_gs.stats["beetle"]) * 0.12 + (float(_gs.stats["power"]) - 1.0) * 0.18 + float(_gs.stats["radius"] - 11.0) * 0.03
-		dt_parcel = clampf(4.8 / maxf(1.0, spd), 2.1, 4.8)
+		dt_parcel = clampf((4.8 / maxf(1.0, spd)) * pace_mult, 2.1 * pace_mult, 4.8 * pace_mult)
 		next_parcel -= step
 		if next_parcel <= 0.0:
 			next_parcel = dt_parcel
@@ -401,7 +411,6 @@ func _simulate_progression() -> void:
 			_gs.combo = minf(3.2, 1.3 + float(_gs.stats["combo_keep"] - 2.0) * 0.45)
 			_gs.open_parcel(t, seal, m3, gold)
 
-		# Shredder active/auto
 		shred_acc += step * (0.45 * float(_gs.stats["shred_speed"]))
 		while shred_acc >= 1.0 and int(_gs.data["shred_queue"]) > 0:
 			shred_acc -= 1.0
@@ -413,7 +422,6 @@ func _simulate_progression() -> void:
 		if int(_gs.shred_jam_clicks) <= 0:
 			_gs.data["shred_heat"] = maxf(0.0, float(_gs.data["shred_heat"]) - 9.0 * step)
 
-		# KRSK ticking + smart player vents at 85%
 		if _gs.is_krsk_unlocked():
 			_gs._step_krsk(step)
 			if float(_gs.data["krsk_pressure"]) >= 82.0:
@@ -422,7 +430,6 @@ func _simulate_progression() -> void:
 			_gs.krsk_buy("valve")
 			_gs.krsk_buy("sync")
 
-		# Greedy tree upgrades (prioritize unlock nodes!)
 		for n in DataRegistry.TREE_NODES:
 			var nid := String(n["id"])
 			if _gs.can_buy_node(nid) and (nid.begins_with("tier_") or nid.begins_with("unlock_") or bool(n.get("keystone", false))):
@@ -432,7 +439,6 @@ func _simulate_progression() -> void:
 			if _gs.can_buy_node(nid):
 				_gs.buy_node(nid)
 
-		# Record milestones
 		var mins := sim_time / 60.0
 		var mt := int(_gs.stats["max_tier"])
 		if mt >= 1 and not milestones.has("tier_2"): milestones["tier_2"] = mins
@@ -444,18 +450,35 @@ func _simulate_progression() -> void:
 		if mt >= 5 and not milestones.has("tier_6"): milestones["tier_6"] = mins
 		if bool(_gs.data["vault_unlocked"]) and not milestones.has("goal"): milestones["goal"] = mins
 
-	print("=== PROGRESSION MILESTONES (active sim, minutes) ===")
-	for k in ["tier_2", "tier_3", "slot_777", "tier_4", "tier_5", "krsk", "tier_6", "goal"]:
-		if milestones.has(k):
-			print("  %-10s : %.1f min" % [k, float(milestones[k])])
-		else:
-			print("  %-10s : NOT REACHED in 180 min" % k)
-	print("  Final lifetime_tugriki: %.0f | shift: %d | opened: %d | objects: %d/40 | notes: %d/18" % [
-		float(_gs.data["lifetime_tugriki"]), int(_gs.data["shift"]), int(_gs.data["opened_count"]),
-		_gs.data["catalog"].size(), _gs.data["notes"].size()
-	])
-	_assert(milestones.has("slot_777") and milestones.has("krsk") and milestones.has("goal"), "All 4 stations + Goal 001 reachable")
-	_assert(float(milestones.get("tier_2", 999)) < float(milestones.get("tier_3", 999)) and float(milestones.get("tier_3", 999)) < float(milestones.get("slot_777", 999)), "Station order: tier_2 < tier_3 < slot_777")
-	_assert(float(milestones.get("tier_5", 999)) < float(milestones.get("krsk", 999)) and float(milestones.get("krsk", 999)) < float(milestones.get("tier_6", 999)), "Station order: tier_5 < krsk < tier_6")
-	var goal_min := float(milestones.get("goal", 999.0))
-	_assert(goal_min >= 80.0 and goal_min <= 130.0, "Goal pacing in 80–130 min active window (got %.1f min)" % goal_min)
+	return {
+		"milestones": milestones,
+		"lifetime": float(_gs.data["lifetime_tugriki"]),
+		"shift": int(_gs.data["shift"]),
+		"opened": int(_gs.data["opened_count"]),
+		"objects": _gs.data["catalog"].size(),
+		"notes": _gs.data["notes"].size(),
+	}
+
+func _simulate_progression() -> void:
+	for seed_val in [101, 777, 2027]:
+		var res: Dictionary = _run_sim(seed_val, 1.0)
+		var ms: Dictionary = res["milestones"]
+		var goal_min: float = float(ms.get("goal", 999.0))
+		print("=== ACTIVE SIM seed=%d: t2=%.1fm t3=%.1fm 777=%.1fm t4=%.1fm t5=%.1fm krsk=%.1fm t6=%.1fm goal=%.1fm | shifts=%d packs=%d obj=%d/40 notes=%d/18 ===" % [
+			seed_val,
+			float(ms.get("tier_2", 999)), float(ms.get("tier_3", 999)), float(ms.get("slot_777", 999)),
+			float(ms.get("tier_4", 999)), float(ms.get("tier_5", 999)), float(ms.get("krsk", 999)),
+			float(ms.get("tier_6", 999)), goal_min,
+			int(res["shift"]), int(res["opened"]), int(res["objects"]), int(res["notes"])
+		])
+		_assert(ms.has("slot_777") and ms.has("krsk") and ms.has("goal"), "Seed %d: all 4 stations + Goal 001 reachable" % seed_val)
+		_assert(float(ms.get("tier_2", 999)) < float(ms.get("tier_3", 999)) and float(ms.get("tier_3", 999)) < float(ms.get("slot_777", 999)), "Seed %d: tier_2 < tier_3 < slot_777" % seed_val)
+		_assert(float(ms.get("tier_5", 999)) < float(ms.get("krsk", 999)) and float(ms.get("krsk", 999)) < float(ms.get("tier_6", 999)), "Seed %d: tier_5 < krsk < tier_6" % seed_val)
+		_assert(goal_min >= 80.0 and goal_min <= 130.0, "Seed %d: goal pacing in 80-130 min (got %.1f min)" % [seed_val, goal_min])
+		_assert(int(res["notes"]) >= 15, "Seed %d: >=15/18 notes before ending (got %d)" % [seed_val, int(res["notes"])])
+
+	var casual: Dictionary = _run_sim(777, 1.25)
+	var cms: Dictionary = casual["milestones"]
+	var cgoal: float = float(cms.get("goal", 999.0))
+	print("=== CASUAL SIM (1.25x slower): goal=%.1fm packs=%d notes=%d/18 ===" % [cgoal, int(casual["opened"]), int(casual["notes"])])
+	_assert(cms.has("goal") and cgoal <= 165.0, "Casual profile reaches goal <=165 min without softlock (got %.1f min)" % cgoal)

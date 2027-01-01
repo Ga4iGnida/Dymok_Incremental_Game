@@ -1,7 +1,6 @@
 extends SceneTree
 
-# Real project scene and rendering, CI only. No user save or desktop is touched:
-# the workflow runs on a disposable GitHub runner.
+# Real project scene, rendering, and input interaction QA (CI only via xvfb + Dummy audio).
 var _errors: Array[String] = []
 var _scene: Node
 var _gs: Node
@@ -15,19 +14,63 @@ func _require(condition: bool, message: String) -> void:
 		_errors.append(message)
 		printerr("FAIL: ", message)
 
-func _capture(name: String) -> void:
-	await create_timer(0.35).timeout
+func _capture(name: String) -> Image:
+	await create_timer(0.32).timeout
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	_require(img != null and not img.is_empty(), "Rendered " + name)
 	if img != null and not img.is_empty():
 		_require(img.get_width() >= 1280 and img.get_height() >= 720, "Readable capture resolution: " + name)
 		_require(img.save_png(_out.path_join(name + ".png")) == OK, "Save screenshot: " + name)
+	return img
 
-func _tab(name: String, shot: String) -> void:
+func _check_region_variety(img: Image, rect_logical: Rect2, min_colors: int, label: String) -> void:
+	if img == null or img.is_empty():
+		return
+	var sx: float = float(img.get_width()) / 1280.0
+	var sy: float = float(img.get_height()) / 720.0
+	var seen: Dictionary = {}
+	var x0: int = clampi(int(rect_logical.position.x * sx), 0, img.get_width() - 1)
+	var y0: int = clampi(int(rect_logical.position.y * sy), 0, img.get_height() - 1)
+	var x1: int = clampi(int(rect_logical.end.x * sx), x0 + 1, img.get_width())
+	var y1: int = clampi(int(rect_logical.end.y * sy), y0 + 1, img.get_height())
+	var step_x: int = maxi(1, (x1 - x0) / 14)
+	var step_y: int = maxi(1, (y1 - y0) / 10)
+	for y in range(y0, y1, step_y):
+		for x in range(x0, x1, step_x):
+			var c: Color = img.get_pixel(x, y)
+			var key: String = "%d,%d,%d" % [int(c.r8 / 8), int(c.g8 / 8), int(c.b8 / 8)]
+			seen[key] = true
+	_require(seen.size() >= min_colors, "%s rendered %d color buckets (need >=%d)" % [label, seen.size(), min_colors])
+
+func _tab(name: String, shot: String) -> Image:
 	_scene._hud._tab_btns[name].pressed.emit()
-	await _capture(shot)
+	var img: Image = await _capture(shot)
 	_require(_scene._cur_tab == name, "Navigate: " + name)
+	return img
+
+func _scratch_open_mask() -> void:
+	var mask: Control = _scene._desk.mask
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = Vector2(240, 160)
+	mask._gui_input(down)
+	for row in range(24, 310, 18):
+		for col in range(24, 460, 20):
+			var mm := InputEventMouseMotion.new()
+			mm.position = Vector2(float(col), float(row))
+			mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+			mask._gui_input(mm)
+			if int(_gs.data["opened_count"]) > 0:
+				break
+		if int(_gs.data["opened_count"]) > 0:
+			break
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = Vector2(240, 160)
+	mask._gui_input(up)
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
@@ -40,11 +83,34 @@ func _run() -> void:
 	root.add_child(_scene)
 	await _capture("01-title-ru")
 	_scene._title_btn.pressed.emit()
-	await _capture("02-desk-ru")
+	var img_desk: Image = await _capture("02-desk-ru")
 	_require(_gs.in_game and _scene._hud.visible, "Start real game")
+	_check_region_variety(img_desk, Rect2(80, 440, 220, 120), 3, "02-desk wood surface")
+
+	# Real mouse scratch -> parcel opens -> shredder feed -> Space stamp
+	_scratch_open_mask()
+	_require(int(_gs.data["opened_count"]) >= 1, "Real mouse scratch opens parcel #1")
+	_require(_gs.data["notes"].has("n01"), "Parcel #1 grants story note n01")
+	if int(_gs.data["shred_queue"]) > 0:
+		var ash_before: float = float(_gs.data["ash"])
+		_scene._desk.shredder._feed_btn.pressed.emit()
+		_require(float(_gs.data["ash"]) > ash_before, "Shredder feed button yields Ash")
+	var space_ev := InputEventKey.new()
+	space_ev.keycode = KEY_SPACE
+	space_ev.pressed = true
+	_scene._unhandled_input(space_ev)
+
 	await _tab("777", "03-777-locked-ru")
 	await _tab("krsk", "04-krsk-locked-ru")
-	await _tab("tree", "05-tree-ru")
+	var img_tree: Image = await _tab("tree", "05-tree-ru")
+	_check_region_variety(img_tree, Rect2(0, 108, 950, 600), 4, "05-tree map")
+	_require(_scene._tree._map.position.y >= 106.0, "Tree map sits below header band")
+	# Buy first node through real inspector UI
+	_gs.add_tugriki(50.0)
+	_scene._tree.focus_node("d_rad1")
+	_scene._tree._buy_btn.pressed.emit()
+	_require(int(_gs.data["tree"].get("d_rad1", 0)) == 1, "Tree buy button purchases d_rad1")
+
 	await _tab("catalog", "06-catalog-ru")
 	await _tab("settings", "07-settings-ru")
 	_gs.set_paused(true)
@@ -57,21 +123,39 @@ func _run() -> void:
 		"lifetime_tugriki": 42000000.0, "ash": 50000.0, "mist": 200.0,
 		"vault_unlocked": true, "selected_tier": 5, "opened_count": 1500,
 		"shift": 80, "total_playtime": 6100.0, "shred_queue": 25,
-		"shred_heat": 70.0, "krsk_pressure": 87.0,
+		"shred_heat": 70.0, "krsk_pressure": 87.0, "tokens_777": 4,
 		"notes": ["n01", "n02", "n03", "n04", "n09", "n13"],
-		"catalog": {"dym_002": 4, "dym_003": 2}, "tree": {}}
+		"catalog": {"dym_002": 4, "dym_003": 2, "dym_015": 1, "dym_022": 1}, "tree": {}}
 	for def in DataRegistry.TREE_NODES:
 		fixture["tree"][def["id"]] = int(def["max_lv"])
 	_require(_gs.import_save(JSON.stringify(fixture)), "Progressed save imported")
 	_require(_gs.is_slot_unlocked() and _gs.is_krsk_unlocked(), "Progressed stations available")
 	_require(_scene._desk.mask.tier == 5, "Imported parcel tier matches live mask")
 	await _tab("desk", "09-desk-late-ru")
-	await _tab("777", "10-777-ru")
-	await _tab("krsk", "11-krsk-ru")
+
+	var img_777: Image = await _tab("777", "10-777-ru")
+	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
+	_scene._slot._btn_tok.pressed.emit()
+	await create_timer(1.85).timeout
+	_require(int(_gs.data["slot_spins"]) >= 1, "Slot 777 token spin resolves via UI button")
+
+	var img_krsk: Image = await _tab("krsk", "11-krsk-ru")
+	_check_region_variety(img_krsk, Rect2(140, 144, 330, 406), 4, "11-krsk tank")
+	var mist_before: float = float(_gs.data["mist"])
+	_scene._krsk._btn_condense.pressed.emit()
+	_require(float(_gs.data["mist"]) > mist_before, "KRSK condense button yields Mist")
+	_require(_gs.active_buffs.has("krsk_surge"), "KRSK redline condense triggers krsk_surge")
+	var p_before: float = float(_gs.data["krsk_pressure"])
+	_scene._krsk._btn_vent.pressed.emit()
+	_require(float(_gs.data["krsk_pressure"]) < p_before, "KRSK vent button reduces pressure")
+
 	await _tab("tree", "12-tree-late-ru")
-	await _tab("catalog", "13-catalog-late-ru")
+	_scene._hud._tab_btns["catalog"].pressed.emit()
+	_scene._catalog.open_with_mode("objects")
+	await _capture("13-catalog-late-ru")
 	_scene._catalog.open_with_mode("notes")
 	await _capture("14-notes-ru")
+
 	await _tab("desk", "15-final-desk-ru")
 	_scene._desk._vault_btn.pressed.emit()
 	await _capture("16-ending-ru")
@@ -92,9 +176,12 @@ func _run() -> void:
 	fixture["lang"] = "en"
 	_require(_gs.import_save(JSON.stringify(fixture)), "English save imported")
 	await _tab("desk", "19-desk-en")
-	await _tab("777", "20-777-en")
-	await _tab("krsk", "21-krsk-en")
+	var img_777_en: Image = await _tab("777", "20-777-en")
+	_check_region_variety(img_777_en, Rect2(330, 124, 560, 304), 4, "20-777-en cabinet")
+	var img_krsk_en: Image = await _tab("krsk", "21-krsk-en")
+	_check_region_variety(img_krsk_en, Rect2(140, 144, 330, 406), 4, "21-krsk-en tank")
 	await _tab("tree", "22-tree-en")
+	_scene._catalog.open_with_mode("objects")
 	await _tab("catalog", "23-catalog-en")
 	await _tab("settings", "24-settings-en")
 	_scene.queue_free()
