@@ -287,7 +287,8 @@ func _check_causal_notes_and_new_mechanics() -> void:
 	for late_id in ["n09", "n10", "n13", "n14", "n15", "n16", "n17", "n18"]:
 		_assert(not _gs._is_note_eligible(late_id), "Late note %s gated in early run" % late_id)
 
-	# Deterministic milestone notes for midgame & endgame
+	# Deterministic milestone notes for midgame & endgame (after early n01/n02 beats)
+	_gs.data["opened_count"] = 10
 	_gs.open_parcel(3, false, false, false)
 	_assert(_gs.data["notes"].has("n10"), "Tier 4 open grants n10")
 	_gs.open_parcel(4, false, false, false)
