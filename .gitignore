@@ -1,0 +1,18 @@
+# Godot 4+
+.godot/
+*.translation
+
+# Build outputs
+build/
+*.exe
+*.pck
+*.wasm
+*.zip
+*.x86_64
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.log

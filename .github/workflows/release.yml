@@ -1,0 +1,83 @@
+name: Release Builds
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    name: Export ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            preset: "Windows Desktop"
+            out_dir: build/windows
+            out_file: build/windows/SCP-DYM.exe
+            zip_name: SCP-DYM-windows-x86_64.zip
+          - target: web
+            preset: "Web"
+            out_dir: build/web
+            out_file: build/web/index.html
+            zip_name: SCP-DYM-web-html5.zip
+          - target: linux
+            preset: "Linux"
+            out_dir: build/linux
+            out_file: build/linux/SCP-DYM.x86_64
+            zip_name: SCP-DYM-linux-x86_64.zip
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export ${{ matrix.target }}
+        run: |
+          mkdir -p "${{ matrix.out_dir }}"
+          godot --headless --path . --import --quit
+          godot --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          if [ "${{ matrix.target }}" = "linux" ]; then chmod +x "${{ matrix.out_file }}"; fi
+          (cd "${{ matrix.out_dir }}" && zip -r "../../${{ matrix.zip_name }}" .)
+
+      - name: Upload ${{ matrix.target }} ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.zip_name }}
+          path: ${{ matrix.zip_name }}
+
+  release:
+    needs: export
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release zips
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/*.zip --generate-notes --title "SCP-DYM $TAG" --repo "$GITHUB_REPOSITORY"
+          fi

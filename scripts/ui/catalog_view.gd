@@ -1,0 +1,201 @@
+class_name CatalogView
+extends Control
+
+var _mode: String = "objects" # "objects" | "notes"
+var _filter: String = "all"
+var _btn_objs: Button
+var _btn_notes: Button
+var _grid: GridContainer
+var _notes_list: VBoxContainer
+var _scroll: ScrollContainer
+var _detail_icon: TextureRect
+var _detail_title: Label
+var _detail_meta: Label
+var _detail_desc: Label
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	GameState.state_changed.connect(_refresh)
+	GameState.lang_changed.connect(_refresh)
+	_refresh()
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = Palette.BG_DEEP
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var top := HBoxContainer.new()
+	top.position = Vector2(28, 66)
+	top.add_theme_constant_override("separation", 10)
+	add_child(top)
+
+	_btn_objs = Button.new()
+	_btn_objs.custom_minimum_size = Vector2(210, 36)
+	_btn_objs.pressed.connect(func():
+		_mode = "objects"
+		_refresh()
+	)
+	top.add_child(_btn_objs)
+
+	_btn_notes = Button.new()
+	_btn_notes.custom_minimum_size = Vector2(210, 36)
+	_btn_notes.pressed.connect(func():
+		_mode = "notes"
+		_refresh()
+	)
+	top.add_child(_btn_notes)
+
+	for flt in ["all", "safe", "euclid", "keter", "thaumiel", "redacted"]:
+		var fb := Button.new()
+		fb.custom_minimum_size = Vector2(96, 36)
+		fb.text = flt.to_upper() if flt != "all" else Loc.t("cat_all")
+		Palette.style_button(fb, Palette.CONCRETE, Palette.RARITY_COLOR.get(flt, Palette.STEEL_LT), Palette.PAPER_LT, 11)
+		fb.pressed.connect(func():
+			_mode = "objects"
+			_filter = flt
+			_refresh()
+		)
+		top.add_child(fb)
+
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(28, 116)
+	_scroll.size = Vector2(780, 574)
+	add_child(_scroll)
+
+	_grid = GridContainer.new()
+	_grid.columns = 6
+	_grid.add_theme_constant_override("h_separation", 10)
+	_grid.add_theme_constant_override("v_separation", 10)
+	_scroll.add_child(_grid)
+
+	_notes_list = VBoxContainer.new()
+	_notes_list.add_theme_constant_override("separation", 10)
+	_notes_list.custom_minimum_size = Vector2(740, 0)
+
+	# Правая карточка детализации объекта
+	var detail := PanelContainer.new()
+	detail.position = Vector2(828, 116)
+	detail.size = Vector2(424, 574)
+	detail.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 16, 5))
+	add_child(detail)
+
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 12)
+	detail.add_child(dv)
+
+	_detail_icon = TextureRect.new()
+	_detail_icon.custom_minimum_size = Vector2(112, 112)
+	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dv.add_child(_detail_icon)
+
+	_detail_title = Label.new()
+	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_detail_title, Palette.GOLD, 20)
+	dv.add_child(_detail_title)
+
+	_detail_meta = Label.new()
+	Palette.style_label(_detail_meta, Palette.TOXIC, 14)
+	dv.add_child(_detail_meta)
+
+	_detail_desc = Label.new()
+	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_desc.custom_minimum_size = Vector2(380, 260)
+	Palette.style_label(_detail_desc, Palette.PAPER_LT, 16)
+	dv.add_child(_detail_desc)
+
+func _refresh() -> void:
+	var cat: Dictionary = GameState.data.get("catalog", {})
+	var notes: Array = GameState.data.get("notes", [])
+	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
+	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
+	Palette.style_button(_btn_objs, Palette.MAT if _mode == "objects" else Palette.CONCRETE, Palette.GOLD if _mode == "objects" else Palette.STEEL_LT, Palette.WHITE, 13)
+	Palette.style_button(_btn_notes, Palette.MAT if _mode == "notes" else Palette.CONCRETE, Palette.GOLD if _mode == "notes" else Palette.STEEL_LT, Palette.WHITE, 13)
+
+	for ch in _scroll.get_children():
+		_scroll.remove_child(ch)
+	if _mode == "objects":
+		for ch in _grid.get_children():
+			ch.queue_free()
+		_scroll.add_child(_grid)
+		var first_shown := false
+		for obj in DataRegistry.OBJECTS:
+			if _filter != "all" and obj["rarity"] != _filter:
+				continue
+			var oid := String(obj["id"])
+			var found := cat.has(oid)
+			var rcol: Color = Palette.RARITY_COLOR.get(String(obj["rarity"]), Palette.TOXIC)
+			var cell := Button.new()
+			cell.custom_minimum_size = Vector2(118, 92)
+			Palette.style_button(cell, Palette.CONCRETE_DK if found else Palette.BG_ROOM, rcol if found else Palette.CONCRETE, Palette.WHITE, 11)
+			var ic := TextureRect.new()
+			ic.position = Vector2(35, 10)
+			ic.size = Vector2(48, 48)
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ic.texture = PixelArt.get_object_icon(String(obj["icon"]), String(obj["rarity"])) if found else PixelArt.get_silhouette(String(obj["icon"]), String(obj["rarity"]))
+			cell.add_child(ic)
+			var lb := Label.new()
+			lb.position = Vector2(4, 62)
+			lb.size = Vector2(110, 22)
+			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			Palette.style_label(lb, rcol if found else Palette.STEEL, 10)
+			lb.text = String(obj["code"]).replace("SCP-", "") if found else "???"
+			cell.add_child(lb)
+			cell.pressed.connect(func(): _show_object(obj, found))
+			_grid.add_child(cell)
+			if not first_shown:
+				first_shown = true
+				_show_object(obj, found)
+	else:
+		for ch in _notes_list.get_children():
+			ch.queue_free()
+		_scroll.add_child(_notes_list)
+		for n in DataRegistry.NOTES:
+			var unlocked := notes.has(n["id"])
+			var p := PanelContainer.new()
+			p.custom_minimum_size = Vector2(740, 0)
+			p.add_theme_stylebox_override("panel", Palette.make_panel(Palette.CONCRETE_DK if unlocked else Palette.BG_ROOM, Palette.MAGENTA if unlocked else Palette.CONCRETE, 12, 3))
+			var v := VBoxContainer.new()
+			p.add_child(v)
+			var t := Label.new()
+			Palette.style_label(t, Palette.MAGENTA if unlocked else Palette.STEEL, 15, true)
+			t.text = Loc.pick(n["title_ru"], n["title_en"]) if unlocked else "LOCKED // " + String(n["id"]).to_upper()
+			v.add_child(t)
+			var body := Label.new()
+			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			Palette.style_label(body, Palette.PAPER_LT if unlocked else Palette.MUTED, 14)
+			body.text = Loc.pick(n["ru"], n["en"]) if unlocked else Loc.t("cat_note_locked")
+			v.add_child(body)
+			_notes_list.add_child(p)
+		_detail_icon.texture = null
+		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
+		_detail_meta.text = "SCP-DYM // 147"
+		_detail_desc.text = Loc.pick("18 фрагментов переписки и отчётов о разломе под Новосибирском и Красноярском.", "18 intercepted logs about the smoke rift under Novosibirsk and Krasnoyarsk.")
+
+func _show_object(obj: Dictionary, found: bool) -> void:
+	var r := String(obj["rarity"])
+	var rcol: Color = Palette.RARITY_COLOR.get(r, Palette.TOXIC)
+	_detail_icon.texture = PixelArt.get_object_icon(String(obj["icon"]), r) if found else PixelArt.get_silhouette(String(obj["icon"]), r)
+	if found:
+		var cnt := int(GameState.data["catalog"].get(obj["id"], 0))
+		_detail_title.text = "%s\n%s" % [String(obj["code"]), Loc.pick(obj["name_ru"], obj["name_en"])]
+		_detail_title.add_theme_color_override("font_color", rcol)
+		_detail_meta.text = "[%s] · %s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt])]
+		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
+	else:
+		_detail_title.text = "SCP-DYM-???"
+		_detail_title.add_theme_color_override("font_color", Palette.STEEL_LT)
+		_detail_meta.text = "[%s]" % Loc.t("class_" + r)
+		_detail_desc.text = Loc.t("cat_unknown")
+
+func _exit_tree() -> void:
+	if _grid != null and not _grid.is_inside_tree():
+		_grid.free()
+	if _notes_list != null and not _notes_list.is_inside_tree():
+		_notes_list.free()
