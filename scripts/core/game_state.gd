@@ -593,7 +593,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0) -> Dictionary:
 			msg = Loc.t("slot_jackpot")
 		elif s0 == 0:
 			outcome = "triple"
-			var win_c := round(bet * 3.8)
+			var win_c: float = round(bet * 3.8)
 			add_tugriki(win_c)
 			msg = "+%s₮!" % Palette.fmt_num(win_c)
 			AudioSynth.play("slot_win", 1.0, -3.0)
