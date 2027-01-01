@@ -25,6 +25,7 @@ func _run() -> void:
 	_check_data_integrity()
 	_check_tree_graph()
 	_check_save_sanitization()
+	_check_save_integrity_q1()
 	_check_slot_cash_ev()
 	_check_fairness_and_keystones()
 	_check_onboarding_and_story_beats()
@@ -203,8 +204,107 @@ func _check_save_sanitization() -> void:
 	_assert(int(_gs.shred_jam_clicks) == 3 and float(_gs.shred_progress) == 1.0 and int(_gs.pending_gold_receipts) == 20, "Volatile shredder state persisted & clamped")
 	_assert(float(d["krsk_pressure"]) == 100.0 and int(d["prestige"]) == 999 and String(d["lang"]) == "ru", "Bounds & lang fallback enforced")
 	# Legacy save migration: ending_seen auto-populates endings_unlocked & negative sfx_volume clamps to 0.0
-	_assert(_gs.import_save(JSON.stringify({"ending_seen": "b", "sfx_volume": -2.0})), "Legacy save imported cleanly")
+	_assert(_gs.import_save(JSON.stringify({"tugriki": 10.0, "ending_seen": "b", "sfx_volume": -2.0})), "Legacy save imported cleanly")
 	_assert(_gs.data["endings_unlocked"].has("b") and float(_gs.data["sfx_volume"]) == 0.0, "Legacy ending migrated & negative sfx_volume clamped to 0.0")
+
+func _check_save_integrity_q1() -> void:
+	_reset_fixture()
+	_gs.add_tugriki(777.0)
+	_gs.data["shift"] = 4
+	_gs.save_now()
+	var cash_before: float = float(_gs.data["tugriki"])
+	# S1: Empty, foreign, non-object, future-version JSON MUST be rejected without mutating live state!
+	for bad in ["", "   ", "{}", '{"hello": 1}', "[1,2,3]", '{"version": 99, "tugriki": 999999}', '{"version": 0, "tugriki": 50}']:
+		_assert(not _gs.import_save(bad), "S1 rejects invalid save candidate: " + bad)
+		_assert(is_equal_approx(float(_gs.data["tugriki"]), cash_before) and int(_gs.data["shift"]) == 4, "S1 preserves live state after rejecting: " + bad)
+	# S1: Preview import returns current & candidate summaries cleanly
+	var good_raw: String = JSON.stringify({"version": 1, "tugriki": 500.0, "shift": 7, "opened_count": 12})
+	var prev: Dictionary = _gs.preview_import(good_raw)
+	_assert(bool(prev["ok"]) and int(prev["summary"]["shift"]) == 7 and int(prev["current"]["shift"]) == 4, "S1 preview_import reports current vs candidate")
+
+	# S2: Corrupt primary + valid .bak recovers backup; corrupt both locks autosave!
+	_gs.data["tugriki"] = 1234.0
+	_assert(_gs.save_now(), "S2 primary save written")
+	_gs.data["tugriki"] = 5678.0
+	_assert(_gs.save_now(), "S2 second save rotates first into .bak")
+	var pf := FileAccess.open(_sm.SAVE_PATH, FileAccess.WRITE)
+	pf.store_string("{CORRUPT PRIMARY")
+	pf.close()
+	var det_bak: Dictionary = _sm.load_save_detailed()
+	_assert(String(det_bak["status"]) == "recovered_backup" and float(det_bak["data"]["tugriki"]) == 1234.0, "S2 recovers valid .bak when primary corrupt")
+	var bf := FileAccess.open(_sm.BACKUP_PATH, FileAccess.WRITE)
+	bf.store_string("{CORRUPT BACKUP")
+	bf.close()
+	var det_bad: Dictionary = _sm.load_save_detailed()
+	_assert(String(det_bad["status"]) == "needs_recovery", "S2 enters needs_recovery when primary & backup unreadable")
+	_gs.save_locked = true
+	_assert(not _gs.save_now(), "S2 save_locked blocks automatic overwrite during recovery")
+	_gs.save_locked = false
+	_sm.wipe_backup()
+
+	# S3: Atomic Slot 777 commit deducts once & saves immediately (zero double-pay / lost bet)
+	_reset_fixture()
+	_gs.add_tugriki(DataRegistry.SLOT_UNLOCK_COST + 5000.0)
+	_gs.data["tokens_777"] = 3
+	var spins_before: int = int(_gs.data["slot_spins"])
+	var c_res: Dictionary = _gs.commit_slot_spin(true, false)
+	_assert(bool(c_res["ok"]) and int(_gs.data["tokens_777"]) == 2 and int(_gs.data["slot_spins"]) == spins_before + 1, "S3 commit_slot_spin atomically deducts token & increments spins")
+	_assert((c_res["reels"] as Array).size() == 3, "S3 returns pre-resolved 3 reels")
+	var reloaded_slot: Dictionary = _sm.load_save()
+	_assert(int(reloaded_slot["slot_spins"]) == spins_before + 1 and int(reloaded_slot["tokens_777"]) == 2, "S3 committed spin persisted immediately")
+
+	# S4 + U8: Mid-shift round-trip of buffs, audit, perk choices, current_parcel, read_notes, cycle_playtime
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.active_buffs["hot"] = 22.5
+	_gs.active_audit = {"id": "kkt_audit", "name_ru": "t", "name_en": "t", "left": 18.0, "dur": 25.0, "curator_open": false, "curator_cd": 3.0}
+	_gs.pending_perk_choices = [DataRegistry.PERKS[0]]
+	_gs.data["notes"] = ["n01", "n02"]
+	_gs.data["read_notes"] = ["n01"]
+	_gs.data["cycle_playtime"] = 42.5
+	var pre_p: Dictionary = _gs.ensure_current_parcel(0)
+	_assert(_gs.save_now(), "S4 mid-shift state saved")
+	var mid_exp: String = _gs.export_save()
+	_reset_fixture()
+	_assert(_gs.import_save(mid_exp), "S4 mid-shift state re-imported")
+	_assert(is_equal_approx(float(_gs.active_buffs.get("hot", 0.0)), 22.5), "S4 active_buffs restored")
+	_assert(String(_gs.active_audit.get("id", "")) == "kkt_audit", "S4 active_audit restored")
+	_assert(_gs.pending_perk_choices.size() == 1, "S4 pending_perk_choices restored")
+	_assert(String(_gs.current_parcel.get("obj_id", "")) == String(pre_p["obj_id"]), "S4 + A3 current_parcel identity restored")
+	_assert(_gs.is_note_read("n01") and not _gs.is_note_read("n02") and _gs.get_unread_notes_count() == 1, "U8 read_notes restored independently from notes")
+	_assert(is_equal_approx(float(_gs.data.get("cycle_playtime", 0.0)), 42.5), "S4 cycle_playtime restored")
+
+	# A3: Pre-rolled object identity matches open_parcel outcome
+	_reset_fixture()
+	var pr: Dictionary = _gs.ensure_current_parcel(0)
+	var op: Dictionary = _gs.open_parcel(0, false, false, false)
+	_assert(String(op["obj"]["id"]) == String(pr["obj_id"]), "A3 open_parcel reveals exact pre-rolled object")
+
+	# U1: Nested pause freezes ALL timers for 30s simulated time
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	_gs.data["shift_time"] = 10.0
+	_gs.data["total_playtime"] = 50.0
+	_gs.data["krsk_pressure"] = 30.0
+	_gs.active_buffs["surge"] = 20.0
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "t", "name_en": "t", "left": 15.0, "dur": 25.0, "curator_open": false, "curator_cd": 3.0}
+	_gs.push_pause_reason("menu_tab")
+	for _i in range(600):
+		_gs._process(0.05)
+	_assert(is_equal_approx(float(_gs.data["shift_time"]), 10.0) and is_equal_approx(float(_gs.data["total_playtime"]), 50.0), "U1 pause freezes shift_time & total_playtime for 30s")
+	_assert(is_equal_approx(float(_gs.active_buffs["surge"]), 20.0) and is_equal_approx(float(_gs.active_audit["left"]), 15.0), "U1 pause freezes buffs & audits for 30s")
+	_assert(is_equal_approx(float(_gs.data["krsk_pressure"]), 30.0), "U1 pause freezes KRSK pressure for 30s")
+	_gs.pop_pause_reason("menu_tab")
+	_assert(not _gs.is_paused(), "U1 popping last pause reason unpauses")
+
+	# S5 + Z4 + U14: User settings survive wipe_all()
+	_gs.set_reduced_motion(true)
+	_gs.set_sfx_volume(0.35)
+	_gs.wipe_all()
+	_assert(_gs.is_reduced_motion() and is_equal_approx(float(_gs.settings["sfx_volume"]), 0.35), "S5/U14 user settings survive wipe_all()")
+	_gs.set_reduced_motion(false)
+	_gs.set_sfx_volume(0.75)
 
 func _check_slot_cash_ev() -> void:
 	for case_info in [{"name": "base", "luck": 0.0}, {"name": "max_luck", "luck": 0.36}]:
@@ -387,7 +487,8 @@ func _check_import_resets_run() -> void:
 	var exported: String = _gs.export_save()
 	var saved: Dictionary = _sm.import_json(exported)
 	_assert(int(saved["shred_jam_clicks"]) == 2 and is_equal_approx(float(saved["shred_progress"]), 0.4), "Export captures unsaved live shredder state")
-	_assert(_gs.import_save(JSON.stringify({"muted": true, "selected_tier": 5})), "Replacement save imports")
+	# Import clears former run transient state when replacement has none
+	_assert(_gs.import_save(JSON.stringify({"tugriki": 1.0, "muted": true, "selected_tier": 5})), "Replacement save imports")
 	_assert(_gs.active_buffs.is_empty() and _gs.active_audit.is_empty() and _gs.pending_perk_choices.is_empty() and _gs.combo == 1.0, "Import clears former run transient state")
 	_assert(int(_gs.data["selected_tier"]) == 0, "Imported selected tier cannot bypass unlocks")
 	_assert(_gs.save_now() and int(_sm.load_save()["selected_tier"]) == 0, "Repeated atomic save and reload succeed")

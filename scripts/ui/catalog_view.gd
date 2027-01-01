@@ -230,22 +230,33 @@ func _refresh() -> void:
 			ch.queue_free()
 		_scroll.add_child(_notes_list)
 		for n in DataRegistry.NOTES:
-			var unlocked := notes.has(n["id"])
+			var nid: String = String(n["id"])
+			var unlocked: bool = notes.has(nid)
+			var is_unread: bool = unlocked and not GameState.is_note_read(nid)
 			var p := PanelContainer.new()
 			p.custom_minimum_size = Vector2(740, 0)
-			p.add_theme_stylebox_override("panel", Palette.make_panel(Palette.CONCRETE_DK if unlocked else Palette.BG_ROOM, Palette.MAGENTA if unlocked else Palette.CONCRETE, 12, 3))
+			p.add_theme_stylebox_override("panel", Palette.make_panel(Palette.CONCRETE_DK if unlocked else Palette.BG_ROOM, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.CONCRETE), 12, 3))
 			var v := VBoxContainer.new()
 			p.add_child(v)
 			var t := Label.new()
-			var is_new_note: bool = unlocked and _unread_note_ids.has(String(n["id"]))
-			Palette.style_label(t, Palette.GOLD if is_new_note else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
-			t.text = (Loc.pick(n["title_ru"], n["title_en"]) + (Loc.t("cat_new_tag") if is_new_note else "")) if unlocked else "LOCKED // " + String(n["id"]).to_upper()
+			Palette.style_label(t, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
+			var raw_title: String = Loc.pick(String(n["title_ru"]), String(n["title_en"]))
+			var clean_title: String = raw_title.replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
+			t.text = ((Loc.t("cat_unread_dot") if is_unread else "") + clean_title) if unlocked else "LOCKED // " + nid.to_upper()
 			v.add_child(t)
 			var body := Label.new()
 			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			Palette.style_label(body, Palette.PAPER_LT if unlocked else Palette.MUTED, 14)
-			body.text = Loc.pick(n["ru"], n["en"]) if unlocked else Loc.t("cat_note_locked")
+			body.text = Loc.pick(String(n["ru"]), String(n["en"])) if unlocked else Loc.t("cat_note_locked")
 			v.add_child(body)
+			if unlocked:
+				p.gui_input.connect(func(ev):
+					if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+						GameState.mark_note_read(nid)
+						_unread_note_ids.erase(nid)
+						_render_key = ""
+						_refresh()
+				)
 			_notes_list.add_child(p)
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])

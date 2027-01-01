@@ -128,18 +128,35 @@ static func make_btn_style(bg: Color, border: Color, shadow: int = 3) -> StyleBo
 	s.anti_aliasing = false
 	return s
 
+static func make_focus_style(border: Color = CYAN, shadow: int = 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	s.border_color = border
+	s.set_border_width_all(3)
+	s.set_expand_margin_all(2)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	s.shadow_color = Color(0.0, 0.0, 0.0, 0.0)
+	s.shadow_size = shadow
+	s.anti_aliasing = false
+	return s
+
 static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEEL_LT, text_col: Color = PAPER_LT, font_size: int = 14, use_title_font: bool = false) -> void:
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.focus_mode = Control.FOCUS_ALL
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", WHITE)
 	btn.add_theme_color_override("font_pressed_color", GOLD)
+	btn.add_theme_color_override("font_focus_color", WHITE)
 	btn.add_theme_color_override("font_disabled_color", STEEL)
 	btn.add_theme_stylebox_override("normal", make_btn_style(bg, border, 3))
 	btn.add_theme_stylebox_override("hover", make_btn_style(bg.lightened(0.14), WHITE, 3))
 	btn.add_theme_stylebox_override("pressed", make_btn_style(bg.darkened(0.2), GOLD, 1))
+	btn.add_theme_stylebox_override("focus", make_focus_style(CYAN))
 	btn.add_theme_stylebox_override("disabled", make_btn_style(BG_ROOM, CONCRETE, 0))
 
 static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, use_title_font: bool = false) -> void:

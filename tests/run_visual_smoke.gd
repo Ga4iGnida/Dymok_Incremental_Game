@@ -49,6 +49,30 @@ func _tab(name: String, shot: String) -> Image:
 	_require(_scene._cur_tab == name, "Navigate: " + name)
 	return img
 
+func _partial_scratch_mask(frac_rows: float = 0.50) -> void:
+	var mask: Control = _scene._desk.mask
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = Vector2(240, 156)
+	mask._gui_input(down)
+	var end_y: int = int(24 + 260 * frac_rows)
+	for row in range(88, end_y, 18):
+		for col in range(110, 380, 20):
+			var mm := InputEventMouseMotion.new()
+			mm.position = Vector2(float(col), float(row))
+			mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+			mask._gui_input(mm)
+			if int(_gs.data["opened_count"]) > 0:
+				break
+		if int(_gs.data["opened_count"]) > 0:
+			break
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = Vector2(240, 156)
+	mask._gui_input(up)
+
 func _scratch_open_mask() -> void:
 	var mask: Control = _scene._desk.mask
 	var down := InputEventMouseButton.new()
@@ -81,16 +105,36 @@ func _run() -> void:
 	root.size = Vector2i(2560, 1440)
 	_scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(_scene)
+	# Q2/A1: Standalone Title with zero HUD/desk peeking behind and focus on primary CTA
+	_require(not _scene._hud.visible and not _scene._stage.visible, "Title screen hides gameplay HUD and stage")
 	await _capture("01-title-ru")
-	_scene._title_btn.pressed.emit()
+	root.size = Vector2i(1280, 720)
+	await _capture("01b-title-1280-ru")
+	root.size = Vector2i(2560, 1440)
+	# Q2: Start game via real keyboard Enter!
+	var enter_ev := InputEventKey.new()
+	enter_ev.keycode = KEY_ENTER
+	enter_ev.pressed = true
+	_scene._unhandled_input(enter_ev)
 	var img_desk: Image = await _capture("02-desk-ru")
-	_require(_gs.in_game and _scene._hud.visible, "Start real game")
+	_require(_gs.in_game and _scene._hud.visible and _scene._stage.visible, "Start real game via Enter key")
 	_check_region_variety(img_desk, Rect2(80, 440, 220, 120), 3, "02-desk wood surface")
 
-	# Real mouse scratch -> parcel opens -> shredder feed -> Space stamp
+	# A3: Partially scratch parcel #1 to verify REAL object emerging under torn mask!
+	var pre_obj_id: String = String(_scene._desk.mask.preview_obj.get("id", ""))
+	_require(pre_obj_id != "", "A3 parcel #1 pre-rolls real preview object")
+	_partial_scratch_mask(0.72)
+	await _capture("02b-desk-mid-peel-ru")
+
+	# Complete scratch -> parcel #1 opens -> first-discovery Result card stays open & combo paused! (U4)
 	_scratch_open_mask()
 	_require(int(_gs.data["opened_count"]) >= 1, "Real mouse scratch opens parcel #1")
 	_require(_gs.data["notes"].has("n01"), "Parcel #1 grants story note n01")
+	_require(_scene._desk.is_result_open() and _gs.combo_paused, "U4 first-time discovery card stays open & pauses combo")
+	await _capture("02c-desk-result-ru")
+	_scene._desk._result_next_btn.pressed.emit()
+	_require(not _scene._desk.is_result_open() and not _gs.combo_paused, "U4 result card advances cleanly on button press")
+
 	if int(_gs.data["shred_queue"]) > 0:
 		var ash_before: float = float(_gs.data["ash"])
 		_scene._desk.shredder._feed_btn.pressed.emit()
@@ -103,6 +147,7 @@ func _run() -> void:
 	await _tab("777", "03-777-locked-ru")
 	await _tab("krsk", "04-krsk-locked-ru")
 	var img_tree: Image = await _tab("tree", "05-tree-ru")
+	_require(_gs.is_paused(), "U1 non-live menu tab (tree) freezes timers")
 	_check_region_variety(img_tree, Rect2(0, 108, 950, 600), 4, "05-tree map")
 	_require(_scene._tree._map.position.y >= 106.0, "Tree map sits below header band")
 	# Buy first node through real inspector UI
@@ -113,10 +158,24 @@ func _run() -> void:
 
 	await _tab("catalog", "06-catalog-ru")
 	await _tab("settings", "07-settings-ru")
+	# S1: Attempting to import {} in Settings UI shows error and keeps shift intact
+	_scene._settings._json_box.text = "{}"
+	_scene._settings._btn_imp.pressed.emit()
+	_require(not _scene._settings.is_confirm_open() and int(_gs.data["opened_count"]) >= 1, "S1 Settings UI rejects {} import safely")
+	# U1: Nested Pause -> Settings -> Esc -> Pause!
+	_scene._switch_tab("desk")
 	_gs.set_paused(true)
 	await _capture("08-pause-ru")
 	_require(_scene._pause_layer.visible, "Pause overlay visible")
-	_gs.set_paused(false)
+	_scene._pause_settings.pressed.emit()
+	_require(_scene._settings.visible, "Pause opens Settings")
+	var esc_ev := InputEventKey.new()
+	esc_ev.keycode = KEY_ESCAPE
+	esc_ev.pressed = true
+	_scene._unhandled_input(esc_ev)
+	_require(_scene._pause_layer.visible and _gs.paused, "U1 Esc from Settings returns cleanly to Pause")
+	_scene._pause_resume.pressed.emit()
+	_require(not _scene._pause_layer.visible and not _gs.is_paused(), "U1 Resume unpauses cleanly")
 
 	# Progressed fixture uses actual save import, exercising the live view reset.
 	var fixture := {"muted": true, "lang": "ru", "tugriki": 25000000.0,
@@ -174,7 +233,9 @@ func _run() -> void:
 	await _capture("18-ending-b-ru")
 	_require(_gs.has_ending("b"), "Ending B recorded via button")
 	_scene._ending._btn_pres.pressed.emit()
-	_require(int(_gs.data["prestige"]) == 1 and _scene._desk.mask.tier == 0, "Prestige resets live scene")
+	_require(_scene._ending._pres_confirm_box.visible, "S5 Prestige requires 2-step confirmation")
+	_scene._ending._btn_pres_yes.pressed.emit()
+	_require(int(_gs.data["prestige"]) == 1 and _scene._desk.mask.tier == 0, "Prestige resets live scene after confirm")
 
 	# Smaller desktop, second language, same real UI.
 	root.size = Vector2i(1600, 900)

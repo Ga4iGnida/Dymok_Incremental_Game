@@ -26,17 +26,18 @@ func _process(delta: float) -> void:
 	var spd := float(GameState.stats.get("helper_spd", 1.0))
 
 	# Синхронизация числа пепельных жуков
-	var want_b := int(GameState.stats.get("beetle", 0.0))
+	var want_b: int = int(GameState.stats.get("beetle", 0.0))
 	while _beetles.size() < want_b:
+		var start_cell: Vector2 = mask.find_uncleared_cell_outside_seal()
 		_beetles.append({
-			"pos": mask.position + Vector2(_rng.randf_range(20, 440), _rng.randf_range(20, 280)),
-			"target": mask.find_uncleared_cell(),
+			"pos": mask.position + start_cell * MaskCanvas.CELL_PX,
+			"target": start_cell,
 			"cd": 0.35,
 		})
 	if _beetles.size() > want_b:
 		_beetles.resize(want_b)
 
-	# Движение жуков по маске
+	# Движение жуков по маске (не перекрывают пломбу — A5)
 	for b in _beetles:
 		if mask.is_open:
 			continue
@@ -50,10 +51,10 @@ func _process(delta: float) -> void:
 			if float(b["cd"]) <= 0.0:
 				b["cd"] = 0.42
 				var gp: Vector2 = b["target"]
-				var dmg := mask.scratch_circle(gp.x, gp.y, 2.8, maxi(1, int(GameState.get_scratch_power() * 0.7)), true)
+				var dmg: int = mask.scratch_circle(gp.x, gp.y, 2.8, maxi(1, int(GameState.get_scratch_power() * 0.7)), true)
 				if dmg > 0:
 					helper_chomped.emit(global_position + cur, Palette.TOXIC)
-				b["target"] = mask.find_uncleared_cell()
+				b["target"] = mask.find_uncleared_cell_outside_seal()
 
 	# Рука стажёра: срывает пломбы + пинает зажор
 	var intern_lv := int(GameState.stats.get("intern", 0.0))

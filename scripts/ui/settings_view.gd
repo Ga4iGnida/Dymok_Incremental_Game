@@ -1,13 +1,18 @@
 class_name SettingsView
 extends Control
 
+signal request_back
+
 var _title: Label
 var _stats: Label
 var _hotkeys: Label
 var _btn_lang: Button
 var _btn_sound: Button
+var _btn_motion: Button
 var _btn_save: Button
+var _btn_back: Button
 var _btn_exp: Button
+var _btn_copy: Button
 var _btn_imp: Button
 var _btn_reset: Button
 var _vol_lbl: Label
@@ -15,56 +20,86 @@ var _vol_slider: HSlider
 var _vol_test: Button
 var _msg: Label
 var _json_box: TextEdit
-var _reset_armed: bool = false
+var _confirm_layer: Control
+var _confirm_title: Label
+var _confirm_body: Label
+var _confirm_ok: Button
+var _confirm_cancel: Button
+var _confirm_mode: String = "" # "import" | "reset"
+var _pending_import_raw: String = ""
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
 	bg.color = Palette.BG_DEEP
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(210, 86)
-	panel.size = Vector2(860, 580)
+	panel.position = Vector2(180, 72)
+	panel.size = Vector2(920, 610)
 	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 20, 6))
 	add_child(panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	panel.add_child(v)
 
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	v.add_child(hdr)
+
+	_btn_back = Button.new()
+	_btn_back.custom_minimum_size = Vector2(130, 36)
+	_btn_back.pressed.connect(func(): request_back.emit())
+	hdr.add_child(_btn_back)
+
 	_title = Label.new()
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(_title, Palette.GOLD, 20, true)
-	v.add_child(_title)
+	hdr.add_child(_title)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(130, 0)
+	hdr.add_child(spacer)
 
 	_stats = Label.new()
 	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_stats, Palette.TOXIC, 15)
+	Palette.style_label(_stats, Palette.TOXIC, 14)
 	v.add_child(_stats)
 
 	var row1 := HBoxContainer.new()
 	row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	row1.add_theme_constant_override("separation", 14)
+	row1.add_theme_constant_override("separation", 10)
 	v.add_child(row1)
 
 	_btn_lang = Button.new()
-	_btn_lang.custom_minimum_size = Vector2(220, 42)
+	_btn_lang.custom_minimum_size = Vector2(200, 40)
 	_btn_lang.pressed.connect(func(): GameState.toggle_lang())
 	row1.add_child(_btn_lang)
 
 	_btn_sound = Button.new()
-	_btn_sound.custom_minimum_size = Vector2(220, 42)
+	_btn_sound.custom_minimum_size = Vector2(180, 40)
 	_btn_sound.pressed.connect(func(): GameState.toggle_mute())
 	row1.add_child(_btn_sound)
 
+	_btn_motion = Button.new()
+	_btn_motion.custom_minimum_size = Vector2(240, 40)
+	_btn_motion.pressed.connect(func():
+		GameState.set_reduced_motion(not GameState.is_reduced_motion())
+		AudioSynth.play("tab", 1.0, -9.0)
+	)
+	row1.add_child(_btn_motion)
+
 	_btn_save = Button.new()
-	_btn_save.custom_minimum_size = Vector2(220, 42)
+	_btn_save.custom_minimum_size = Vector2(170, 40)
 	_btn_save.pressed.connect(func():
-		_msg.text = Loc.t("set_saved") if GameState.save_now() else Loc.t("set_save_failed")
-		AudioSynth.play("buy", 1.0, -7.0)
+		var saved: bool = GameState.save_now()
+		_msg.text = Loc.t("set_saved") if saved else (Loc.t("set_save_locked") if GameState.save_locked else Loc.t("set_save_failed"))
+		_msg.add_theme_color_override("font_color", Palette.TOXIC if saved else Palette.RED_LT)
+		AudioSynth.play("buy" if saved else "error", 1.0, -7.0)
 	)
 	row1.add_child(_btn_save)
 
@@ -82,8 +117,8 @@ func _ready() -> void:
 	_vol_slider.min_value = 0.0
 	_vol_slider.max_value = 100.0
 	_vol_slider.step = 5.0
-	_vol_slider.custom_minimum_size = Vector2(300, 26)
-	_vol_slider.value = float(GameState.data.get("sfx_volume", 0.75)) * 100.0
+	_vol_slider.custom_minimum_size = Vector2(320, 26)
+	_vol_slider.value = float(GameState.settings.get("sfx_volume", 0.75)) * 100.0
 	_vol_slider.value_changed.connect(func(val: float):
 		GameState.set_sfx_volume(val / 100.0)
 		_vol_lbl.text = Loc.tf("sfx_vol", [int(round(val))])
@@ -97,7 +132,7 @@ func _ready() -> void:
 	vol_row.add_child(_vol_test)
 
 	_json_box = TextEdit.new()
-	_json_box.custom_minimum_size = Vector2(0, 190)
+	_json_box.custom_minimum_size = Vector2(0, 185)
 	_json_box.placeholder_text = "{ JSON save data }"
 	_json_box.add_theme_font_override("font", Palette.get_ui_font())
 	_json_box.add_theme_font_size_override("font_size", 13)
@@ -107,79 +142,222 @@ func _ready() -> void:
 
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_theme_constant_override("separation", 14)
+	row2.add_theme_constant_override("separation", 10)
 	v.add_child(row2)
 
 	_btn_exp = Button.new()
-	_btn_exp.custom_minimum_size = Vector2(220, 42)
+	_btn_exp.custom_minimum_size = Vector2(190, 40)
 	_btn_exp.pressed.connect(func():
-		var txt := GameState.export_save()
+		var txt: String = GameState.export_save()
 		_json_box.text = txt
-		DisplayServer.clipboard_set(txt)
-		_msg.text = Loc.t("set_exported")
+		_msg.text = Loc.t("set_exported_box")
+		_msg.add_theme_color_override("font_color", Palette.CYAN)
 		AudioSynth.play("coin", 1.1, -6.0)
 	)
 	row2.add_child(_btn_exp)
 
-	_btn_imp = Button.new()
-	_btn_imp.custom_minimum_size = Vector2(220, 42)
-	_btn_imp.pressed.connect(func():
-		if GameState.import_save(_json_box.text):
-			_msg.text = Loc.t("set_imported")
-			AudioSynth.play("open_thaumiel", 1.0, -5.0)
+	_btn_copy = Button.new()
+	_btn_copy.custom_minimum_size = Vector2(170, 40)
+	_btn_copy.pressed.connect(func():
+		if _json_box.text.strip_edges() == "":
+			_json_box.text = GameState.export_save()
+		DisplayServer.clipboard_set(_json_box.text)
+		# Honest status: clipboard can be blocked on headless/browser contexts (S6)
+		var clip: String = DisplayServer.clipboard_get()
+		if clip == _json_box.text and clip != "":
+			_msg.text = Loc.t("set_copied")
+			_msg.add_theme_color_override("font_color", Palette.TOXIC)
 		else:
-			_msg.text = Loc.t("set_bad_json")
-			AudioSynth.play("error", 1.0, -6.0)
+			_msg.text = Loc.t("set_copy_manual")
+			_msg.add_theme_color_override("font_color", Palette.GOLD)
+		AudioSynth.play("coin", 1.0, -8.0)
 	)
+	row2.add_child(_btn_copy)
+
+	_btn_imp = Button.new()
+	_btn_imp.custom_minimum_size = Vector2(190, 40)
+	_btn_imp.pressed.connect(_on_import_clicked)
 	row2.add_child(_btn_imp)
 
 	_btn_reset = Button.new()
-	_btn_reset.custom_minimum_size = Vector2(240, 42)
-	_btn_reset.pressed.connect(func():
-		if not _reset_armed:
-			_reset_armed = true
-			_btn_reset.text = Loc.t("set_reset_confirm")
-			AudioSynth.play("audit", 1.0, -6.0)
-		else:
-			_reset_armed = false
-			GameState.wipe_all()
-			_json_box.text = ""
-			_msg.text = Loc.t("set_saved")
-	)
+	_btn_reset.custom_minimum_size = Vector2(210, 40)
+	_btn_reset.pressed.connect(_on_reset_clicked)
 	row2.add_child(_btn_reset)
 
 	_msg = Label.new()
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_msg, Palette.GOLD, 15)
+	Palette.style_label(_msg, Palette.GOLD, 14)
 	v.add_child(_msg)
 
 	_hotkeys = Label.new()
 	_hotkeys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hotkeys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_hotkeys, Palette.MUTED, 14)
+	Palette.style_label(_hotkeys, Palette.MUTED, 13)
 	v.add_child(_hotkeys)
+
+	_build_confirm_overlay()
 
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(_refresh)
+	GameState.run_replaced.connect(_close_confirm)
+	visibility_changed.connect(func():
+		if not visible:
+			_close_confirm()
+	)
 	_refresh()
+
+func _build_confirm_overlay() -> void:
+	_confirm_layer = Control.new()
+	_confirm_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_layer.visible = false
+	add_child(_confirm_layer)
+	_confirm_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.05, 0.84)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_layer.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var card := PanelContainer.new()
+	card.position = Vector2(300, 210)
+	card.size = Vector2(680, 290)
+	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.GOLD, 22, 8))
+	_confirm_layer.add_child(card)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 16)
+	card.add_child(cv)
+
+	_confirm_title = Label.new()
+	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_confirm_title, Palette.GOLD, 18, true)
+	cv.add_child(_confirm_title)
+
+	_confirm_body = Label.new()
+	_confirm_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_confirm_body, Palette.PAPER_LT, 15)
+	cv.add_child(_confirm_body)
+
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 20)
+	cv.add_child(brow)
+
+	_confirm_cancel = Button.new()
+	_confirm_cancel.custom_minimum_size = Vector2(220, 44)
+	Palette.style_button(_confirm_cancel, Palette.CONCRETE, Palette.CYAN, Palette.WHITE, 14)
+	_confirm_cancel.pressed.connect(_close_confirm)
+	brow.add_child(_confirm_cancel)
+
+	_confirm_ok = Button.new()
+	_confirm_ok.custom_minimum_size = Vector2(240, 44)
+	Palette.style_button(_confirm_ok, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 14, true)
+	_confirm_ok.pressed.connect(_execute_confirm)
+	brow.add_child(_confirm_ok)
+
+func _on_import_clicked() -> void:
+	var preview: Dictionary = GameState.preview_import(_json_box.text)
+	if not bool(preview.get("ok", false)):
+		var rsn: String = String(preview.get("reason", "parse_error"))
+		var key: String = "set_bad_json"
+		if rsn == "empty":
+			key = "set_imp_empty"
+		elif rsn == "foreign":
+			key = "set_imp_foreign"
+		elif rsn == "future_version":
+			key = "set_imp_future"
+		_msg.text = Loc.t(key)
+		_msg.add_theme_color_override("font_color", Palette.RED_LT)
+		AudioSynth.play("error", 1.0, -6.0)
+		return
+	_pending_import_raw = _json_box.text
+	_confirm_mode = "import"
+	var cur: Dictionary = preview["current"]
+	var cand: Dictionary = preview["summary"]
+	_confirm_title.text = Loc.t("set_imp_preview_title")
+	_confirm_body.text = Loc.tf("set_imp_preview_body", [
+		int(cur["shift"]), Palette.fmt_num(float(cur["tugriki"])), int(cur["catalog_count"]), int(cur["notes_count"]),
+		int(cand["shift"]), Palette.fmt_num(float(cand["tugriki"])), int(cand["catalog_count"]), int(cand["notes_count"]),
+	])
+	_confirm_cancel.text = Loc.t("set_cancel")
+	_confirm_ok.text = Loc.t("set_imp_confirm")
+	Palette.style_button(_confirm_ok, Palette.MAT, Palette.GOLD, Palette.WHITE, 13, true)
+	_confirm_layer.visible = true
+	_confirm_cancel.grab_focus()
+	AudioSynth.play("audit", 1.0, -8.0)
+
+func _on_reset_clicked() -> void:
+	_confirm_mode = "reset"
+	_confirm_title.text = Loc.t("set_reset_title")
+	_confirm_body.text = Loc.t("set_reset_body")
+	_confirm_cancel.text = Loc.t("set_cancel")
+	_confirm_ok.text = Loc.t("set_reset_confirm")
+	Palette.style_button(_confirm_ok, Palette.RED_DK, Palette.RED_LT, Palette.WHITE, 12, true)
+	_confirm_layer.visible = true
+	_confirm_cancel.grab_focus()
+	AudioSynth.play("audit", 1.0, -6.0)
+
+func _execute_confirm() -> void:
+	var mode: String = _confirm_mode
+	var raw: String = _pending_import_raw
+	_close_confirm()
+	if mode == "import":
+		if GameState.import_save(raw):
+			_msg.text = Loc.t("set_imported")
+			_msg.add_theme_color_override("font_color", Palette.TOXIC)
+			AudioSynth.play("open_thaumiel", 1.0, -5.0)
+		else:
+			_msg.text = Loc.t("set_save_failed")
+			_msg.add_theme_color_override("font_color", Palette.RED_LT)
+			AudioSynth.play("error", 1.0, -6.0)
+	elif mode == "reset":
+		GameState.wipe_all()
+		_json_box.text = ""
+		_msg.text = Loc.t("set_saved")
+		_msg.add_theme_color_override("font_color", Palette.TOXIC)
+
+func _close_confirm() -> void:
+	_confirm_mode = ""
+	_pending_import_raw = ""
+	if _confirm_layer != null:
+		_confirm_layer.visible = false
+
+func is_confirm_open() -> bool:
+	return _confirm_layer != null and _confirm_layer.visible
+
+func close_confirm() -> void:
+	_close_confirm()
+
+func focus_initial() -> void:
+	if _btn_back != null:
+		_btn_back.grab_focus()
 
 func _refresh() -> void:
 	_title.text = Loc.t("set_title")
+	_btn_back.text = Loc.t("set_back")
 	_btn_lang.text = Loc.t("set_lang")
 	_btn_sound.text = Loc.t("set_sound_off") if AudioSynth.muted else Loc.t("set_sound_on")
+	_btn_motion.text = Loc.t("set_motion_off") if GameState.is_reduced_motion() else Loc.t("set_motion_on")
 	_btn_save.text = Loc.t("set_save_now")
 	_btn_exp.text = Loc.t("set_export")
+	_btn_copy.text = Loc.t("set_copy")
 	_btn_imp.text = Loc.t("set_import")
-	if not _reset_armed:
-		_btn_reset.text = Loc.t("set_reset")
+	_btn_reset.text = Loc.t("set_reset")
+	Palette.style_button(_btn_back, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
 	Palette.style_button(_btn_lang, Palette.CONCRETE, Palette.NICOTINE, Palette.WHITE, 13)
 	Palette.style_button(_btn_sound, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
+	Palette.style_button(_btn_motion, Palette.MAT if GameState.is_reduced_motion() else Palette.CONCRETE, Palette.CYAN if GameState.is_reduced_motion() else Palette.STEEL_LT, Palette.WHITE, 12)
 	Palette.style_button(_btn_save, Palette.MAT, Palette.TOXIC, Palette.WHITE, 13)
 	Palette.style_button(_btn_exp, Palette.CONCRETE, Palette.CYAN, Palette.WHITE, 13)
+	Palette.style_button(_btn_copy, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 12)
 	Palette.style_button(_btn_imp, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 13)
 	Palette.style_button(_btn_reset, Palette.RED_DK, Palette.RED_LT, Palette.WHITE, 12)
-	var secs := int(float(GameState.data.get("total_playtime", 0.0)))
-	var ts := "%02d:%02d" % [secs / 60, secs % 60]
+	var secs: int = int(float(GameState.data.get("total_playtime", 0.0)))
+	var ts: String = "%02d:%02d" % [secs / 60, secs % 60]
 	_stats.text = Loc.tf("set_stats", [
 		int(GameState.data["shift"]),
 		int(GameState.data["opened_count"]),
@@ -187,8 +365,11 @@ func _refresh() -> void:
 		ts,
 	])
 	if _vol_slider != null:
-		var pct: int = int(round(float(GameState.data.get("sfx_volume", 0.75)) * 100.0))
+		var pct: int = int(round(float(GameState.settings.get("sfx_volume", 0.75)) * 100.0))
 		_vol_slider.set_value_no_signal(float(pct))
 		_vol_lbl.text = Loc.tf("sfx_vol", [pct])
 		_vol_test.text = Loc.t("vol_test")
 	_hotkeys.text = Loc.t("set_hotkeys_ext")
+	if GameState.save_locked:
+		_msg.text = Loc.t("set_save_locked")
+		_msg.add_theme_color_override("font_color", Palette.RED_LT)

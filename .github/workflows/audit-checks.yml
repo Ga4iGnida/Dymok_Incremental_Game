@@ -2,7 +2,7 @@ name: Audit Checks (Test-Only)
 
 on:
   push:
-    branches: ["audit/**", "release/**"]
+    branches: ["audit/**", "release/**", "polish/**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -48,7 +48,7 @@ jobs:
 
   web-smoke:
     name: Web Export & Headless Browser Smoke
-    if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/polish/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -117,10 +117,28 @@ jobs:
             });
             console.log("WEB CANVAS:", JSON.stringify(canvasInfo));
             await page.screenshot({ path: "web-screens/web-title.png" });
+            // Enter the desk via keyboard Enter and perform an accessible E-key peel interaction
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(1600);
+            await page.keyboard.down("KeyE");
+            await page.waitForTimeout(900);
+            await page.keyboard.up("KeyE");
+            await page.waitForTimeout(600);
+            await page.screenshot({ path: "web-screens/web-desk.png" });
+            // Verify clean reload & canvas re-initialization (Q7 persistence baseline)
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+            await page.waitForSelector("canvas", { timeout: 25000 });
+            await page.waitForTimeout(8000);
+            const reloadedCanvas = await page.evaluate(() => {
+              const c = document.querySelector("canvas");
+              return { w: c ? c.width : 0, h: c ? c.height : 0 };
+            });
+            console.log("WEB CANVAS RELOADED:", JSON.stringify(reloadedCanvas));
+            await page.screenshot({ path: "web-screens/web-reloaded.png" });
             await browser.close();
             console.log("PAGE ERRORS:", pageErrors.length, pageErrors);
             console.log("CONSOLE ERRORS:", consoleErrors.length, consoleErrors);
-            if (canvasInfo.w < 300 || canvasInfo.h < 200) {
+            if (canvasInfo.w < 300 || canvasInfo.h < 200 || reloadedCanvas.w < 300 || reloadedCanvas.h < 200) {
               throw new Error("Canvas did not initialize properly");
             }
             if (pageErrors.length > 0) {
@@ -141,7 +159,7 @@ jobs:
 
   rc-builds:
     name: Export RC Artifacts (${{ matrix.target }})
-    if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/polish/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -1,5 +1,7 @@
 extends Control
 
+const TITLE_ART_PATH := "res://assets/art/title_doorway.png"
+
 var _stage: Control
 var _desk: DeskStation
 var _slot: SlotStation
@@ -17,10 +19,19 @@ var _pause_resume: Button
 var _pause_save: Button
 var _pause_settings: Button
 var _title_layer: Control
+var _title_art: TextureRect
 var _title_sub: Label
-var _title_flavor: Label
+var _title_meta: Label
+var _title_backup_lbl: Label
 var _title_btn: Button
+var _title_settings_btn: Button
 var _title_lang: Button
+var _recovery_layer: Control
+var _rec_title: Label
+var _rec_body: Label
+var _rec_raw_box: TextEdit
+var _rec_fresh_armed: bool = false
+var _rec_fresh_btn: Button
 var _toast_panel: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
@@ -28,6 +39,8 @@ var _flash_rect: ColorRect
 var _flash_alpha: float = 0.0
 var _shake: float = 0.0
 var _cur_tab: String = "desk"
+var _return_to_pause: bool = false
+var _settings_from_title: bool = false
 var _rng := RandomNumberGenerator.new()
 
 func _fit_full(c: Control) -> void:
@@ -39,6 +52,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	_stage = Control.new()
+	_stage.visible = false # Standalone title: NEVER let desk/shredder peek behind Title! (A1)
 	add_child(_stage)
 	_fit_full(_stage)
 
@@ -75,6 +89,7 @@ func _ready() -> void:
 
 	_settings = SettingsView.new()
 	_settings.visible = false
+	_settings.request_back.connect(_handle_settings_back)
 	_stage.add_child(_settings)
 	_fit_full(_settings)
 
@@ -127,42 +142,54 @@ func _ready() -> void:
 	_build_title()
 	_fit_full(_title_layer)
 
+	_build_recovery_overlay()
+	_fit_full(_recovery_layer)
+
 	GameState.toast_posted.connect(_show_toast)
 	GameState.screen_fx.connect(_trigger_fx)
 	GameState.audit_finished.connect(func(_ok, choices):
 		GameState.set_modal_pause(true)
 		_perk_draft.show_choices(choices)
 	)
-	GameState.pause_changed.connect(func(is_p: bool):
-		_pause_layer.visible = is_p and GameState.in_game
-		if is_p:
+	GameState.pause_changed.connect(func(_is_p: bool):
+		_pause_layer.visible = GameState.paused and GameState.in_game and not _settings.visible
+		if _pause_layer.visible:
 			_refresh_pause_overlay()
+			_pause_resume.grab_focus()
 	)
 	GameState.run_replaced.connect(func():
 		_pause_layer.visible = false
 		_perk_draft.visible = false
 		_ending.visible = false
+		_return_to_pause = false
+		_refresh_title()
 	)
 	GameState.lang_changed.connect(func():
 		_refresh_title()
 		_refresh_pause_overlay()
 	)
+	GameState.recovery_needed.connect(_show_recovery)
+
+	if GameState.load_status == "needs_recovery":
+		_show_recovery({"error": GameState.recovery_error, "raw": GameState.recovery_raw})
+	else:
+		_title_btn.grab_focus()
 
 func _build_pause_overlay() -> void:
 	_pause_layer = Control.new()
-	_pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pause_layer.visible = false
 	add_child(_pause_layer)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.05, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.02, 0.03, 0.05, 0.80)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pause_layer.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := PanelContainer.new()
-	card.position = Vector2(390, 210)
-	card.size = Vector2(500, 300)
+	card.position = Vector2(390, 200)
+	card.size = Vector2(500, 320)
 	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.AMBER, 22, 8))
 	_pause_layer.add_child(card)
 
@@ -186,7 +213,10 @@ func _build_pause_overlay() -> void:
 	_pause_resume.custom_minimum_size = Vector2(320, 44)
 	_pause_resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Palette.style_button(_pause_resume, Palette.MAT, Palette.AMBER, Palette.WHITE, 14, true)
-	_pause_resume.pressed.connect(func(): GameState.set_paused(false))
+	_pause_resume.pressed.connect(func():
+		_return_to_pause = false
+		GameState.set_paused(false)
+	)
 	v.add_child(_pause_resume)
 
 	_pause_save = Button.new()
@@ -196,7 +226,7 @@ func _build_pause_overlay() -> void:
 	_pause_save.pressed.connect(func():
 		var saved: bool = GameState.save_now()
 		_show_toast(Loc.t("set_saved") if saved else Loc.t("set_save_failed"), Palette.TOXIC if saved else Palette.RED_LT)
-		AudioSynth.play("buy", 1.0, -7.0)
+		AudioSynth.play("buy" if saved else "error", 1.0, -7.0)
 	)
 	v.add_child(_pause_save)
 
@@ -205,8 +235,11 @@ func _build_pause_overlay() -> void:
 	_pause_settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Palette.style_button(_pause_settings, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
 	_pause_settings.pressed.connect(func():
-		GameState.set_paused(false)
+		# Keep manual pause active so Esc/Back returns right to Pause! (U1)
+		_return_to_pause = true
+		_pause_layer.visible = false
 		_switch_tab("settings")
+		_settings.focus_initial()
 	)
 	v.add_child(_pause_settings)
 	_refresh_pause_overlay()
@@ -222,57 +255,81 @@ func _refresh_pause_overlay() -> void:
 
 func _build_title() -> void:
 	_title_layer = Control.new()
-	_title_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_title_layer)
 
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.04, 0.06, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_layer.add_child(dim)
+	# Full-bleed doorway pixel-art scene (Gazelle outside Nemirovicha 156, zero HUD! A1)
+	_title_art = TextureRect.new()
+	_title_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_title_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_title_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(TITLE_ART_PATH):
+		_title_art.texture = load(TITLE_ART_PATH) as Texture2D
+	_title_layer.add_child(_title_art)
+	_title_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var card := PanelContainer.new()
-	card.position = Vector2(260, 140)
-	card.size = Vector2(760, 440)
-	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.GOLD, 28, 10))
-	_title_layer.add_child(card)
+	# Subtle left dark scrim so editorial title block reads razor sharp over doorway
+	var left_scrim := ColorRect.new()
+	left_scrim.color = Color(0.03, 0.04, 0.07, 0.68)
+	left_scrim.position = Vector2(0, 0)
+	left_scrim.size = Vector2(540, 720)
+	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_layer.add_child(left_scrim)
 
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 18)
-	card.add_child(v)
+	var left_box := VBoxContainer.new()
+	left_box.position = Vector2(56, 136)
+	left_box.size = Vector2(440, 460)
+	left_box.add_theme_constant_override("separation", 18)
+	_title_layer.add_child(left_box)
 
 	var logo := Label.new()
 	logo.name = "Logo"
-	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(logo, Palette.GOLD, 28, true)
+	logo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(logo, Palette.GOLD, 30, true)
 	logo.text = Loc.t("game_title")
-	v.add_child(logo)
+	left_box.add_child(logo)
 
 	_title_sub = Label.new()
-	_title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_title_sub, Palette.RED_LT, 14, true)
-	v.add_child(_title_sub)
+	_title_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_title_sub, Palette.PAPER_LT, 16)
+	left_box.add_child(_title_sub)
 
-	_title_flavor = Label.new()
-	_title_flavor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_flavor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_title_flavor, Palette.PAPER_LT, 18)
-	v.add_child(_title_flavor)
+	_title_meta = Label.new()
+	Palette.style_label(_title_meta, Palette.CYAN, 13)
+	left_box.add_child(_title_meta)
+
+	_title_backup_lbl = Label.new()
+	_title_backup_lbl.visible = false
+	_title_backup_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_title_backup_lbl, Palette.AMBER, 13)
+	left_box.add_child(_title_backup_lbl)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 14)
+	left_box.add_child(spacer)
 
 	_title_btn = Button.new()
 	_title_btn.custom_minimum_size = Vector2(360, 62)
-	_title_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	Palette.style_button(_title_btn, Palette.RUST, Palette.GOLD, Palette.WHITE, 18, true)
+	_title_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	Palette.style_button(_title_btn, Palette.RUST, Palette.GOLD, Palette.WHITE, 16, true)
 	_title_btn.pressed.connect(_start_game)
-	v.add_child(_title_btn)
+	left_box.add_child(_title_btn)
+
+	var sec_row := HBoxContainer.new()
+	sec_row.add_theme_constant_override("separation", 12)
+	left_box.add_child(sec_row)
+
+	_title_settings_btn = Button.new()
+	_title_settings_btn.custom_minimum_size = Vector2(190, 40)
+	Palette.style_button(_title_settings_btn, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
+	_title_settings_btn.pressed.connect(_open_settings_from_title)
+	sec_row.add_child(_title_settings_btn)
 
 	_title_lang = Button.new()
-	_title_lang.custom_minimum_size = Vector2(180, 38)
-	_title_lang.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_title_lang.custom_minimum_size = Vector2(158, 40)
 	Palette.style_button(_title_lang, Palette.CONCRETE, Palette.NICOTINE, Palette.WHITE, 13)
 	_title_lang.pressed.connect(func(): GameState.toggle_lang())
-	v.add_child(_title_lang)
+	sec_row.add_child(_title_lang)
 
 	_refresh_title()
 
@@ -282,15 +339,148 @@ func _refresh_title() -> void:
 	var logo := _title_layer.find_child("Logo", true, false) as Label
 	if logo != null:
 		logo.text = Loc.t("game_title")
-	_title_sub.text = Loc.t("game_subtitle")
-	_title_flavor.text = Loc.t("title_flavor")
-	var has_progress := int(GameState.data.get("opened_count", 0)) > 0
+	_title_sub.text = Loc.t("title_tagline")
+	var has_progress: bool = int(GameState.data.get("opened_count", 0)) > 0
+	if has_progress:
+		_title_meta.visible = true
+		_title_meta.text = Loc.tf("title_continue_meta", [
+			int(GameState.data.get("shift", 1)),
+			(GameState.data.get("catalog", {}) as Dictionary).size(),
+			(GameState.data.get("notes", []) as Array).size(),
+		])
+	else:
+		_title_meta.visible = false
+	_title_backup_lbl.visible = (GameState.load_status == "recovered_backup")
+	_title_backup_lbl.text = Loc.t("title_backup_note")
 	_title_btn.text = Loc.t("btn_continue") if has_progress else Loc.t("btn_start")
+	_title_settings_btn.text = Loc.t("title_settings")
 	_title_lang.text = "RU / EN  (" + Loc.lang.to_upper() + ")"
+
+func _build_recovery_overlay() -> void:
+	_recovery_layer = Control.new()
+	_recovery_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_recovery_layer.visible = false
+	add_child(_recovery_layer)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.05, 0.90)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_recovery_layer.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var card := PanelContainer.new()
+	card.position = Vector2(260, 140)
+	card.size = Vector2(760, 440)
+	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.RED_LT, 22, 8))
+	_recovery_layer.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+
+	_rec_title = Label.new()
+	_rec_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_rec_title, Palette.RED_LT, 20, true)
+	v.add_child(_rec_title)
+
+	_rec_body = Label.new()
+	_rec_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rec_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_rec_body, Palette.PAPER_LT, 14)
+	v.add_child(_rec_body)
+
+	_rec_raw_box = TextEdit.new()
+	_rec_raw_box.custom_minimum_size = Vector2(0, 170)
+	_rec_raw_box.editable = false
+	_rec_raw_box.visible = false
+	_rec_raw_box.add_theme_font_override("font", Palette.get_ui_font())
+	_rec_raw_box.add_theme_font_size_override("font_size", 12)
+	v.add_child(_rec_raw_box)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+
+	var btn_bak := Button.new()
+	btn_bak.custom_minimum_size = Vector2(210, 44)
+	btn_bak.text = Loc.t("rec_try_bak")
+	Palette.style_button(btn_bak, Palette.MAT, Palette.CYAN, Palette.WHITE, 12)
+	btn_bak.pressed.connect(func():
+		if GameState.try_recover_backup():
+			_recovery_layer.visible = false
+			_refresh_title()
+			_title_btn.grab_focus()
+	)
+	row.add_child(btn_bak)
+
+	var btn_raw := Button.new()
+	btn_raw.custom_minimum_size = Vector2(210, 44)
+	btn_raw.text = Loc.t("rec_copy_raw")
+	Palette.style_button(btn_raw, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 12)
+	btn_raw.pressed.connect(func():
+		_rec_raw_box.text = GameState.recovery_raw
+		_rec_raw_box.visible = true
+	)
+	row.add_child(btn_raw)
+
+	_rec_fresh_btn = Button.new()
+	_rec_fresh_btn.custom_minimum_size = Vector2(230, 44)
+	_rec_fresh_btn.text = Loc.t("rec_fresh")
+	Palette.style_button(_rec_fresh_btn, Palette.RED_DK, Palette.RED_LT, Palette.WHITE, 12)
+	_rec_fresh_btn.pressed.connect(func():
+		if not _rec_fresh_armed:
+			_rec_fresh_armed = true
+			_rec_fresh_btn.text = Loc.t("rec_fresh_confirm")
+		else:
+			_rec_fresh_armed = false
+			GameState.wipe_all()
+			_recovery_layer.visible = false
+			_refresh_title()
+			_title_btn.grab_focus()
+	)
+	row.add_child(_rec_fresh_btn)
+
+func _show_recovery(_info: Dictionary) -> void:
+	_rec_title.text = Loc.t("rec_title")
+	_rec_body.text = Loc.t("rec_body")
+	_rec_fresh_armed = false
+	_rec_fresh_btn.text = Loc.t("rec_fresh")
+	_rec_raw_box.visible = false
+	_recovery_layer.visible = true
+
+func _open_settings_from_title() -> void:
+	_settings_from_title = true
+	_title_layer.visible = false
+	_stage.visible = true
+	_hud.visible = false
+	_switch_tab("settings")
+	_settings.focus_initial()
+
+func _handle_settings_back() -> void:
+	if _settings_from_title:
+		_settings_from_title = false
+		_settings.visible = false
+		_stage.visible = false
+		_title_layer.visible = true
+		GameState.pop_pause_reason("menu_tab")
+		_refresh_title()
+		_title_btn.grab_focus()
+	elif _return_to_pause:
+		_return_to_pause = false
+		_settings.visible = false
+		_switch_tab("desk")
+		GameState.push_pause_reason("manual")
+		_pause_layer.visible = true
+		_refresh_pause_overlay()
+		_pause_resume.grab_focus()
+	else:
+		_switch_tab("desk")
 
 func _start_game() -> void:
 	AudioSynth.play("stamp", 1.0, -3.0)
 	_title_layer.visible = false
+	_stage.visible = true
 	_hud.visible = true
 	GameState.in_game = true
 	_switch_tab("desk")
@@ -306,13 +496,15 @@ func _switch_tab(tab_id: String) -> void:
 	_toast_timer = 0.0
 	_flash_alpha = 0.0
 	_flash_rect.color = Color(1, 1, 1, 0)
+	# Freeze timers on non-live menu tabs (U1!)
+	if GameState.is_station_live(tab_id):
+		GameState.pop_pause_reason("menu_tab")
+	else:
+		GameState.push_pause_reason("menu_tab")
 	if tab_id == "catalog":
-		var unread_before: int = GameState.unread_notes
-		if unread_before > 0:
-			_catalog.open_with_mode("notes", unread_before)
-		GameState.mark_notes_read()
+		_catalog.open_with_mode("notes" if GameState.unread_notes > 0 else "objects", GameState.unread_notes)
 	_hud.set_active_tab(tab_id)
-	var views := {
+	var views: Dictionary = {
 		"desk": _desk,
 		"777": _slot,
 		"krsk": _krsk,
@@ -325,9 +517,12 @@ func _switch_tab(tab_id: String) -> void:
 		if k == tab_id:
 			v.visible = true
 			_fit_full(v)
-			v.modulate.a = 0.0
-			var tw := create_tween()
-			tw.tween_property(v, "modulate:a", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			if GameState.is_reduced_motion():
+				v.modulate.a = 1.0
+			else:
+				v.modulate.a = 0.0
+				var tw := create_tween()
+				tw.tween_property(v, "modulate:a", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			v.queue_redraw()
 		else:
 			v.visible = false
@@ -341,22 +536,22 @@ func _show_toast(text: String, col: Color) -> void:
 	_toast_timer = 2.6
 
 func _trigger_fx(shake: float, flash_col: Color) -> void:
-	if _cur_tab != "desk":
+	if _cur_tab != "desk" or GameState.is_reduced_motion():
 		return
 	_shake = maxf(_shake, minf(shake, 6.0))
 	_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.16)
 	_flash_alpha = 0.16
 
 func _process(delta: float) -> void:
-	var dt := minf(delta, 0.05)
-	if _shake > 0.0:
+	var dt: float = minf(delta, 0.05)
+	if _shake > 0.0 and not GameState.is_reduced_motion():
 		_shake = maxf(0.0, _shake - dt * 24.0)
 		_stage.position = Vector2(round(_rng.randf_range(-_shake, _shake)), round(_rng.randf_range(-_shake, _shake)))
 	elif _stage.position != Vector2.ZERO:
 		_stage.position = Vector2.ZERO
 	if _flash_alpha > 0.0:
 		_flash_alpha = maxf(0.0, _flash_alpha - dt * 1.4)
-		var c := _flash_rect.color
+		var c: Color = _flash_rect.color
 		_flash_rect.color = Color(c.r, c.g, c.b, _flash_alpha)
 	if _toast_timer > 0.0:
 		_toast_timer -= dt
@@ -364,53 +559,98 @@ func _process(delta: float) -> void:
 			_toast_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var k: int = (event as InputEventKey).keycode
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	if focus_owner is TextEdit:
+		if k == KEY_ESCAPE:
+			focus_owner.release_focus()
+		return
+	# Recovery modal blocks all background hotkeys (U2)
+	if _recovery_layer.visible:
+		return
+	# Settings confirm modal intercepts Esc cleanly (S1, S5)
+	if _settings.visible and _settings.is_confirm_open():
+		if k == KEY_ESCAPE:
+			_settings.close_confirm()
+		return
+	# Settings opened from Title supports Esc -> Title (U1)
+	if _settings_from_title:
+		if k == KEY_ESCAPE:
+			_handle_settings_back()
+		return
+	# Title screen keyboard shortcuts (U2!)
+	if _title_layer.visible:
+		if k == KEY_ENTER or k == KEY_KP_ENTER:
+			_start_game()
+		elif k == KEY_L:
+			GameState.toggle_lang()
+		return
 	if not GameState.in_game:
 		return
-	var focus_owner := get_viewport().gui_get_focus_owner()
-	if focus_owner is TextEdit:
+	if _perk_draft.visible:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var k := (event as InputEventKey).keycode
-		if _perk_draft.visible:
-			return
-		if _ending.visible:
-			if k == KEY_ESCAPE and _ending.can_close_post():
-				_ending.visible = false
-				GameState.set_modal_pause(false)
-			return
-		match k:
-			KEY_P: GameState.toggle_pause()
-			KEY_SPACE:
-				if not GameState.is_paused():
-					GameState.stamp_action()
-			KEY_1:
+	if _ending.visible:
+		if k == KEY_ESCAPE and _ending.can_close_post():
+			_ending.visible = false
+			GameState.set_modal_pause(false)
+		return
+	# First-discovery Result Card absorbs Enter/Space cleanly (U4)
+	if _cur_tab == "desk" and _desk.is_result_open():
+		if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
+			_desk.dismiss_result_if_open()
+		return
+	match k:
+		KEY_P:
+			if _return_to_pause and _settings.visible:
+				_handle_settings_back()
+			else:
+				GameState.toggle_pause()
+		KEY_SPACE:
+			if not GameState.is_paused():
+				GameState.stamp_action()
+		KEY_1:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("desk")
+		KEY_2:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("777")
+		KEY_3:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("krsk")
+		KEY_4:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("tree")
+		KEY_5:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("catalog")
+		KEY_6:
+			_return_to_pause = false
+			GameState.set_paused(false)
+			_switch_tab("settings")
+		KEY_M: GameState.toggle_mute()
+		KEY_L: GameState.toggle_lang()
+		KEY_ESCAPE:
+			if _settings.visible and _return_to_pause:
+				_handle_settings_back()
+			elif GameState.paused:
 				GameState.set_paused(false)
+			elif _cur_tab != "desk":
 				_switch_tab("desk")
-			KEY_2:
-				GameState.set_paused(false)
-				_switch_tab("777")
-			KEY_3:
-				GameState.set_paused(false)
-				_switch_tab("krsk")
-			KEY_4:
-				GameState.set_paused(false)
-				_switch_tab("tree")
-			KEY_5:
-				GameState.set_paused(false)
-				_switch_tab("catalog")
-			KEY_6:
-				GameState.set_paused(false)
-				_switch_tab("settings")
-			KEY_M: GameState.toggle_mute()
-			KEY_L: GameState.toggle_lang()
-			KEY_ESCAPE:
-				if GameState.paused:
-					GameState.set_paused(false)
-				elif _cur_tab != "desk":
-					_switch_tab("desk")
-				else:
-					GameState.toggle_pause()
+			else:
+				GameState.toggle_pause()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		GameState.save_now()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if GameState.in_game:
+			GameState.push_pause_reason("focus_lost")
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		GameState.pop_pause_reason("focus_lost")

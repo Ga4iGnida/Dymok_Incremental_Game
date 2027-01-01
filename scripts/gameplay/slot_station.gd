@@ -4,12 +4,12 @@ extends Control
 signal request_open_tree(node_id: String)
 
 var _reels: Array = [0, 1, 5]
+var _target_reels: Array = [0, 1, 5]
+var _pending_msg: String = ""
 var _spinning: bool = false
 var _reel_timers: Array = [0.0, 0.0, 0.0]
 var _tick_cd: float = 0.0
 var _lever_anim: float = 0.0
-var _locked_bet: float = 0.0
-var _locked_high: bool = false
 var _msg_lbl: Label
 var _stats_lbl: Label
 var _buffs_lbl: Label
@@ -24,10 +24,8 @@ var _lock_why: Label
 var _lock_bar: ProgressBar
 var _lock_prog_lbl: Label
 var _lock_tree_btn: Button
-var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	_rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
@@ -155,8 +153,7 @@ func _build_ui() -> void:
 
 func _reset_run_view() -> void:
 	_spinning = false
-	_locked_bet = 0.0
-	_locked_high = false
+	_pending_msg = ""
 	_reel_timers = [0.0, 0.0, 0.0]
 	_lever_anim = 0.0
 	_msg_lbl.text = ""
@@ -166,22 +163,12 @@ func _reset_run_view() -> void:
 func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	if _spinning or not GameState.is_slot_unlocked() or GameState.is_paused():
 		return
-	var tok_cost: int = 2 if high_roller else 1
-	var cost_mult: float = 3.0 if high_roller else 1.0
-	if use_token:
-		if int(GameState.data["tokens_777"]) < tok_cost:
-			AudioSynth.play("error", 1.0, -7.0)
-			return
-		GameState.data["tokens_777"] = int(GameState.data["tokens_777"]) - tok_cost
-		_locked_bet = GameState.spin_slot_cost() * cost_mult
-	else:
-		var cost: float = GameState.spin_slot_cost() * cost_mult
-		if float(GameState.data["tugriki"]) < cost:
-			AudioSynth.play("error", 1.0, -7.0)
-			return
-		GameState.data["tugriki"] = float(GameState.data["tugriki"]) - cost
-		_locked_bet = cost
-	_locked_high = high_roller
+	# Atomic server/state transaction BEFORE animating reels (S3)
+	var commit: Dictionary = GameState.commit_slot_spin(use_token, high_roller)
+	if not bool(commit.get("ok", false)):
+		return
+	_target_reels = (commit["reels"] as Array).duplicate()
+	_pending_msg = String(commit["msg"])
 	_spinning = true
 	_lever_anim = 1.0
 	_reel_timers = [0.65, 1.10, 1.60]
@@ -189,36 +176,32 @@ func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	AudioSynth.play("stamp", 1.1, -5.0)
 	_refresh()
 
-func _roll_weighted() -> int:
-	var luck := float(GameState.stats.get("slot_luck", 0.0))
-	var w := [24.0, 22.0, 16.0, 14.0, 12.0, 7.0 + luck * 14.0]
-	var total := 0.0
-	for v in w:
-		total += float(v)
-	var r := _rng.randf() * total
-	for i in range(w.size()):
-		r -= float(w[i])
-		if r <= 0.0:
-			return i
-	return 0
+func _finish_animation() -> void:
+	_spinning = false
+	_reels = _target_reels.duplicate()
+	_reel_timers = [0.0, 0.0, 0.0]
+	_msg_lbl.text = _pending_msg
+	_pending_msg = ""
+	_refresh()
+
+func _gui_input(event: InputEvent) -> void:
+	if _spinning and event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_finish_animation()
 
 func _process(delta: float) -> void:
-	var dt := minf(delta, 0.05)
+	var dt: float = minf(delta, 0.05)
 	if GameState.is_paused():
 		return
 	if _lever_anim > 0.0:
 		_lever_anim = maxf(0.0, _lever_anim - dt * 2.5)
 	if _spinning:
-		var any := false
+		var any: bool = false
 		for i in range(3):
 			if float(_reel_timers[i]) > 0.0:
 				any = true
 				_reel_timers[i] = float(_reel_timers[i]) - dt
 				if float(_reel_timers[i]) <= 0.0:
-					_reels[i] = _roll_weighted()
-					# Подкрутка удачи: небольшой шанс дотянуть тройку/пару
-					if i == 2 and _reels[0] == _reels[1] and _rng.randf() < (0.08 + float(GameState.stats.get("slot_luck", 0.0)) * 0.14):
-						_reels[2] = _reels[0]
+					_reels[i] = int(_target_reels[i])
 					AudioSynth.play("stamp", 0.9 + i * 0.14, -6.0)
 		_tick_cd -= dt
 		if _tick_cd <= 0.0:
@@ -228,10 +211,7 @@ func _process(delta: float) -> void:
 					_reels[i] = (int(_reels[i]) + 1) % DataRegistry.SLOT_SYMBOLS.size()
 			AudioSynth.play("slot_tick", 1.0, -11.0)
 		if not any:
-			_spinning = false
-			var res := GameState.resolve_slot_spin(_reels, _locked_bet, _locked_high)
-			_msg_lbl.text = String(res["msg"])
-			_refresh()
+			_finish_animation()
 	if GameState.is_slot_unlocked():
 		_update_buffs_text()
 	queue_redraw()
@@ -242,8 +222,8 @@ func _update_buffs_text() -> void:
 		return
 	var parts: Array = []
 	for k in GameState.active_buffs.keys():
-		var sec := int(ceil(float(GameState.active_buffs[k])))
-		var bkey := String(k)
+		var sec: int = int(ceil(float(GameState.active_buffs[k])))
+		var bkey: String = String(k)
 		if bkey == "krsk_surge":
 			parts.append(Loc.tf("buff_surge", [sec]))
 		else:
@@ -254,7 +234,7 @@ func _refresh() -> void:
 	var title := get_node_or_null("Title") as Label
 	if title != null:
 		title.text = Loc.t("slot_title")
-	var unlocked := GameState.is_slot_unlocked()
+	var unlocked: bool = GameState.is_slot_unlocked()
 	_lock_panel.visible = not unlocked
 	_lock_lbl.text = Loc.t("slot_locked_msg")
 	_lock_why.text = Loc.t("slot_why")
@@ -271,10 +251,10 @@ func _refresh() -> void:
 	_buffs_lbl.visible = unlocked
 	_stats_lbl.visible = unlocked
 	if unlocked:
-		var tok := int(GameState.data.get("tokens_777", 0))
+		var tok: int = int(GameState.data.get("tokens_777", 0))
 		_btn_tok.text = Loc.tf("slot_spin_token", [tok])
 		_btn_tok.disabled = _spinning or tok <= 0
-		var cost := GameState.spin_slot_cost()
+		var cost: float = GameState.spin_slot_cost()
 		_btn_cash.text = Loc.tf("slot_spin_cash", [Palette.fmt_num(cost)])
 		_btn_cash.disabled = _spinning or float(GameState.data.get("tugriki", 0.0)) < cost
 		_btn_hi_tok.text = Loc.t("slot_high_tok")
@@ -287,16 +267,14 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var w := maxf(1280.0, size.x)
-	var h := maxf(720.0, size.y)
-	# Фон подсобки с кирпичными швами и деревянной стойкой
+	var w: float = maxf(1280.0, size.x)
+	var h: float = maxf(720.0, size.y)
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
 	draw_rect(Rect2(0, 52, w, 404), Palette.SMOKE_DK.darkened(0.32))
 	for sx in range(0, int(w) + 160, 160):
 		draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
 	for sy in range(132, 452, 96):
 		draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
-	# Тёплый ореол за автоматом + фактура стойки
 	draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
 	draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
 	for wy in range(490, 720, 48):
@@ -304,11 +282,10 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
 	if not GameState.is_slot_unlocked():
 		return
-	# 2.5D корпус автомата «ДЫМ'ОК-777»
-	var cx := 330.0
-	var cy := 124.0
-	var cw := 560.0
-	var ch := 304.0
+	var cx: float = 330.0
+	var cy: float = 124.0
+	var cw: float = 560.0
+	var ch: float = 304.0
 	draw_rect(Rect2(cx + 18, cy + 18, cw, ch), Color(0, 0, 0, 0.72))
 	draw_rect(Rect2(cx + cw, cy + 12, 24, ch - 12), Palette.RED_DK.darkened(0.35))
 	draw_rect(Rect2(cx + cw + 20, cy + 12, 4, ch - 12), Palette.INK)
@@ -316,41 +293,37 @@ func _draw() -> void:
 	draw_rect(Rect2(cx + 12, cy + 12, cw - 24, ch - 24), Palette.CONCRETE_DK)
 	draw_rect(Rect2(cx, cy, cw, ch), Palette.INK, false, 4.0)
 
-	# Лампочки по периметру
-	var phase := int(Time.get_ticks_msec() / 160)
+	var reduced: bool = GameState.is_reduced_motion()
+	var phase: int = 0 if reduced else int(Time.get_ticks_msec() / 160)
 	for i in range(11):
-		var lx := cx + 26.0 + i * 50.0
-		var lit := (i + phase) % 2 == 0
+		var lx: float = cx + 26.0 + i * 50.0
+		var lit: bool = true if reduced else ((i + phase) % 2 == 0)
 		draw_rect(Rect2(lx, cy + 18, 12, 12), Palette.GOLD if lit else Palette.GOLD_DK)
-		draw_rect(Rect2(lx, cy + ch - 30, 12, 12), Palette.GOLD if not lit else Palette.GOLD_DK)
+		draw_rect(Rect2(lx, cy + ch - 30, 12, 12), Palette.GOLD if (reduced or not lit) else Palette.GOLD_DK)
 
-	# 3 окна барабанов
-	var f := Palette.get_title_font()
+	var f: Font = Palette.get_title_font()
 	for i in range(3):
-		var rx := cx + 48.0 + i * 164.0
-		var ry := cy + 72.0
+		var rx: float = cx + 48.0 + i * 164.0
+		var ry: float = cy + 72.0
 		draw_rect(Rect2(rx - 4, ry - 4, 144, 168), Palette.INK)
 		draw_rect(Rect2(rx, ry, 136, 160), Palette.BG_ROOM)
 		draw_rect(Rect2(rx, ry, 136, 160), Palette.STEEL_LT, false, 3.0)
 		var sym: Dictionary = DataRegistry.SLOT_SYMBOLS[int(_reels[i])]
 		var scol := Color(String(sym["col"]))
 		draw_string(f, Vector2(rx + 42, ry + 104), String(sym["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 56, scol)
-		# Горизонтальная линия выигрыша
 		draw_rect(Rect2(rx, ry + 79, 136, 2), Color(1, 0.82, 0.3, 0.28))
 
-	# Рычаг справа
-	var lx0 := cx + cw + 14.0
-	var ly_pivot := cy + 210.0
-	var ly_knob := cy + 92.0 + _lever_anim * 130.0
+	var lx0: float = cx + cw + 14.0
+	var ly_pivot: float = cy + 210.0
+	var ly_knob: float = cy + 92.0 + _lever_anim * 130.0
 	draw_rect(Rect2(lx0, minf(ly_knob, ly_pivot), 12, absf(ly_pivot - ly_knob) + 12), Palette.STEEL_LT)
 	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.RED)
 	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.INK, false, 3.0)
 	draw_rect(Rect2(lx0 - 4, ly_knob - 12, 10, 10), Palette.RED_LT)
 
-	# Выдернутая вилка питания (отсылка к записке #09!)
-	var ui_f := Palette.get_ui_font()
-	var cord_x := cx + cw + 24.0
-	var cord_y := cy + ch - 46.0
+	var ui_f: Font = Palette.get_ui_font()
+	var cord_x: float = cx + cw + 24.0
+	var cord_y: float = cy + ch - 46.0
 	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.INK, 7.0)
 	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.INK, 7.0)
 	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.STEEL_LT, 3.0)
@@ -361,7 +334,6 @@ func _draw() -> void:
 	draw_rect(Rect2(cord_x + 82.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
 	draw_string(ui_f, Vector2(cord_x + 16.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 160, 13, Palette.AMBER)
 
-	# Компактная таблица выплат слева от автомата
 	var leg_r := Rect2(34, 152, 268, 224)
 	draw_rect(leg_r, Palette.BG_ROOM)
 	draw_rect(leg_r, Palette.GOLD_DK, false, 2.0)

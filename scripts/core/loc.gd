@@ -247,6 +247,51 @@ const STRINGS := {
 	"cat_new_tag": {"ru": " [НОВАЯ]", "en": " [NEW]"},
 	"shred_batch_lbl": {"ru": "  ×%d/цикл", "en": "  ×%d/cycle"},
 	"perk_owned_count": {"ru": "Перков на смене: %d/%d", "en": "Active run perks: %d/%d"},
+
+	# Package 1 overhaul: Title, Save Recovery, Import Preview, Confirmations, Accessibility, Reveal
+	"title_tagline": {"ru": "Немировича, 156 · −36°C · Ночная «Газель» ушла, коробки у двери", "en": "Nemirovicha 156 · −36°C · Ghost van left, crates by the door"},
+	"title_continue_meta": {"ru": "Смена %d · Опись %d/40 · Записок %d/18", "en": "Shift %d · Archive %d/40 · Notes %d/18"},
+	"title_settings": {"ru": "НАСТРОЙКИ", "en": "SETTINGS"},
+	"title_backup_note": {"ru": "Смена восстановлена из резервной копии.", "en": "Shift was recovered from backup copy."},
+
+	"rec_title": {"ru": "НЕ УДАЛОСЬ ПРОЧИТАТЬ СЕЙВ", "en": "COULD NOT READ SAVE"},
+	"rec_body": {"ru": "Основной файл смены и резервная копия повреждены. Автосохранение заблокировано, чтобы не перезаписать ваши данные.", "en": "Primary save and backup could not be read. Autosave is locked so your data will not be overwritten."},
+	"rec_try_bak": {"ru": "ПРОВЕРИТЬ РЕЗЕРВ", "en": "TRY BACKUP"},
+	"rec_copy_raw": {"ru": "ПОКАЗАТЬ СЫРОЙ ТЕКСТ", "en": "SHOW RAW TEXT"},
+	"rec_fresh": {"ru": "НАЧАТЬ НОВУЮ СМЕНУ", "en": "START FRESH SHIFT"},
+	"rec_fresh_confirm": {"ru": "ПОДТВЕРДИТЬ СБРОС", "en": "CONFIRM FRESH"},
+
+	"set_back": {"ru": "НАЗАД", "en": "BACK"},
+	"set_copy": {"ru": "КОПИРОВАТЬ", "en": "COPY JSON"},
+	"set_copied": {"ru": "Скопировано в буфер.", "en": "Copied to clipboard."},
+	"set_copy_manual": {"ru": "Выдели текст в поле и скопируй (Ctrl+C).", "en": "Select text in box and copy (Ctrl+C)."},
+	"set_exported_box": {"ru": "JSON выгружен в поле ниже.", "en": "JSON exported into the box below."},
+	"set_motion_on": {"ru": "ЭФФЕКТЫ: ОБЫЧНЫЕ", "en": "MOTION: FULL"},
+	"set_motion_off": {"ru": "СПОКОЙНЫЙ РЕЖИМ: ВКЛ", "en": "REDUCED MOTION: ON"},
+	"set_imp_empty": {"ru": "Пустой файл или объект {} — не сейв Дым'ОК.", "en": "Empty text or {} is not a Dym'Ok save."},
+	"set_imp_foreign": {"ru": "Чужой JSON: нет полей смены Дым'ОК.", "en": "Foreign JSON: missing Dym'Ok save fields."},
+	"set_imp_future": {"ru": "Версия сейва новее поддерживаемой.", "en": "Save version is newer than supported."},
+	"set_imp_preview_title": {"ru": "ПОДТВЕРДИТЬ ИМПОРТ СЕЙВА?", "en": "CONFIRM SAVE IMPORT?"},
+	"set_imp_preview_body": {"ru": "Сейчас: См.%d · %s₮ · Опись %d/40 · Записок %d/18\nИмпорт: См.%d · %s₮ · Опись %d/40 · Записок %d/18\nТекущая смена сохранится в резерв .bak.", "en": "Current: Sh.%d · %s₮ · Archive %d/40 · Notes %d/18\nImport:  Sh.%d · %s₮ · Archive %d/40 · Notes %d/18\nYour current shift will be backed up to .bak."},
+	"set_imp_confirm": {"ru": "ЗАМЕНИТЬ СМЕНУ", "en": "REPLACE SHIFT"},
+	"set_reset_title": {"ru": "СТЕРЕТЬ ТЕКУЩУЮ СМЕНУ?", "en": "WIPE CURRENT SHIFT?"},
+	"set_reset_body": {"ru": "Прогресс, опись и записки сбросятся. Язык, громкость и спокойный режим сохранятся. Копия уйдёт в .bak.", "en": "Progress, archive, and notes will be wiped. Language, volume, and reduced motion are kept. A .bak copy is saved first."},
+	"set_cancel": {"ru": "ОТМЕНА", "en": "CANCEL"},
+	"set_save_locked": {"ru": "АВТОСЕЙВ ЗАБЛОКИРОВАН (нужно восстановление)", "en": "AUTOSAVE LOCKED (recovery needed)"},
+
+	"end_pres_confirm_q": {"ru": "Запустить Новую Ревизию+ сейчас? Текущий цикл уйдёт в .bak.", "en": "Start Fresh Audit+ now? Current run will be backed up to .bak."},
+	"end_pres_confirm_yes": {"ru": "ДА, НАЧАТЬ ×%.2f", "en": "YES, START ×%.2f"},
+
+	"desk_peel_btn": {"ru": "ВСКРЫВАТЬ [ДЕРЖИ E]", "en": "PEEL WRAP [HOLD E]"},
+	"desk_seal_cue": {"ru": "Зажми ЛКМ и проведи по пломбе (или держи E)", "en": "Hold LMB & drag across seal (or hold E)"},
+	"desk_result_next": {"ru": "В ОПИСЬ · ДАЛЬШЕ [ENTER]", "en": "LOG & NEXT [ENTER]"},
+	"desk_goal_till": {"ru": "в кассе", "en": "in till"},
+	"desk_goal_turn": {"ru": "оборот", "en": "turnover"},
+	"desk_receipt_dup": {"ru": "ДУБЛЬ · %s  +%s₮ +%s♦", "en": "DUP · %s  +%s₮ +%s♦"},
+	"dir_to_rad1": {"ru": "Первый апгрейд: «Широкий скребок» (%s / 25₮ %s).", "en": "First upgrade: 'Wide Scraper' (%s / 25₮ %s)."},
+	"dir_to_tier2_ex": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮ %s).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮ %s)."},
+	"cat_mark_all_read": {"ru": "ПРОЧИТАТЬ ВСЕ", "en": "MARK ALL READ"},
+	"cat_unread_dot": {"ru": "● ", "en": "● "},
 }
 
 static func t(key: String) -> String:

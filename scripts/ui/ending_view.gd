@@ -16,6 +16,11 @@ var _btn_a: Button
 var _btn_b: Button
 var _btn_keep: Button
 var _btn_pres: Button
+var _pres_confirm_box: HBoxContainer
+var _pres_confirm_lbl: Label
+var _btn_pres_cancel: Button
+var _btn_pres_yes: Button
+var _pending_next_mult: float = 1.65
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -114,11 +119,46 @@ func _ready() -> void:
 	_btn_pres.custom_minimum_size = Vector2(380, 52)
 	Palette.style_button(_btn_pres, Palette.MAGENTA_DK, Palette.GOLD, Palette.WHITE, 14, true)
 	_btn_pres.pressed.connect(func():
+		_post_box.visible = false
+		_pres_confirm_lbl.text = Loc.t("end_pres_confirm_q")
+		_btn_pres_cancel.text = Loc.t("set_cancel")
+		_btn_pres_yes.text = Loc.tf("end_pres_confirm_yes", [_pending_next_mult])
+		_pres_confirm_box.visible = true
+		_btn_pres_cancel.grab_focus()
+		AudioSynth.play("audit", 1.0, -7.0)
+	)
+	_post_box.add_child(_btn_pres)
+
+	_pres_confirm_box = HBoxContainer.new()
+	_pres_confirm_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pres_confirm_box.add_theme_constant_override("separation", 18)
+	_pres_confirm_box.visible = false
+	v.add_child(_pres_confirm_box)
+
+	_pres_confirm_lbl = Label.new()
+	Palette.style_label(_pres_confirm_lbl, Palette.GOLD, 13)
+	_pres_confirm_box.add_child(_pres_confirm_lbl)
+
+	_btn_pres_cancel = Button.new()
+	_btn_pres_cancel.custom_minimum_size = Vector2(160, 46)
+	Palette.style_button(_btn_pres_cancel, Palette.CONCRETE, Palette.CYAN, Palette.WHITE, 13)
+	_btn_pres_cancel.pressed.connect(func():
+		_pres_confirm_box.visible = false
+		_post_box.visible = true
+		_btn_keep.grab_focus()
+	)
+	_pres_confirm_box.add_child(_btn_pres_cancel)
+
+	_btn_pres_yes = Button.new()
+	_btn_pres_yes.custom_minimum_size = Vector2(260, 46)
+	Palette.style_button(_btn_pres_yes, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 13, true)
+	_btn_pres_yes.pressed.connect(func():
+		_pres_confirm_box.visible = false
 		GameState.trigger_prestige()
 		visible = false
 		prestiged.emit()
 	)
-	_post_box.add_child(_btn_pres)
+	_pres_confirm_box.add_child(_btn_pres_yes)
 
 func open_ending() -> void:
 	_title.text = Loc.t("end_title")
@@ -139,21 +179,26 @@ func open_ending() -> void:
 	_choice_box.visible = true
 	_post_info.visible = false
 	_post_box.visible = false
+	_pres_confirm_box.visible = false
 	visible = true
+	_btn_a.grab_focus()
 
 func can_close_post() -> bool:
 	return _post_box.visible
 
 func _pick(ending_id: String) -> void:
 	GameState.choose_ending(ending_id)
-	var next_mult := 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
-	var bonus_pct := int(round((next_mult - 1.0) * 100.0))
+	var next_mult: float = 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
+	_pending_next_mult = next_mult
+	var bonus_pct: int = int(round((next_mult - 1.0) * 100.0))
 	_body.text = Loc.tf("end_a_text" if ending_id == "a" else "end_b_text", [bonus_pct])
 	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
 	var e_str: String = ", ".join(unlocked_e).to_upper() if not unlocked_e.is_empty() else Loc.t("end_none")
 	_post_info.text = Loc.tf("end_kept_line", [e_str, next_mult]) + "\n" + Loc.t("end_reset_line")
 	_post_info.visible = true
 	_choice_box.visible = false
+	_pres_confirm_box.visible = false
 	_btn_keep.text = Loc.t("end_keep_playing")
 	_btn_pres.text = Loc.tf("end_prestige", [next_mult])
 	_post_box.visible = true
+	_btn_keep.grab_focus()
