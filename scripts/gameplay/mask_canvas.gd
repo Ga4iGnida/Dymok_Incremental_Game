@@ -373,7 +373,7 @@ func _draw() -> void:
 
 	# Если скретч-билет — показываем символы 3-в-ряд!
 	if not match3_row.is_empty():
-		var syms := ["₮", "✦", "7"]
+		var syms := ["₮", "♦", "7"]
 		var scols := [Palette.GOLD, Palette.TOXIC, Palette.CYAN]
 		var font := Palette.get_title_font()
 		for i in range(3):

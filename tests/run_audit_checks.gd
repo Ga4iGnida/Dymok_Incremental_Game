@@ -112,6 +112,26 @@ func _check_data_integrity() -> void:
 					printerr("Stray %%%% in Loc key '%s': %s" % [k, txt])
 	_assert(bad_loc == 0, "All Loc keys non-empty in RU and EN (%d keys)" % Loc.STRINGS.size())
 	_assert(bad_pct == 0, "Zero stray unformatted %%%% placeholders in Loc.STRINGS")
+	var bad_glyphs := 0
+	var banned: Array[String] = ["\u2726", "\u25cc", "\u2194"]
+	for k in Loc.STRINGS.keys():
+		var e: Dictionary = Loc.STRINGS[k]
+		for bg in banned:
+			if bg in String(e.get("ru", "")) or bg in String(e.get("en", "")):
+				bad_glyphs += 1
+	for o in DataRegistry.OBJECTS:
+		for bg in banned:
+			if bg in String(o["name_ru"]) or bg in String(o["name_en"]) or bg in String(o["desc_ru"]) or bg in String(o["desc_en"]):
+				bad_glyphs += 1
+	for n in DataRegistry.NOTES:
+		for bg in banned:
+			if bg in String(n["title_ru"]) or bg in String(n["title_en"]) or bg in String(n["ru"]) or bg in String(n["en"]):
+				bad_glyphs += 1
+	for s in DataRegistry.SLOT_SYMBOLS:
+		for bg in banned:
+			if bg in String(s["label"]):
+				bad_glyphs += 1
+	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔) in player text")
 
 func _check_tree_graph() -> void:
 	var by_id: Dictionary = {}

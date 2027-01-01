@@ -190,8 +190,8 @@ func _hit_node(mp: Vector2) -> String:
 	return ""
 
 func _cur_sym(cur: String) -> String:
-	if cur == "ash": return "✦"
-	if cur == "mist": return "◌"
+	if cur == "ash": return "♦"
+	if cur == "mist": return "≈"
 	return "₮"
 
 func _refresh_info() -> void:

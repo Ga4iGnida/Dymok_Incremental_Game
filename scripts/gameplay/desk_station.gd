@@ -77,7 +77,7 @@ func _build_scene() -> void:
 	shredder = ShredderStation.new()
 	shredder.position = Vector2(950, 166)
 	shredder.ash_popped.connect(func(gp, amt):
-		_add_popup(gp - global_position, "+%s✦" % Palette.fmt_num(amt), Palette.TOXIC)
+		_add_popup(gp - global_position, "+%s♦" % Palette.fmt_num(amt), Palette.TOXIC)
 	)
 	add_child(shredder)
 
@@ -287,7 +287,7 @@ func _on_parcel_opened(res: Dictionary) -> void:
 		bonus = " · " + Loc.t("desk_match3")
 	if bool(res.get("golden", false)):
 		bonus += " · GOLD ×1.75!"
-	_result_meta.text = "[%s]  +%s₮  +%s✦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
+	_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
 	_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
 	var note_dict: Dictionary = res.get("note", {})
 	if not note_dict.is_empty():

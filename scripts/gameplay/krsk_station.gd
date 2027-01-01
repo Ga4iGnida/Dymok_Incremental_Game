@@ -241,7 +241,7 @@ func _draw() -> void:
 	draw_rect(Rect2(126, 314, 14, 40), Palette.INK, false, 2.0)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.STEEL_DK)
 	draw_rect(Rect2(470, 380, 90, 24), Palette.INK, false, 3.0)
-	# Импульсы тумана в трубе НСК↔КРСК
+	# Импульсы тумана в трубе НСК—КРСК
 	if int(GameState.data.get("krsk_sync_lv", 0)) > 0 or GameState.active_buffs.has("krsk_surge"):
 		var pulse_col := Palette.AMBER if GameState.active_buffs.has("krsk_surge") else Palette.CYAN
 		for pi in range(3):

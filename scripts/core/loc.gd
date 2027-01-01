@@ -5,7 +5,7 @@ static var lang: String = "ru"
 
 const STRINGS := {
 	"game_title": {"ru": "ДЫМ'ОК: НОЧНАЯ ПРИЁМКА", "en": "DYM'OK: NIGHT INTAKE"},
-	"game_subtitle": {"ru": "НЕМИРОВИЧА, 156 · НСК ↔ КРСК · 18+", "en": "NEMIROVICHA 156 · NSK ↔ KRSK · 18+"},
+	"game_subtitle": {"ru": "НЕМИРОВИЧА, 156 · НСК — КРСК · 18+", "en": "NEMIROVICHA 156 · NSK — KRSK · 18+"},
 	"title_flavor": {"ru": "В 23:14 белая «Газель» скинула коробки с припиской «переброс из КРСК».\nПод фольгой и сажей — какая-то местная чертовщина. Вскрывай, крути 777, жми клапан.", "en": "At 23:14 a ghost cargo van dumped crates marked 'transfer from KRSK'.\nWeird local crap hides under the foil. Scratch, spin 777, vent the shaft."},
 	"btn_start": {"ru": "ОТКРЫТЬ ПРИЁМКУ", "en": "START SHIFT"},
 	"btn_continue": {"ru": "ПРОДОЛЖИТЬ", "en": "CONTINUE"},
@@ -43,7 +43,7 @@ const STRINGS := {
 	"shred_queue": {"ru": "МАКУЛАТ: %d", "en": "SCRAP: %d"},
 	"shred_heat": {"ru": "ЖАР", "en": "HEAT"},
 	"shred_jam": {"ru": "ЗАЖОР! ЖМИ [%d]", "en": "JAM! SLAM [%d]"},
-	"shred_unjammed": {"ru": "ПРОБИТО! +%d✦", "en": "CLEARED! +%d✦"},
+	"shred_unjammed": {"ru": "ПРОБИТО! +%d♦", "en": "CLEARED! +%d♦"},
 	"shred_auto_on": {"ru": "АВТО: ВКЛ", "en": "AUTO: ON"},
 	"shred_auto_off": {"ru": "АВТО: ВЫКЛ", "en": "AUTO: OFF"},
 	"shred_empty": {"ru": "ПУСТО", "en": "EMPTY"},
@@ -86,13 +86,13 @@ const STRINGS := {
 	"krsk_title": {"ru": "КАНАЛ КРСК · ВЗЛЁТКА", "en": "KRSK LINK · VZLYOTKA"},
 	"krsk_locked_msg": {"ru": "ТРУБА НА КРАСНОЯРСК ЗАБИТА.\nОТКРОЙ УЗЕЛ «КАНАЛ КРСК» В СХЕМЕ\n(ИЛИ НАКОПИ 2 400 000₮).", "en": "PIPE TO KRASNOYARSK CLOGGED.\nUNLOCK 'KRSK LINK' IN TREE\n(OR REACH 2,400,000₮)."},
 	"krsk_pressure": {"ru": "ТЯГА В ШАХТЕ", "en": "SHAFT PRESSURE"},
-	"krsk_mist_rate": {"ru": "ТУМАН: +%.1f◌/с", "en": "MIST: +%.1f◌/s"},
-	"krsk_mult_info": {"ru": "ПОДПИТКА НСК: ×%.2f ₮  ·  ×%.2f ✦  ·  ×%.2f 777", "en": "NSK BOOST: ×%.2f ₮  ·  ×%.2f ✦  ·  ×%.2f 777"},
+	"krsk_mist_rate": {"ru": "ТУМАН: +%.1f≈/с", "en": "MIST: +%.1f≈/s"},
+	"krsk_mult_info": {"ru": "ПОДПИТКА НСК: ×%.2f ₮  ·  ×%.2f ♦  ·  ×%.2f 777", "en": "NSK BOOST: ×%.2f ₮  ·  ×%.2f ♦  ·  ×%.2f 777"},
 	"krsk_vent": {"ru": "СТРАВИТЬ ТЯГУ (-35%)", "en": "VENT SHAFT (-35%)"},
-	"krsk_condense": {"ru": "СОБРАТЬ ТУМАН (+%s◌)", "en": "CONDENSE (+%s◌)"},
+	"krsk_condense": {"ru": "СОБРАТЬ ТУМАН (+%s≈)", "en": "CONDENSE (+%s≈)"},
 	"krsk_upg_tank": {"ru": "КОМПРЕССОР УР.%d (%s₮)", "en": "COMPRESSOR LV.%d (%s₮)"},
-	"krsk_upg_valve": {"ru": "КЛАПАН УР.%d (%s✦)", "en": "VALVE LV.%d (%s✦)"},
-	"krsk_upg_link": {"ru": "СИНЕРГИЯ НСК УР.%d (%s◌)", "en": "NSK SYNC LV.%d (%s◌)"},
+	"krsk_upg_valve": {"ru": "КЛАПАН УР.%d (%s♦)", "en": "VALVE LV.%d (%s♦)"},
+	"krsk_upg_link": {"ru": "СИНЕРГИЯ НСК УР.%d (%s≈)", "en": "NSK SYNC LV.%d (%s≈)"},
 	"krsk_lore": {"ru": "Старый короб на Взлётке гудит в такт Немировича, 156.\nРедкие находки в НСК сами сбрасывают тягу.\nНа 100% бахнет клапан — минус 20% тумана.", "en": "The Vzlyotka depot duct hums in sync with Nemirovicha 156.\nRare NSK drops passively ease pressure.\nHit 100% and the valve blows — losing 20% mist."},
 	"krsk_pop": {"ru": "БАХНУЛА ТРУБА! -20% ТУМАНА", "en": "PIPE BLOWOUT! -20% MIST"},
 
@@ -124,7 +124,7 @@ const STRINGS := {
 	"audit_timer": {"ru": "ОСТАЛОСЬ: %ds", "en": "LEFT: %ds"},
 	"audit_survived": {"ru": "ВЫВЕЗЛИ СМЕНУ! БЕРИ ПРИЁМ:", "en": "SHIFT SURVIVED! PICK TRICK:"},
 	"audit_curator_open": {"ru": "КАМЕРА ЩЁЛКНУЛА! ЖМИ ШТАМП!", "en": "OFFICE CAM ON! STAMP NOW!"},
-	"audit_curator_ok": {"ru": "ОТМАЗАЛСЯ! +%s✦", "en": "CLEAN! +%s✦"},
+	"audit_curator_ok": {"ru": "ОТМАЗАЛСЯ! +%s♦", "en": "CLEAN! +%s♦"},
 	"perk_pick": {"ru": "ВЗЯТЬ", "en": "TAKE"},
 	"perk_owned": {"ru": "ПРИЁМЫ: %d", "en": "TRICKS: %d"},
 
@@ -158,7 +158,7 @@ const STRINGS := {
 
 	# Onboarding directives & station clarity
 	"dir_first_pack": {"ru": "23:14 · «Газель» скинула коробки. Сдери обёртку [ЛКМ].", "en": "23:14 · White van dropped crates. Scratch the wrap [LMB]."},
-	"dir_first_shred": {"ru": "Дубль в шредере справа — переработай в Золу (✦).", "en": "Scrap queued on the right — shred it into Ash (✦)."},
+	"dir_first_shred": {"ru": "Дубль в шредере справа — переработай в Золу (♦).", "en": "Scrap queued on the right — shred it into Ash (♦)."},
 	"dir_buy_upgrade": {"ru": "Хватает на улучшение! Открой [4] СХЕМУ.", "en": "Upgrade affordable! Open [4] TREE."},
 	"dir_to_tier2": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮)."},
 	"dir_to_tier3": {"ru": "Цель: ПАРТИЯ 3 «Сургуч» (%s / 4 500₮).", "en": "Goal: BATCH 3 WAX PACK (%s / 4,500₮)."},
@@ -180,12 +180,12 @@ const STRINGS := {
 	"stamp_cam": {"ru": "ШТАМП! КАМЕРА [SPACE]", "en": "STAMP! CCTV [SPACE]"},
 	"stamp_receipt": {"ru": "ШТАМП! ЧЕК ×%d [SPACE]", "en": "STAMP! RECEIPT ×%d [SPACE]"},
 	"stamp_jam": {"ru": "ПРОБИТЬ ЗАЖОР [SPACE]", "en": "SLAM JAM [SPACE]"},
-	"shred_hint_empty": {"ru": "Дубли → Зола (✦) для Схемы", "en": "Dups → Ash (✦) for Tree"},
+	"shred_hint_empty": {"ru": "Дубли → Зола (♦) для Схемы", "en": "Dups → Ash (♦) for Tree"},
 	"shred_hint_hot": {"ru": "ЖАР 55–89% = ×1.5 ЗОЛЫ", "en": "HEAT 55–89% = ×1.5 ASH"},
 	"shred_paused_kkt": {"ru": "ПАУЗА: ШТАМПАНИ ЗОЛОТОЙ ЧЕК!", "en": "PAUSED: STAMP GOLD RECEIPT!"},
 
 	"slot_why": {"ru": "Стоит без розетки в подсобке. Жетоны с паков и Тугрики\nдают разгоны ×2 скретч, ×2.5 Зола, чуйку на рар и 7-7-7!", "en": "Unplugged in the backroom. Pack tokens & Tugriki spin up\n×2 scratch, ×2.5 Ash, Rare Nose, and 7-7-7 Overdrive!"},
-	"krsk_why": {"ru": "Пробей шахту на Взлётку (800 км): собирай Сибирский Туман (◌),\nкоторый разгоняет выручку, Золу и 777 в Новосибирске!", "en": "Clear the 800km duct to Vzlyotka: harvest Siberian Mist (◌)\nto multiply Tugriki, Ash, and 777 payouts back in NSK!"},
+	"krsk_why": {"ru": "Пробей шахту на Взлётку (800 км): собирай Сибирский Туман (≈),\nкоторый разгоняет выручку, Золу и 777 в Новосибирске!", "en": "Clear the 800km duct to Vzlyotka: harvest Siberian Mist (≈)\nto multiply Tugriki, Ash, and 777 payouts back in NSK!"},
 	"btn_open_in_tree": {"ru": "ОТКРЫТЬ В СХЕМЕ [4]", "en": "OPEN IN TREE [4]"},
 	"lock_progress": {"ru": "ПРОГРЕСС: %s / %s₮", "en": "PROGRESS: %s / %s₮"},
 	"toast_slot_unlocked": {"ru": "ПОДСОБКА 777 ОТКРЫТА! Жми [2]", "en": "BACKROOM 777 UNLOCKED! Press [2]"},
@@ -211,11 +211,11 @@ const STRINGS := {
 	"set_hotkeys_ext": {"ru": "[1–6] станции · [SPACE] штамп/зажор · [P] пауза · [M] звук · [L] RU/EN · [ESC] стол/пауза", "en": "[1–6] tabs · [SPACE] stamp/jam · [P] pause · [M] mute · [L] RU/EN · [ESC] desk/pause"},
 
 	"buff_cash": {"ru": "×%s ₮ %ds", "en": "×%s ₮ %ds"},
-	"buff_ash": {"ru": "×%s ✦ %ds", "en": "×%s ✦ %ds"},
+	"buff_ash": {"ru": "×%s ♦ %ds", "en": "×%s ♦ %ds"},
 	"buff_surge": {"ru": "КРСК +25%% %ds", "en": "KRSK +25%% %ds"},
 	"krsk_redline_hint": {"ru": "ЗОНА РАЗГОНА 75–94% = +25% ТУМАНА И 15с БАФФА НСК", "en": "OVERDRIVE 75–94% = +25% MIST & 15s NSK SURGE"},
-	"krsk_surge_ready": {"ru": "КОНДЕНС +%s◌ · РАЗГОН!", "en": "CONDENSE +%s◌ · SURGE!"},
-	"toast_krsk_surge": {"ru": "СИБИРСКИЙ РАЗГОН! +25% ₮/✦ на 15с", "en": "SIBERIAN SURGE! +25% ₮/✦ for 15s"},
+	"krsk_surge_ready": {"ru": "КОНДЕНС +%s≈ · РАЗГОН!", "en": "CONDENSE +%s≈ · SURGE!"},
+	"toast_krsk_surge": {"ru": "СИБИРСКИЙ РАЗГОН! +25% ₮/♦ на 15с", "en": "SIBERIAN SURGE! +25% ₮/♦ for 15s"},
 
 	"slot_high_tok": {"ru": "ДОРОГОЙ ×3 (2 ЖЕТ.)", "en": "HIGH ROLL ×3 (2 TOK)"},
 	"slot_high_cash": {"ru": "ДОРОГОЙ ×3 (%s₮)", "en": "HIGH ROLL ×3 (%s₮)"},
@@ -223,7 +223,7 @@ const STRINGS := {
 	"slot_legend_title": {"ru": "ВЫПЛАТЫ 777", "en": "777 PAYTABLE"},
 	"slot_leg_777": {"ru": "7-7-7 → ×18₮ + ВЕЙЛ", "en": "7-7-7 → ×18₮ + VEIL"},
 	"slot_leg_tug": {"ru": "₮-₮-₮ → ×10.5₮ (пара ×2.55)", "en": "₮-₮-₮ → ×10.5₮ (pair ×2.55)"},
-	"slot_leg_ash": {"ru": "✦-✦-✦ → Зола · ◌ → Туман", "en": "✦-✦-✦ → Ash · ◌ → Mist"},
+	"slot_leg_ash": {"ru": "♦-♦-♦ → Зола · ≈ → Туман", "en": "♦-♦-♦ → Ash · ≈ → Mist"},
 	"slot_leg_buff": {"ru": "X2 / ЖАР / РАР → баффы 14–32с", "en": "X2 / HOT / RARE → buffs 14–32s"},
 	"slot_unplugged_tag": {"ru": "НЕ В СЕТИ!", "en": "UNPLUGGED!"},
 

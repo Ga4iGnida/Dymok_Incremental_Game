@@ -81,6 +81,9 @@ static func get_ui_font() -> FontFile:
 			_font_ui.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 			_font_ui.hinting = TextServer.HINTING_LIGHT
 			_font_ui.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			var fb := get_title_font()
+			if fb != null:
+				_font_ui.fallbacks = [fb]
 	return _font_ui
 
 static func get_title_font() -> FontFile:

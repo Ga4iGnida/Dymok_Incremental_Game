@@ -114,8 +114,8 @@ func _process(_delta: float) -> void:
 	var rem := int(ceil(maxf(0.0, DataRegistry.SHIFT_DURATION - float(GameState.data.get("shift_time", 0.0)))))
 	_lbl_shift.text = "%s · %ds" % [Loc.tf("hud_shift", [s]), rem]
 	_lbl_cash.text = "₮ %s" % Palette.fmt_num(float(GameState.data.get("tugriki", 0.0)))
-	_lbl_ash.text = "✦ %s" % Palette.fmt_num(float(GameState.data.get("ash", 0.0)))
-	_lbl_mist.text = "◌ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0))) if GameState.is_krsk_unlocked() else "◌ --"
+	_lbl_ash.text = "♦ %s" % Palette.fmt_num(float(GameState.data.get("ash", 0.0)))
+	_lbl_mist.text = "≈ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0))) if GameState.is_krsk_unlocked() else "≈ --"
 	var ms: Dictionary = GameState.get_next_milestone()
 	var pct: float = float(ms["pct"])
 	_goal_bar.value = pct

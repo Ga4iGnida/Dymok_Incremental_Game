@@ -224,7 +224,7 @@ const OBJECTS := [
 		"name_ru":"Звонок закрытия","name_en":"Closing Bell",
 		"desc_ru":"Один звон — все мутные клиенты вежливо съёбывают за пять минут до закрытия.","desc_en":"One ring and every sketchy customer politely fucks off before closing."},
 	{"id":"dym_035","code":"ЛОТ-035","rarity":"thaumiel","icon":"cable","val":12.0,"ash":12.5,
-		"name_ru":"Кабель НСК↔КРСК","name_en":"NSK↔KRSK Coax",
+		"name_ru":"Кабель НСК—КРСК","name_en":"NSK—KRSK Coax",
 		"desc_ru":"Старый кусок провода 98-го года. Тянет связь между двумя кассами без интернета.","desc_en":"1998 coax cable linking both registers across 800 km with zero Wi-Fi."},
 	{"id":"dym_036","code":"ЛОТ-036","rarity":"thaumiel","icon":"flask","val":13.0,"ash":11.5,
 		"name_ru":"Спрей «Забей хуй»","name_en":"'Forget It' Mint Spray",
@@ -368,7 +368,7 @@ const TREE_NODES := [
 	{"id":"sl_dur","branch":"shred_slot","x":224,"y":0,"req":["s_ash2"],"max_lv":4,"cur":"ash","base":960,"grow":2.9,
 		"name_ru":"Длинный дым","name_en":"Long Veil","desc_ru":"+30% длительность разгонов 777","desc_en":"+30% 777 boost duration","eff":{"slot_dur":0.30}},
 	{"id":"s_mist_sh","branch":"shred_slot","x":224,"y":44,"req":["s_auto_jam"],"max_lv":3,"cur":"mist","base":24,"grow":2.9,
-		"name_ru":"Зольный котёл","name_en":"Ash Boiler","desc_ru":"+50% ✦ и туман со шредера","desc_en":"+50% ✦ & shred mist","eff":{"ash_pct":0.50,"shred_mist":0.3}},
+		"name_ru":"Зольный котёл","name_en":"Ash Boiler","desc_ru":"+50% ♦ и туман со шредера","desc_en":"+50% ♦ & shred mist","eff":{"ash_pct":0.50,"shred_mist":0.3}},
 	{"id":"s_key","branch":"shred_slot","x":280,"y":0,"req":["sl_dur","s_mist_sh"],"max_lv":1,"cur":"ash","base":4800,"grow":1.0,"keystone":true,
 		"name_ru":"★ ДОН ЖИРЛИОНЕ","name_en":"★ DON ZHIRLIONE","desc_ru":"Зажор даёт ×2.5 Золы, +12% 777 джекпот","desc_en":"Jams pay 2.5× Ash, +12% 777 luck","eff":{"kp_don":1.0,"jam_bonus":1.5,"slot_luck":0.12}},
 
@@ -388,7 +388,7 @@ const TREE_NODES := [
 	{"id":"k_vent","branch":"krsk_auto","x":56,"y":140,"req":["unlock_krsk","h_cyclone"],"max_lv":4,"cur":"ash","base":960,"grow":2.8,
 		"name_ru":"Анти-тяга","name_en":"Auto-Baffle","desc_ru":"-20% рост тяги КРСК","desc_en":"-20% KRSK pressure gain","eff":{"krsk_slow":0.20}},
 	{"id":"k_cross1","branch":"krsk_auto","x":-56,"y":188,"req":["k_yield1","h_b_spd"],"max_lv":4,"cur":"mist","base":18,"grow":2.7,
-		"name_ru":"Обмен НСК↔КРСК","name_en":"Cross-City Sync","desc_ru":"+35% ₮ и ✦ от синхрона","desc_en":"+35% ₮ & ✦ synergy","eff":{"cash_pct":0.35,"ash_pct":0.35}},
+		"name_ru":"Обмен НСК—КРСК","name_en":"Cross-City Sync","desc_ru":"+35% ₮ и ♦ от синхрона","desc_en":"+35% ₮ & ♦ synergy","eff":{"cash_pct":0.35,"ash_pct":0.35}},
 	{"id":"k_cross2","branch":"krsk_auto","x":56,"y":188,"req":["k_yield1","k_vent"],"max_lv":4,"cur":"mist","base":26,"grow":2.8,
 		"name_ru":"Холодный конденсат","name_en":"Cold Condense","desc_ru":"+50% Тумана со сброса","desc_en":"+50% manual condense","eff":{"mist_pct":0.50}},
 	{"id":"k_auto_v","branch":"krsk_auto","x":0,"y":192,"req":["k_yield1"],"max_lv":3,"cur":"mist","base":34,"grow":2.9,
@@ -424,10 +424,10 @@ const AUDITS := [
 # 6 символов автомата ДЫМ'ОК-777
 const SLOT_SYMBOLS := [
 	{"id":"tugriki","label":"₮","col":"#FFD24D"},
-	{"id":"ash","label":"✦","col":"#A4FF54"},
+	{"id":"ash","label":"♦","col":"#A4FF54"},
 	{"id":"coal","label":"♨","col":"#FF7A2B"},
 	{"id":"eye","label":"◎","col":"#E85DB5"},
-	{"id":"mist","label":"◌","col":"#4FD8E8"},
+	{"id":"mist","label":"≈","col":"#4FD8E8"},
 	{"id":"seven","label":"7","col":"#FFFFFF"},
 ]
 

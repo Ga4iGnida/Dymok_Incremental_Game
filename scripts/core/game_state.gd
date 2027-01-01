@@ -158,7 +158,7 @@ func _complete_shift() -> void:
 		toast_posted.emit(Loc.tf("audit_banner", [Loc.pick(def["name_ru"], def["name_en"])]), Palette.BURN)
 		audit_started.emit(active_audit)
 	else:
-		var bonus_txt := (" (+%s₮ +%s✦)" % [Palette.fmt_num(shift_cash), Palette.fmt_num(shift_ash)]) if opened_now > 0 else ""
+		var bonus_txt := (" (+%s₮ +%s♦)" % [Palette.fmt_num(shift_cash), Palette.fmt_num(shift_ash)]) if opened_now > 0 else ""
 		toast_posted.emit(Loc.tf("hud_shift", [s]) + bonus_txt, Palette.GOLD)
 	state_changed.emit()
 
@@ -776,7 +776,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool
 			outcome = "triple"
 			var g: float = round(140.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult)
 			add_ash(g)
-			msg = "+%s✦!" % Palette.fmt_num(g)
+			msg = "+%s♦!" % Palette.fmt_num(g)
 			AudioSynth.play("slot_win", 1.0, -3.0)
 		elif s0 == 2:
 			outcome = "triple"
@@ -793,7 +793,7 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool
 			if is_krsk_unlocked():
 				var mg: float = round(12.0 * float(stats["mist_mult"]) * res_mult)
 				add_mist(mg)
-				msg = "+%s◌!" % Palette.fmt_num(mg)
+				msg = "+%s≈!" % Palette.fmt_num(mg)
 			else:
 				active_buffs["surge"] = 28.0 * dur_mult
 				msg = Loc.tf("slot_buff_surge", [int(28.0 * dur_mult)])
