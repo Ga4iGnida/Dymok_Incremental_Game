@@ -135,7 +135,7 @@ func _build_ui() -> void:
 	_high_hint.position = Vector2(200, 580)
 	_high_hint.size = Vector2(880, 22)
 	_high_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_high_hint, Palette.NICOTINE, 12)
+	Palette.style_label(_high_hint, Palette.NICOTINE, 13)
 	add_child(_high_hint)
 
 	_buffs_lbl = Label.new()
@@ -143,14 +143,14 @@ func _build_ui() -> void:
 	_buffs_lbl.size = Vector2(880, 38)
 	_buffs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_buffs_lbl, Palette.CYAN, 14)
+	Palette.style_label(_buffs_lbl, Palette.CYAN, 15)
 	add_child(_buffs_lbl)
 
 	_stats_lbl = Label.new()
 	_stats_lbl.position = Vector2(200, 654)
 	_stats_lbl.size = Vector2(880, 26)
 	_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_stats_lbl, Palette.MUTED, 13)
+	Palette.style_label(_stats_lbl, Palette.MUTED, 14)
 	add_child(_stats_lbl)
 
 func _reset_run_view() -> void:
@@ -296,9 +296,11 @@ func _draw() -> void:
 		draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
 	for sy in range(132, 452, 96):
 		draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
-	# Тёплый ореол за автоматом
+	# Тёплый ореол за автоматом + фактура стойки
 	draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
 	draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
+	for wy in range(490, 720, 48):
+		draw_rect(Rect2(0, wy, w, 2), Color(0.08, 0.04, 0.02, 0.18))
 	draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
 	if not GameState.is_slot_unlocked():
 		return
@@ -357,15 +359,15 @@ func _draw() -> void:
 	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.INK, false, 2.0)
 	draw_rect(Rect2(cord_x + 72.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
 	draw_rect(Rect2(cord_x + 82.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
-	draw_string(ui_f, Vector2(cord_x + 16.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 150, 12, Palette.AMBER)
+	draw_string(ui_f, Vector2(cord_x + 16.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 160, 13, Palette.AMBER)
 
 	# Компактная таблица выплат слева от автомата
-	var leg_r := Rect2(34, 152, 266, 220)
+	var leg_r := Rect2(34, 152, 268, 224)
 	draw_rect(leg_r, Palette.BG_ROOM)
 	draw_rect(leg_r, Palette.GOLD_DK, false, 2.0)
-	draw_string(Palette.get_title_font(), Vector2(48, 180), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 240, 14, Palette.GOLD)
-	draw_string(ui_f, Vector2(48, 214), Loc.t("slot_leg_777"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.MAGENTA)
-	draw_string(ui_f, Vector2(48, 246), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.GOLD)
-	draw_string(ui_f, Vector2(48, 278), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.TOXIC)
-	draw_string(ui_f, Vector2(48, 310), Loc.t("slot_leg_buff"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.CYAN)
-	draw_string(ui_f, Vector2(48, 348), "DYM'OK · 777", HORIZONTAL_ALIGNMENT_LEFT, 240, 12, Palette.MUTED)
+	draw_string(Palette.get_title_font(), Vector2(48, 180), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.GOLD)
+	draw_string(ui_f, Vector2(48, 214), Loc.t("slot_leg_777"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.MAGENTA)
+	draw_string(ui_f, Vector2(48, 246), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.GOLD)
+	draw_string(ui_f, Vector2(48, 278), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.TOXIC)
+	draw_string(ui_f, Vector2(48, 310), Loc.t("slot_leg_buff"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.CYAN)
+	draw_string(ui_f, Vector2(48, 348), "DYM'OK · 777", HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.MUTED)

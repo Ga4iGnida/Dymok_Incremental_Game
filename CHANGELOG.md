@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.1.0-rc1 (branch `release/dymok-night-intake`)
+## v1.1.0 (release)
 
 ### Lore & Identity
 - Replaced legacy framing completely with the original local Siberian mystical universe **«ДЫМ'ОК: Ночная приёмка» / `DYM'OK: Night Intake`** (*Немировича, 156* ↔ *Взлётка*).
@@ -23,7 +23,9 @@
 
 ### Saves & CI
 - Atomic save writes, live volatile state export/sync, full transient/UI state reset on import/prestige/wipe, legacy `ending_seen` → `endings_unlocked` migration, and cached Catalog rebuilds.
-- Added bundled `PressStart2P-Regular.ttf` fallback on `PixelifySans.ttf` and replaced `✦`/`◌`/`↔` with `♦`/`≈`/`—` so Chromium WebGL renders zero missing-glyph tofu boxes.
+- Switched primary UI/body typography from incomplete `Pixelify Sans` to full Cyrillic **Golos Text** (`assets/fonts/GolosText.ttf`, SIL OFL 1.1) with `Press Start 2P` reserved strictly for pixel display headers and non-letter symbols (`₮`, `♦`, `★`, `▲`), eliminating oversized mixed letters inside Russian words and WebGL tofu boxes.
+- Upgraded Skill Tree nodes with distinct short tags on all 48 nodes, 2-line level/MAX display, gold corner pip for affordable nodes, and white selection glow; removed duplicate opening toast; aligned `project.godot` `config/version` to `"1.1.0"`.
+- Added subtle 2.5D materiality details (woodgrain on desk & 777 counter, KRSK glass tick marks & top valve wheel, softer `1×1` label shadows) and bumped compact text sizes for crisp `1600×900` / `2560×1440` readability.
 - CI (`audit-checks.yml`): `--audio-driver Dummy` for xvfb visual smoke, zero-leak/zero-error log enforcement, real mouse/keyboard/UI interaction checks, pixel color-variety checks, Playwright Chromium WebGL smoke, and Windows/Linux/Web RC artifact builds.
 
 ## v1.0.0 (initial prototype on `main`)

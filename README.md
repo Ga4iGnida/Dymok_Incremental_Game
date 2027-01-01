@@ -3,7 +3,7 @@
 [![CI](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/ci.yml/badge.svg)](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/ci.yml)
 [![Deploy Web](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Ga4iGnida/Dymok_Incremental_Game/actions/workflows/deploy-pages.yml)
 
-**Статус:** Release Candidate **`v1.1.0-rc1`** на ветке `release/dymok-night-intake` (список изменений: [CHANGELOG.md](CHANGELOG.md), лицензии: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).  
+**Статус:** **`v1.1.0`** (список изменений: [CHANGELOG.md](CHANGELOG.md), лицензии: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).  
 **Браузерная версия (GitHub Pages, `main`):** https://ga4ignida.github.io/Dymok_Incremental_Game/  
 **Релизы (Windows / Linux / Web ZIP):** https://github.com/Ga4iGnida/Dymok_Incremental_Game/releases
 
@@ -33,13 +33,13 @@
 
 ## Локальный запуск и сборка (Godot 4.7.2)
 - Логический канвас: **`1280×720`** (`canvas_items`, резко на `1920×1080` и `2560×1440`).
-- Шрифты (SIL OFL 1.1, оффлайн): `Pixelify Sans` и `Press Start 2P` в `assets/fonts/` (см. [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
+- Шрифты (SIL OFL 1.1, оффлайн): `Golos Text` (интерфейс и русский текст) и `Press Start 2P` (заголовки и иконки `₮♦★▲`) в `assets/fonts/` (см. [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 - Проверка импорта:
   ```powershell
-  C:\DymokGame\Godot_v4.7.2-stable_win64.exe --headless --path . --import --quit
+  godot --headless --path . --import --quit
   ```
 - Экспорт:
   ```powershell
-  C:\DymokGame\Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" build/windows/DYMOK.exe
-  C:\DymokGame\Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Web" build/web/index.html
+  godot --headless --path . --export-release "Windows Desktop" build/windows/DYMOK.exe
+  godot --headless --path . --export-release "Web" build/web/index.html
   ```

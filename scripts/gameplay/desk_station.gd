@@ -159,7 +159,7 @@ func _build_scene() -> void:
 	_tier_hint_lbl.position = Vector2(46, 244)
 	_tier_hint_lbl.size = Vector2(260, 22)
 	_tier_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_tier_hint_lbl, Palette.GOLD, 11)
+	Palette.style_label(_tier_hint_lbl, Palette.GOLD, 12)
 	add_child(_tier_hint_lbl)
 
 	_stamp_btn = Button.new()
@@ -192,7 +192,7 @@ func _build_scene() -> void:
 	_directive_lbl.position = Vector2(330, 114)
 	_directive_lbl.size = Vector2(540, 28)
 	_directive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_directive_lbl, Palette.GOLD, 13)
+	Palette.style_label(_directive_lbl, Palette.GOLD, 14)
 	add_child(_directive_lbl)
 
 	# Карточка результата вскрытия (поверх посылки)
@@ -576,6 +576,8 @@ func _draw() -> void:
 	# 2. 2.5D стол в перспективе (задняя кромка → плоскость → толстый передний торец)
 	var desk_top := 142.0 + px_desk.y * 0.4
 	draw_rect(Rect2(-16 + px_desk.x, desk_top, w + 32, 476), Palette.DESK)
+	for wy in range(int(desk_top) + 28, 610, 44):
+		draw_rect(Rect2(-16 + px_desk.x, wy, w + 32, 2), Color(0.08, 0.04, 0.02, 0.16))
 	draw_rect(Rect2(-16 + px_desk.x, desk_top, w + 32, 8), Palette.DESK_LT)
 	draw_rect(Rect2(-16 + px_desk.x, 618 + px_desk.y * 0.4, w + 32, 34), Palette.DESK_DK)
 	draw_rect(Rect2(-16 + px_desk.x, 618 + px_desk.y * 0.4, w + 32, 4), Palette.DESK_EDGE)

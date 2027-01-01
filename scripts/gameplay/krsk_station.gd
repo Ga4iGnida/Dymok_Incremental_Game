@@ -107,7 +107,7 @@ func _build_ui() -> void:
 	_mult_lbl = Label.new()
 	_mult_lbl.position = Vector2(560, 190)
 	_mult_lbl.size = Vector2(640, 28)
-	Palette.style_label(_mult_lbl, Palette.TOXIC, 15)
+	Palette.style_label(_mult_lbl, Palette.TOXIC, 16)
 	add_child(_mult_lbl)
 
 	_pres_bar = ProgressBar.new()
@@ -165,7 +165,7 @@ func _build_ui() -> void:
 	_lore_lbl.position = Vector2(560, 540)
 	_lore_lbl.size = Vector2(580, 96)
 	_lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_lore_lbl, Palette.MUTED, 14)
+	Palette.style_label(_lore_lbl, Palette.MUTED, 15)
 	add_child(_lore_lbl)
 
 func _process(delta: float) -> void:
@@ -262,9 +262,16 @@ func _draw() -> void:
 	# Заклёпки корпуса бака
 	for rpt in [Vector2(tx + 6, ty + 6), Vector2(tx + tw - 12, ty + 6), Vector2(tx + 6, ty + th - 12), Vector2(tx + tw - 12, ty + th - 12)]:
 		draw_rect(Rect2(rpt, Vector2(6, 6)), Palette.STEEL_LT)
-	# Иней на крышке бака (-36°C)
+	# Иней на крышке бака (-36°C) и маховик вентиля сверху
 	for fi in range(6):
 		draw_rect(Rect2(tx + 18.0 + fi * 52.0, ty - 4.0, 22, 6), Palette.CYAN.lightened(0.55))
+	draw_rect(Rect2(tx + tw * 0.5 - 8.0, ty - 22.0, 16, 20), Palette.STEEL)
+	draw_rect(Rect2(tx + tw * 0.5 - 30.0, ty - 26.0, 60, 8), Palette.RED_DK)
+	draw_rect(Rect2(tx + tw * 0.5 - 30.0, ty - 26.0, 60, 8), Palette.INK, false, 2.0)
+	# Мерные риски 25% / 50% / 75% слева на стекле
+	for ti in [0.25, 0.50, 0.75]:
+		var tick_y: float = ty + th - 22.0 - (60.0 + float(ti) * (th - 104.0))
+		draw_rect(Rect2(tx + 16, tick_y, 16, 2), Color(0.85, 0.92, 0.98, 0.55))
 	# Уровень давления и тумана внутри стеклянного бака
 	var p := clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
 	var fill_h := 60.0 + p * (th - 104.0)
@@ -292,4 +299,4 @@ func _draw() -> void:
 	draw_rect(Rect2(rz_x0, rz_y, rz_x1 - rz_x0, 3.0), Palette.AMBER)
 	draw_rect(Rect2(rz_x0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
 	draw_rect(Rect2(rz_x1 - 2.0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
-	draw_string(Palette.get_ui_font(), Vector2(_pres_bar.position.x, _pres_bar.position.y - 9.0), Loc.t("krsk_redline_hint"), HORIZONTAL_ALIGNMENT_LEFT, 580, 11, Palette.AMBER if p >= 0.75 else Palette.MUTED)
+	draw_string(Palette.get_ui_font(), Vector2(_pres_bar.position.x, _pres_bar.position.y - 10.0), Loc.t("krsk_redline_hint"), HORIZONTAL_ALIGNMENT_LEFT, 580, 13, Palette.AMBER if p >= 0.75 else Palette.MUTED)

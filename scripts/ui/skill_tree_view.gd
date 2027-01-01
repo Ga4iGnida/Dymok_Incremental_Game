@@ -1,16 +1,26 @@
 class_name SkillTreeView
 extends Control
 
-const NODE_W := 38.0
-const NODE_H := 38.0
+const NODE_W := 42.0
+const NODE_H := 42.0
 const SCALE_POS := 1.24
 const MAP_POS := Vector2(0, 108)
 const MAP_SIZE := Vector2(956, 612)
 
 const SHORT_LABELS := {
-	"tier_2": "П2", "tier_3": "П3", "tier_4": "П4", "tier_5": "П5", "tier_6": "П6",
-	"unlock_slot": "777", "unlock_krsk": "КРС",
-	"h_beetle": "ЖУК", "h_intern": "СТЖ", "h_cyclone": "ЦИК",
+	"hub_147": "156",
+	"d_rad1": "R+", "d_pow1": "HP+", "d_combo1": "CMB", "tier_2": "П2", "d_cash1": "₮+",
+	"tier_3": "П3", "d_seal1": "ПЛМ", "d_open1": "АВТ", "tier_4": "П4", "d_rad2": "R++",
+	"tier_5": "П5", "d_key": "★",
+	"a_luck1": "РАР", "a_dup1": "ДУБ", "a_m3": "3×", "a_note1": "ЗАП", "a_tok1": "ЖЕТ",
+	"a_cash2": "₮++", "a_luck2": "РАР+", "a_seal_c": "СУР", "a_class": "ЗАП+",
+	"tier_6": "П6", "a_fine": "ШТР", "a_key": "★",
+	"s_ash1": "♦+", "s_spd1": "ШРД", "s_cool1": "ОХЛ", "s_jam1": "ЗАЖ",
+	"unlock_slot": "777", "s_ash2": "♦++", "s_auto_jam": "2×Л", "sl_luck": "7УД",
+	"sl_cost": "7СК", "sl_dur": "7ДЛ", "s_mist_sh": "КОТ", "s_key": "★",
+	"h_beetle": "ЖУК", "h_intern": "СТЖ", "h_cyclone": "ЦИК", "h_b_spd": "КОФ",
+	"unlock_krsk": "КРС", "k_yield1": "ТМН", "k_vent": "КЛП", "k_cross1": "СИН",
+	"k_cross2": "КНД", "k_auto_v": "АКЛ", "k_key": "★",
 }
 
 var _pan: Vector2 = Vector2(478, 306)
@@ -285,14 +295,22 @@ func _draw_map() -> void:
 		var afford := GameState.can_buy_node(nid)
 		var bcol: Color = Palette.BRANCH_COLOR.get(String(def["branch"]), Palette.TOXIC)
 		var is_kp := bool(def.get("keystone", false))
-		var sz := Vector2(44, 44) if is_kp else Vector2(NODE_W, NODE_H)
+		var sz := Vector2(48, 48) if is_kp else Vector2(NODE_W, NODE_H)
 		var r := Rect2(p - sz * 0.5, sz)
 		_map.draw_rect(Rect2(r.position + Vector2(3, 3), r.size), Color(0, 0, 0, 0.72))
-		var bg := bcol.darkened(0.55) if lv > 0 else (Palette.CONCRETE if reach else Palette.BG_ROOM)
+		var maxed := lv >= max_lv
+		var bg := bcol.darkened(0.45 if maxed else 0.58) if lv > 0 else (Palette.CONCRETE if reach else Palette.BG_ROOM)
 		var brd := Palette.WHITE if nid == _selected_id else (Palette.GOLD if (is_kp or afford) else (bcol if lv > 0 else Palette.STEEL_DK))
+		if nid == _selected_id:
+			_map.draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 6)), Color(1, 1, 1, 0.25), false, 2.0)
 		_map.draw_rect(r, bg)
-		_map.draw_rect(r, brd, false, 3.0 if (nid == _selected_id or is_kp) else 2.0)
-		var badge := "★" if is_kp else (String(SHORT_LABELS[nid]) if SHORT_LABELS.has(nid) else ("%d/%d" % [lv, max_lv]))
-		_map.draw_string(f, p + Vector2(-14, 5), badge, HORIZONTAL_ALIGNMENT_CENTER, 28, 10, Palette.WHITE if lv > 0 or afford else Palette.MUTED)
-		if nid == "hub_147":
-			_map.draw_string(f, p + Vector2(-22, 34), "156", HORIZONTAL_ALIGNMENT_CENTER, 44, 11, Palette.TOXIC)
+		_map.draw_rect(r, brd, false, 3.0 if (nid == _selected_id or is_kp or afford) else 2.0)
+		if afford and not maxed:
+			_map.draw_rect(Rect2(r.end.x - 7, r.position.y + 3, 5, 5), Palette.GOLD)
+		var tag := String(SHORT_LABELS.get(nid, ""))
+		var sub := "MAX" if maxed else ("%d/%d" % [lv, max_lv])
+		if is_kp:
+			_map.draw_string(f, p + Vector2(-18, 6), "★", HORIZONTAL_ALIGNMENT_CENTER, 36, 16, Palette.GOLD if afford or lv > 0 else Palette.MUTED)
+		else:
+			_map.draw_string(f, p + Vector2(-20, -2), tag, HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Palette.WHITE if lv > 0 or afford else (Palette.PAPER_LT if reach else Palette.MUTED))
+			_map.draw_string(f, p + Vector2(-20, 14), sub, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, Palette.TOXIC if maxed else (Palette.GOLD if afford else Palette.MUTED))

@@ -113,7 +113,7 @@ func _check_data_integrity() -> void:
 	_assert(bad_loc == 0, "All Loc keys non-empty in RU and EN (%d keys)" % Loc.STRINGS.size())
 	_assert(bad_pct == 0, "Zero stray unformatted %%%% placeholders in Loc.STRINGS")
 	var bad_glyphs := 0
-	var banned: Array[String] = ["\u2726", "\u25cc", "\u2194"]
+	var banned: Array[String] = ["\u2726", "\u25cc", "\u2194", "\u2668", "\u25ce"]
 	for k in Loc.STRINGS.keys():
 		var e: Dictionary = Loc.STRINGS[k]
 		for bg in banned:
@@ -131,7 +131,8 @@ func _check_data_integrity() -> void:
 		for bg in banned:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
-	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔) in player text")
+	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.1.0", "project.godot config/version aligned to 1.1.0")
 
 func _check_tree_graph() -> void:
 	var by_id: Dictionary = {}

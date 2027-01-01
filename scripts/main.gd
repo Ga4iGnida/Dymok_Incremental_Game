@@ -295,8 +295,6 @@ func _start_game() -> void:
 	GameState.in_game = true
 	_switch_tab("desk")
 	_trigger_fx(3.0, Palette.GOLD)
-	if int(GameState.data.get("opened_count", 0)) == 0:
-		_show_toast(Loc.t("dir_first_pack"), Palette.GOLD)
 
 func _open_tree_node(node_id: String) -> void:
 	_switch_tab("tree")

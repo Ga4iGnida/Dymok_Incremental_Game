@@ -425,8 +425,8 @@ const AUDITS := [
 const SLOT_SYMBOLS := [
 	{"id":"tugriki","label":"₮","col":"#FFD24D"},
 	{"id":"ash","label":"♦","col":"#A4FF54"},
-	{"id":"coal","label":"♨","col":"#FF7A2B"},
-	{"id":"eye","label":"◎","col":"#E85DB5"},
+	{"id":"coal","label":"▲","col":"#FF7A2B"},
+	{"id":"eye","label":"★","col":"#E85DB5"},
 	{"id":"mist","label":"≈","col":"#4FD8E8"},
 	{"id":"seven","label":"7","col":"#FFFFFF"},
 ]

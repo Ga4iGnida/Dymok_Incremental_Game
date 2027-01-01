@@ -46,8 +46,8 @@ func _build() -> void:
 	h.add_child(_lbl_mist)
 
 	_lbl_shift = Label.new()
-	_lbl_shift.custom_minimum_size = Vector2(94, 0)
-	Palette.style_label(_lbl_shift, Palette.PAPER_LT, 13)
+	_lbl_shift.custom_minimum_size = Vector2(96, 0)
+	Palette.style_label(_lbl_shift, Palette.PAPER_LT, 14)
 	h.add_child(_lbl_shift)
 
 	_goal_bar = ProgressBar.new()
@@ -67,8 +67,8 @@ func _build() -> void:
 	h.add_child(_goal_bar)
 
 	_goal_lbl = Label.new()
-	_goal_lbl.custom_minimum_size = Vector2(104, 0)
-	Palette.style_label(_goal_lbl, Palette.CYAN, 12)
+	_goal_lbl.custom_minimum_size = Vector2(106, 0)
+	Palette.style_label(_goal_lbl, Palette.CYAN, 13)
 	h.add_child(_goal_lbl)
 
 	var spacer := Control.new()
@@ -151,7 +151,7 @@ func _refresh() -> void:
 		elif tid == "desk" and bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == "":
 			brd = Palette.CYAN
 		b.text = txt
-		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 12)
+		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 13)
 	_btn_lang.text = "RU" if Loc.lang == "ru" else "EN"
 	_btn_mute.text = "OFF" if AudioSynth.muted else "SFX"
 	if _btn_pause != null:

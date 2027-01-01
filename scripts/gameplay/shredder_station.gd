@@ -184,7 +184,7 @@ func _draw() -> void:
 	draw_rect(Rect2(40, 80, 10, 10), Palette.BURN if heat > 65.0 else Palette.GOLD_DK)
 	draw_rect(Rect2(40, 80, 10, 10), Palette.INK, false, 2.0)
 	var hz := " x1.5!" if (heat >= 55.0 and heat < 99.0 and not jammed) else ""
-	draw_string(Palette.get_ui_font(), Vector2(58, 90), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.TOXIC if hz != "" else Palette.MUTED)
+	draw_string(Palette.get_ui_font(), Vector2(58, 90), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Palette.TOXIC if hz != "" else Palette.MUTED)
 
 	# Приёмный зев + зубцы валов
 	draw_rect(Rect2(26, 106, 218, 52), Palette.INK)
@@ -212,7 +212,7 @@ func _draw() -> void:
 	draw_rect(Rect2(hz_x0, hz_y, hz_x1 - hz_x0, 2.0), Palette.TOXIC)
 	draw_rect(Rect2(hz_x0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
 	draw_rect(Rect2(hz_x1 - 2.0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)
-	draw_string(Palette.get_ui_font(), Vector2(hz_x0 + 20.0, hz_y - 3.0), "×1.5", HORIZONTAL_ALIGNMENT_LEFT, 48, 10, Palette.TOXIC)
+	draw_string(Palette.get_ui_font(), Vector2(hz_x0 + 20.0, hz_y - 3.0), "×1.5", HORIZONTAL_ALIGNMENT_LEFT, 48, 11, Palette.TOXIC)
 	# Краткая подсказка состояния прямо в корзине
 	var q: int = int(GameState.data.get("shred_queue", 0))
 	var opened_n: int = int(GameState.data.get("opened_count", 0))
@@ -228,7 +228,7 @@ func _draw() -> void:
 		b_hint = Loc.t("shred_hint_hot")
 		b_col = Palette.TOXIC
 	if b_hint != "":
-		draw_string(Palette.get_ui_font(), Vector2(34, 224), b_hint, HORIZONTAL_ALIGNMENT_CENTER, 202, 11, b_col)
+		draw_string(Palette.get_ui_font(), Vector2(34, 224), b_hint, HORIZONTAL_ALIGNMENT_CENTER, 202, 12, b_col)
 	# Красная пульсация при зажоре
 	if jammed and int(Time.get_ticks_msec() / 180) % 2 == 0:
 		draw_rect(Rect2(4, 4, w - 8, h - 8), Color(1.0, 0.25, 0.25, 0.28))

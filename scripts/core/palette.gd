@@ -71,19 +71,25 @@ const BRANCH_COLOR := {
 	"hub": Color("#A4FF54"),
 }
 
-static var _font_ui: FontFile = null
+static var _font_ui: Font = null
 static var _font_title: FontFile = null
 
-static func get_ui_font() -> FontFile:
+static func get_ui_font() -> Font:
 	if _font_ui == null:
-		_font_ui = load("res://assets/fonts/PixelifySans.ttf") as FontFile
-		if _font_ui != null:
-			_font_ui.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-			_font_ui.hinting = TextServer.HINTING_LIGHT
-			_font_ui.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		var base_f := load("res://assets/fonts/GolosText.ttf") as FontFile
+		if base_f != null:
+			base_f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			base_f.hinting = TextServer.HINTING_NORMAL
+			base_f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
 			var fb := get_title_font()
 			if fb != null:
-				_font_ui.fallbacks = [fb]
+				base_f.fallbacks = [fb]
+			var fv := FontVariation.new()
+			fv.base_font = base_f
+			fv.variation_opentype = {"wght": 560}
+			_font_ui = fv
+		else:
+			_font_ui = get_title_font()
 	return _font_ui
 
 static func get_title_font() -> FontFile:
@@ -140,9 +146,9 @@ static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, 
 	lbl.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", col)
-	lbl.add_theme_color_override("font_shadow_color", INK)
-	lbl.add_theme_constant_override("shadow_offset_x", 2)
-	lbl.add_theme_constant_override("shadow_offset_y", 2)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.05, 0.72))
+	lbl.add_theme_constant_override("shadow_offset_x", 1)
+	lbl.add_theme_constant_override("shadow_offset_y", 1)
 
 static func style_rtl(rtl: RichTextLabel, col: Color = PAPER_LT, font_size: int = 14) -> void:
 	rtl.add_theme_font_override("normal_font", get_ui_font())
