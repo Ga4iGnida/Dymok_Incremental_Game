@@ -2,7 +2,7 @@ name: Audit Checks (Test-Only)
 
 on:
   push:
-    branches: ["audit/**"]
+    branches: ["audit/**", "release/**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -23,7 +23,25 @@ jobs:
           include-templates: false
 
       - name: Import & run headless audit script
+        shell: bash
         run: |
           godot --version
           godot --headless --path . --import --quit
-          godot --headless --path . --script res://tests/run_audit_checks.gd
+          godot --headless --path . --script res://tests/run_audit_checks.gd 2>&1 | tee audit.log
+          if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' audit.log; then exit 1; fi
+
+      - name: Real scene visual smoke at desktop sizes
+        shell: bash
+        run: |
+          xvfb-run -a -s "-screen 0 2560x1440x24" godot --path . --rendering-method gl_compatibility --resolution 2560x1440 --script res://tests/run_visual_smoke.gd 2>&1 | tee visual.log
+          if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' visual.log; then exit 1; fi
+
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-qa
+          path: |
+            ci-screens/
+            audit.log
+            visual.log

@@ -51,10 +51,10 @@ func load_save() -> Dictionary:
 		return base
 	var txt := f.get_as_text()
 	f.close()
-	var parsed: Variant = JSON.parse_string(txt)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var json := JSON.new()
+	if json.parse(txt) != OK or typeof(json.data) != TYPE_DICTIONARY:
 		return base
-	return sanitize(parsed)
+	return sanitize(json.data)
 
 func sanitize(raw: Dictionary) -> Dictionary:
 	var out := default_data()
@@ -145,22 +145,28 @@ func sanitize(raw: Dictionary) -> Dictionary:
 	return out
 
 func write_save(data: Dictionary) -> bool:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var temp_path := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(temp_path, FileAccess.WRITE)
 	if f == null:
 		return false
 	var payload := sanitize(data)
 	f.store_string(JSON.stringify(payload, "\t"))
+	f.flush()
+	var err := f.get_error()
 	f.close()
-	return true
+	if err != OK:
+		return false
+	# A failed or interrupted write never truncates the previous valid save.
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(SAVE_PATH)) == OK
 
 func export_json(data: Dictionary) -> String:
 	return JSON.stringify(sanitize(data))
 
 func import_json(raw_text: String) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(raw_text.strip_edges())
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var json := JSON.new()
+	if json.parse(raw_text.strip_edges()) != OK or typeof(json.data) != TYPE_DICTIONARY:
 		return {}
-	return sanitize(parsed)
+	return sanitize(json.data)
 
 func wipe_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):

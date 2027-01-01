@@ -48,6 +48,8 @@ func _ready() -> void:
 
 func spawn_parcel(new_tier: int) -> void:
 	tier = clampi(new_tier, 0, DataRegistry.PARCELS.size() - 1)
+	_is_scratching = false
+	_last_grid = Vector2(-1, -1)
 	var pdef := DataRegistry.get_parcel(tier)
 	hp.resize(total_cells)
 	max_hp.resize(total_cells)
@@ -167,7 +169,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
-	if is_open:
+	if is_open or not GameState.in_game or GameState.is_paused():
+		_is_scratching = false
+		_last_grid = Vector2(-1, -1)
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton

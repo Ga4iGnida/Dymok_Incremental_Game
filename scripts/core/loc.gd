@@ -139,6 +139,7 @@ const STRINGS := {
 	"set_reset": {"ru": "СБРОСИТЬ СЕЙВ", "en": "WIPE SAVE"},
 	"set_reset_confirm": {"ru": "ТОЧНО СТЕРЕТЬ ВСЁ НАХУЙ?", "en": "NUKE ENTIRE SAVE?"},
 	"set_saved": {"ru": "СОХРАНЕНО!", "en": "SAVED!"},
+	"set_save_failed": {"ru": "Не удалось записать сейв", "en": "Could not write save"},
 	"set_exported": {"ru": "JSON В ПОЛЕ (И БУФЕРЕ)", "en": "JSON EXPORTED!"},
 	"set_imported": {"ru": "СЕЙВ ЗАГРУЖЕН!", "en": "SAVE LOADED!"},
 	"set_bad_json": {"ru": "БИТЫЙ JSON, ХУЙНЯ!", "en": "INVALID JSON!"},

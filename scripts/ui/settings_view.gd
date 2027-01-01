@@ -63,8 +63,7 @@ func _ready() -> void:
 	_btn_save = Button.new()
 	_btn_save.custom_minimum_size = Vector2(220, 42)
 	_btn_save.pressed.connect(func():
-		GameState.save_now()
-		_msg.text = Loc.t("set_saved")
+		_msg.text = Loc.t("set_saved") if GameState.save_now() else Loc.t("set_save_failed")
 		AudioSynth.play("buy", 1.0, -7.0)
 	)
 	row1.add_child(_btn_save)
@@ -114,7 +113,7 @@ func _ready() -> void:
 	_btn_exp = Button.new()
 	_btn_exp.custom_minimum_size = Vector2(220, 42)
 	_btn_exp.pressed.connect(func():
-		var txt := SaveManager.export_json(GameState.data)
+		var txt := GameState.export_save()
 		_json_box.text = txt
 		DisplayServer.clipboard_set(txt)
 		_msg.text = Loc.t("set_exported")

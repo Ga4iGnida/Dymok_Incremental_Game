@@ -52,6 +52,7 @@ func _ready() -> void:
 	GameState.lang_changed.connect(_refresh)
 	GameState.parcel_opened.connect(_on_parcel_opened)
 	GameState.audit_started.connect(_on_audit_started)
+	GameState.run_replaced.connect(_reset_run_view)
 	_refresh()
 
 func _build_scene() -> void:
@@ -241,6 +242,12 @@ func _build_scene() -> void:
 	rv.add_child(_result_skip_lbl)
 
 	mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
+
+func _reset_run_view() -> void:
+	_smoke_puffs.clear()
+	_particles.clear()
+	_popups.clear()
+	_dismiss_result(true)
 
 func _change_tier(dir: int) -> void:
 	var max_t := int(GameState.stats.get("max_tier", 0))

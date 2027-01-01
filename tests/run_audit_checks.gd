@@ -30,6 +30,7 @@ func _run() -> void:
 	_check_onboarding_and_story_beats()
 	_check_causal_notes_and_new_mechanics()
 	_check_endings_and_prestige()
+	_check_import_resets_run()
 	_simulate_progression()
 
 	print("=== AUDIT SUMMARY ===")
@@ -39,6 +40,13 @@ func _run() -> void:
 	else:
 		printerr("FAILED: %d check(s)" % _failures.size())
 		quit(1)
+
+func _reset_fixture() -> void:
+	_gs.wipe_all()
+	# An instant logic simulation is not an audio load test: avoid spinning up
+	# thousands of real playback objects in a single engine frame.
+	root.get_node("AudioSynth").muted = true
+	_gs.data["muted"] = true
 
 func _check_data_integrity() -> void:
 	_assert(DataRegistry.PARCELS.size() == 6, "6 parcel tiers defined")
@@ -129,7 +137,7 @@ func _check_tree_graph() -> void:
 	_assert(unlocked.size() == DataRegistry.TREE_NODES.size(), "All 48 tree nodes reachable from hub_147 (%d/%d)" % [unlocked.size(), DataRegistry.TREE_NODES.size()])
 
 func _check_save_sanitization() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	_assert(not _gs.import_save("{broken json"), "Corrupt JSON rejected cleanly")
 	var malicious := JSON.stringify({
 		"tree": {"hub_147": 99, "d_rad1": 9999, "d_pow1": -5, "fake_node": 10},
@@ -199,7 +207,7 @@ func _check_slot_cash_ev() -> void:
 		_assert(cash_ev >= 0.45 and cash_ev < 0.95, "Slot 777 Cash EV in 0.45–0.95 (%s: %.3f)" % [case_info["name"], cash_ev])
 
 func _check_fairness_and_keystones() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	_gs.data["shred_queue"] = 5
 	_gs.data["tugriki"] = 1000.0
 	_gs.active_audit = {"id": "kkt_audit", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 20.0, "curator_open": false, "curator_cd": 5.0}
@@ -227,7 +235,7 @@ func _check_fairness_and_keystones() -> void:
 	_assert(absf(float(_gs.stats["helper_spd"]) - spd_before * 2.0) < 0.01, "kp_chain multiplies helper_spd by exactly 2.0")
 
 func _check_onboarding_and_story_beats() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	_assert(not _gs.has_affordable_upgrade(), "No upgrade affordable at 0 tugriki")
 	var ms0: Dictionary = _gs.get_next_milestone()
 	_assert(String(ms0["label_key"]) == "ms_t2", "First HUD milestone is ms_t2 (got %s)" % String(ms0["label_key"]))
@@ -273,7 +281,7 @@ func _check_onboarding_and_story_beats() -> void:
 	_assert(String(ms2["label_key"]) == "ms_t6", "Milestone advances to ms_t6 once tiers 2..5 & stations unlocked (got %s)" % String(ms2["label_key"]))
 
 func _check_causal_notes_and_new_mechanics() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	# Pause & modal_pause behavior
 	_assert(not _gs.is_paused(), "Not paused on fresh run")
 	_gs.set_paused(true)
@@ -316,7 +324,7 @@ func _check_causal_notes_and_new_mechanics() -> void:
 	_assert(hi_hot > base_hot * 1.7, "High-Roller spin extends buff duration x1.75")
 
 func _check_endings_and_prestige() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
 	_assert(bool(_gs.data["vault_unlocked"]), "Vault 001 unlocks at GOAL_CLEARANCE")
 	_assert(_gs.data["notes"].has("n17"), "n17 granted upon reaching GOAL_CLEARANCE")
@@ -337,8 +345,24 @@ func _check_endings_and_prestige() -> void:
 	_assert(int(_gs.shred_jam_clicks) == 0 and float(_gs.shred_progress) == 0.0, "Prestige resets volatile shredder state")
 	_assert(absf(_gs.get_prestige_mult() - 1.65) < 0.001, "Prestige multiplier is 1.65x on cycle 1")
 
+func _check_import_resets_run() -> void:
+	_reset_fixture()
+	_gs.active_buffs["hot"] = 20.0
+	_gs.active_audit["id"] = "test"
+	_gs.pending_perk_choices.append({"id": "test"})
+	_gs.combo = 4.0
+	_gs.shred_jam_clicks = 2
+	_gs.shred_progress = 0.4
+	var exported: String = _gs.export_save()
+	var saved: Dictionary = _sm.import_json(exported)
+	_assert(int(saved["shred_jam_clicks"]) == 2 and is_equal_approx(float(saved["shred_progress"]), 0.4), "Export captures unsaved live shredder state")
+	_assert(_gs.import_save(JSON.stringify({"muted": true, "selected_tier": 5})), "Replacement save imports")
+	_assert(_gs.active_buffs.is_empty() and _gs.active_audit.is_empty() and _gs.pending_perk_choices.is_empty() and _gs.combo == 1.0, "Import clears former run transient state")
+	_assert(int(_gs.data["selected_tier"]) == 0, "Imported selected tier cannot bypass unlocks")
+	_assert(_gs.save_now() and int(_sm.load_save()["selected_tier"]) == 0, "Repeated atomic save and reload succeed")
+
 func _simulate_progression() -> void:
-	_gs.wipe_all()
+	_reset_fixture()
 	_gs.in_game = true
 	var milestones: Dictionary = {}
 	var sim_time := 0.0

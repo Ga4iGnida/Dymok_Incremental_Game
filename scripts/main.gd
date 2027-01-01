@@ -118,6 +118,11 @@ func _ready() -> void:
 		if is_p:
 			_refresh_pause_overlay()
 	)
+	GameState.run_replaced.connect(func():
+		_pause_layer.visible = false
+		_perk_draft.visible = false
+		_ending.visible = false
+	)
 	GameState.lang_changed.connect(func():
 		_refresh_title()
 		_refresh_pause_overlay()
@@ -169,8 +174,8 @@ func _build_pause_overlay() -> void:
 	_pause_save.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Palette.style_button(_pause_save, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 13)
 	_pause_save.pressed.connect(func():
-		GameState.save_now()
-		_show_toast(Loc.t("set_saved"), Palette.TOXIC)
+		var saved: bool = GameState.save_now()
+		_show_toast(Loc.t("set_saved") if saved else Loc.t("set_save_failed"), Palette.TOXIC if saved else Palette.RED_LT)
 		AudioSynth.play("buy", 1.0, -7.0)
 	)
 	v.add_child(_pause_save)

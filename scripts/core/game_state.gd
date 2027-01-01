@@ -10,6 +10,7 @@ signal screen_fx(shake: float, flash_col: Color)
 signal vault_ready
 signal ending_triggered(ending_id: String)
 signal pause_changed(is_paused: bool)
+signal run_replaced
 
 var data: Dictionary = {}
 var stats: Dictionary = {}
@@ -59,7 +60,7 @@ func set_sfx_volume(v: float) -> void:
 	var clamped: float = clampf(v, 0.0, 1.0)
 	data["sfx_volume"] = clamped
 	AudioSynth.sfx_volume = clamped
-	SaveManager.write_save(data)
+	save_now()
 
 func has_ending(which: String) -> bool:
 	return data.get("endings_unlocked", []).has(which)
@@ -112,7 +113,7 @@ func _process(delta: float) -> void:
 	if _autosave_cd <= 0.0:
 		_autosave_cd = 15.0
 		_sync_volatile_to_data()
-		SaveManager.write_save(data)
+		save_now()
 	if buff_dirty:
 		state_changed.emit()
 
@@ -133,7 +134,7 @@ func _complete_shift() -> void:
 		add_ash(shift_ash)
 	data["shift"] = int(data["shift"]) + 1
 	_sync_volatile_to_data()
-	SaveManager.write_save(data)
+	save_now()
 	# Каждую 3-ю смену (и начиная с 3-й) запускаем Инцидент ОУС
 	var s := int(data["shift"])
 	if s % 3 == 0 and active_audit.is_empty() and pending_perk_choices.is_empty():
@@ -184,7 +185,7 @@ func pick_perk(perk_id: String) -> void:
 	pending_perk_choices = []
 	AudioSynth.play("buy", 1.15, -3.0)
 	recalc_stats()
-	SaveManager.write_save(data)
+	save_now()
 	state_changed.emit()
 
 func _step_krsk(dt: float) -> void:
@@ -309,6 +310,7 @@ func recalc_stats() -> void:
 	s["slot_cost_cut"] = clampf(float(s["slot_cost_cut"]), 0.0, 0.65)
 	s["open_cut"] = clampf(float(s["open_cut"]), 0.0, 0.20)
 	stats = s
+	data["selected_tier"] = clampi(int(data.get("selected_tier", 0)), 0, int(s["max_tier"]))
 
 func get_prestige_mult() -> float:
 	return 1.0 + float(int(data.get("prestige", 0))) * 0.65
@@ -524,7 +526,7 @@ func buy_node(id: String) -> bool:
 		_grant_story_note("n07")
 	recalc_stats()
 	AudioSynth.play("buy", 1.0 + lv * 0.08, -4.0)
-	SaveManager.write_save(data)
+	save_now()
 	state_changed.emit()
 	return true
 
@@ -870,7 +872,7 @@ func krsk_buy(kind: String) -> bool:
 		AudioSynth.play("error", 1.0, -8.0)
 		return false
 	AudioSynth.play("buy", 1.05, -4.0)
-	SaveManager.write_save(data)
+	save_now()
 	state_changed.emit()
 	return true
 
@@ -884,7 +886,7 @@ func choose_ending(ending_id: String) -> void:
 	_grant_story_note("n18")
 	recalc_stats()
 	AudioSynth.play("ending", 1.0, -2.0)
-	SaveManager.write_save(data)
+	save_now()
 	ending_triggered.emit(ending_id)
 	state_changed.emit()
 
@@ -920,33 +922,44 @@ func trigger_prestige() -> void:
 	modal_pause = false
 	recalc_stats()
 	_sync_volatile_to_data()
-	SaveManager.write_save(data)
+	save_now()
 	AudioSynth.play("slot_jackpot", 1.0, -3.0)
+	run_replaced.emit()
 	state_changed.emit()
 
 func toggle_lang() -> void:
 	var nl := "en" if Loc.lang == "ru" else "ru"
 	Loc.set_lang(nl)
 	data["lang"] = nl
-	SaveManager.write_save(data)
+	save_now()
 	lang_changed.emit()
 	state_changed.emit()
 
 func toggle_mute() -> void:
 	AudioSynth.muted = not AudioSynth.muted
 	data["muted"] = AudioSynth.muted
-	SaveManager.write_save(data)
+	save_now()
 	state_changed.emit()
 
-func save_now() -> void:
+func save_now() -> bool:
 	_sync_volatile_to_data()
-	SaveManager.write_save(data)
+	return SaveManager.write_save(data)
+
+func export_save() -> String:
+	_sync_volatile_to_data()
+	return SaveManager.export_json(data)
 
 func import_save(raw: String) -> bool:
 	var parsed := SaveManager.import_json(raw)
 	if parsed.is_empty():
 		return false
 	data = parsed
+	active_buffs.clear()
+	active_audit.clear()
+	pending_perk_choices.clear()
+	combo = 1.0
+	combo_timer = 0.0
+	_autosave_cd = 15.0
 	shred_jam_clicks = int(data.get("shred_jam_clicks", 0))
 	shred_progress = float(data.get("shred_progress", 0.0))
 	pending_gold_receipts = int(data.get("pending_gold_receipts", 0))
@@ -958,7 +971,8 @@ func import_save(raw: String) -> bool:
 	modal_pause = false
 	recalc_stats()
 	_sync_volatile_to_data()
-	SaveManager.write_save(data)
+	save_now()
+	run_replaced.emit()
 	lang_changed.emit()
 	state_changed.emit()
 	return true
@@ -981,5 +995,6 @@ func wipe_all() -> void:
 	combo = 1.0
 	combo_timer = 0.0
 	recalc_stats()
+	run_replaced.emit()
 	lang_changed.emit()
 	state_changed.emit()

@@ -15,6 +15,8 @@ var _detail_title: Label
 var _detail_meta: Label
 var _detail_desc: Label
 var _unread_note_ids: Array = []
+var _render_key: String = ""
+var _selected_id: String = ""
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -22,6 +24,7 @@ func _ready() -> void:
 	_build()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	visibility_changed.connect(_refresh)
 	_refresh()
 
 func open_with_mode(m: String, unread_count: int = 0) -> void:
@@ -129,8 +132,14 @@ func _build() -> void:
 	dv.add_child(_detail_desc)
 
 func _refresh() -> void:
+	if not is_visible_in_tree():
+		return
 	var cat: Dictionary = GameState.data.get("catalog", {})
 	var notes: Array = GameState.data.get("notes", [])
+	var key := JSON.stringify([Loc.lang, _mode, _filter, cat, notes, _unread_note_ids])
+	if key == _render_key:
+		return
+	_render_key = key
 	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
 	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 	if _btn_all != null:
@@ -146,9 +155,11 @@ func _refresh() -> void:
 		_scroll.remove_child(ch)
 	if _mode == "objects":
 		for ch in _grid.get_children():
+			_grid.remove_child(ch)
 			ch.queue_free()
 		_scroll.add_child(_grid)
-		var first_shown := false
+		var first_obj: Dictionary = {}
+		var selected_obj: Dictionary = {}
 		for obj in DataRegistry.OBJECTS:
 			if _filter != "all" and obj["rarity"] != _filter:
 				continue
@@ -176,11 +187,17 @@ func _refresh() -> void:
 			cell.add_child(lb)
 			cell.pressed.connect(func(): _show_object(obj, found))
 			_grid.add_child(cell)
-			if not first_shown:
-				first_shown = true
-				_show_object(obj, found)
+			if first_obj.is_empty():
+				first_obj = obj
+			if oid == _selected_id:
+				selected_obj = obj
+		if selected_obj.is_empty():
+			selected_obj = first_obj
+		if not selected_obj.is_empty():
+			_show_object(selected_obj, cat.has(selected_obj["id"]))
 	else:
 		for ch in _notes_list.get_children():
+			_notes_list.remove_child(ch)
 			ch.queue_free()
 		_scroll.add_child(_notes_list)
 		for n in DataRegistry.NOTES:
@@ -207,6 +224,7 @@ func _refresh() -> void:
 		_detail_desc.text = Loc.pick("18 оборванных записок и накладных о шахте между Немировича, 156 и Красноярском.", "18 torn slips and notes tracing the duct between Nemirovicha 156 and Krasnoyarsk.")
 
 func _show_object(obj: Dictionary, found: bool) -> void:
+	_selected_id = String(obj["id"])
 	var r := String(obj["rarity"])
 	var rcol: Color = Palette.RARITY_COLOR.get(r, Palette.TOXIC)
 	_detail_icon.texture = PixelArt.get_object_icon(String(obj["icon"]), r) if found else PixelArt.get_silhouette(String(obj["icon"]), r)

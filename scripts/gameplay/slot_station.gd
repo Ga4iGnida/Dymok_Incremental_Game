@@ -33,6 +33,7 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.run_replaced.connect(_reset_run_view)
 	_refresh()
 
 func _build_ui() -> void:
@@ -151,6 +152,15 @@ func _build_ui() -> void:
 	_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(_stats_lbl, Palette.MUTED, 13)
 	add_child(_stats_lbl)
+
+func _reset_run_view() -> void:
+	_spinning = false
+	_locked_bet = 0.0
+	_locked_high = false
+	_reel_timers = [0.0, 0.0, 0.0]
+	_lever_anim = 0.0
+	_msg_lbl.text = ""
+	_refresh()
 
 func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	if _spinning or not GameState.is_slot_unlocked() or GameState.is_paused():
