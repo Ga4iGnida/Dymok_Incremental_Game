@@ -263,6 +263,7 @@ func _check_save_integrity_q1() -> void:
 	_gs.data["read_notes"] = ["n01"]
 	_gs.data["cycle_playtime"] = 42.5
 	var pre_p: Dictionary = _gs.ensure_current_parcel(0)
+	var pre_obj_id: String = String(pre_p["obj_id"])
 	_assert(_gs.save_now(), "S4 mid-shift state saved")
 	var mid_exp: String = _gs.export_save()
 	_reset_fixture()
@@ -270,15 +271,16 @@ func _check_save_integrity_q1() -> void:
 	_assert(is_equal_approx(float(_gs.active_buffs.get("hot", 0.0)), 22.5), "S4 active_buffs restored")
 	_assert(String(_gs.active_audit.get("id", "")) == "kkt_audit", "S4 active_audit restored")
 	_assert(_gs.pending_perk_choices.size() == 1, "S4 pending_perk_choices restored")
-	_assert(String(_gs.current_parcel.get("obj_id", "")) == String(pre_p["obj_id"]), "S4 + A3 current_parcel identity restored")
+	_assert(String(_gs.current_parcel.get("obj_id", "")) == pre_obj_id, "S4 + A3 current_parcel identity restored")
 	_assert(_gs.is_note_read("n01") and not _gs.is_note_read("n02") and _gs.get_unread_notes_count() == 1, "U8 read_notes restored independently from notes")
 	_assert(is_equal_approx(float(_gs.data.get("cycle_playtime", 0.0)), 42.5), "S4 cycle_playtime restored")
 
 	# A3: Pre-rolled object identity matches open_parcel outcome
 	_reset_fixture()
 	var pr: Dictionary = _gs.ensure_current_parcel(0)
+	var pr_obj_id: String = String(pr["obj_id"])
 	var op: Dictionary = _gs.open_parcel(0, false, false, false)
-	_assert(String(op["obj"]["id"]) == String(pr["obj_id"]), "A3 open_parcel reveals exact pre-rolled object")
+	_assert(String(op["obj"]["id"]) == pr_obj_id, "A3 open_parcel reveals exact pre-rolled object")
 
 	# U1: Nested pause freezes ALL timers for 30s simulated time
 	_reset_fixture()
