@@ -23,6 +23,7 @@
 
 ### Saves & CI
 - Atomic save writes, live volatile state export/sync, full transient/UI state reset on import/prestige/wipe, legacy `ending_seen` → `endings_unlocked` migration, and cached Catalog rebuilds.
+- Added bundled `PressStart2P-Regular.ttf` fallback on `PixelifySans.ttf` and replaced `✦`/`◌`/`↔` with `♦`/`≈`/`—` so Chromium WebGL renders zero missing-glyph tofu boxes.
 - CI (`audit-checks.yml`): `--audio-driver Dummy` for xvfb visual smoke, zero-leak/zero-error log enforcement, real mouse/keyboard/UI interaction checks, pixel color-variety checks, Playwright Chromium WebGL smoke, and Windows/Linux/Web RC artifact builds.
 
 ## v1.0.0 (initial prototype on `main`)
