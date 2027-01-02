@@ -137,7 +137,7 @@ func _run() -> void:
 	for mode in ["pixel", "smooth"]:
 		var f: Font = V2Palette.get_font(false, mode)
 		var miss: Dictionary = {}
-		var sample := "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789₽№•—·−★×↔→°"
+		var sample := "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789₽№•—·−+×→°"
 		for k in V2Loc.STRINGS.keys():
 			var e: Dictionary = V2Loc.STRINGS[k]
 			sample += String(e.get("ru", "")) + String(e.get("en", ""))

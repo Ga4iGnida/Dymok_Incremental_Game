@@ -121,7 +121,7 @@ func _build() -> void:
 func _reel_symbol(v: int) -> String:
 	match v:
 		7: return "7"
-		1: return "★"
+		1: return "+"
 		2: return "×"
 		_: return "·"
 

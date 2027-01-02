@@ -169,7 +169,7 @@ const ITEMS := {
 	},
 	"035": {
 		"id": "035", "cat": "S", "sprite": "res://assets/v2/item_035_cable.png",
-		"ru": "035 · Коаксиал НСК↔КРСК", "en": "035 · NSK↔KRSK Coaxial Cable",
+		"ru": "035 · Коаксиал НСК-КРСК", "en": "035 · NSK-KRSK Coaxial Cable",
 		"note_ru": "На оплётке царапина-памятка сигнала люка: короткий, потом длинный (• —).",
 		"note_en": "Scratched on the jacket: hatch knock code — short, then long (• —).",
 	},

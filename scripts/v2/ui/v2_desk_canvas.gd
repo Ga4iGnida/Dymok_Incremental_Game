@@ -652,7 +652,7 @@ func _draw_carrier_F(ap: Dictionary) -> void:
 		var zt: String = String(ztypes[i])
 		if bool(sc[i]):
 			var bg: Color = V2Palette.CYAN_DK if zt == "target" else (V2Palette.CORAL_DK if zt == "trap" else V2Palette.PAPER_MUTED)
-			var lbl: String = "★" if zt == "target" else ("!" if zt == "trap" else "·")
+			var lbl: String = "+" if zt == "target" else ("!" if zt == "trap" else "·")
 			draw_rect(r, bg, true)
 			draw_rect(r, V2Palette.INK, false, 2.0)
 			draw_string(fb, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.35), lbl, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, V2Palette.WHITE if zt != "neutral" else V2Palette.INK)
@@ -753,7 +753,7 @@ func _draw_carrier_S(ap: Dictionary) -> void:
 	var pad_box := Rect2(_carrier_rect.position.x + 12, _carrier_rect.position.y + 28, _carrier_rect.size.x - 24, 72)
 	draw_rect(pad_box, Color(0.05, 0.08, 0.11, 0.92), true)
 	draw_rect(pad_box, V2Palette.CYAN, false, 2.0)
-	var tag_line: String = "%s   ↔   %s" % [String(ap.get("s_nsk_tag", "")), String(ap.get("s_krsk_tag", ""))]
+	var tag_line: String = "%s   —   %s" % [String(ap.get("s_nsk_tag", "")), String(ap.get("s_krsk_tag", ""))]
 	draw_string(fb, Vector2(pad_box.position.x + 6, pad_box.position.y + 26), tag_line, HORIZONTAL_ALIGNMENT_CENTER, pad_box.size.x - 12, fs, V2Palette.AMBER)
 	var target: Array = ap.get("s_target_pattern", [0, 1])
 	var entered: Array = ap.get("s_entered", [])
