@@ -63,7 +63,10 @@ func _build() -> void:
 	v.add_child(_replay_lbl)
 
 	_title_lbl = Label.new()
-	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_lbl.custom_minimum_size = Vector2(400, 0)
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_title_lbl.clip_text = true
 	V2Palette.style_label(_title_lbl, V2Palette.AMBER, "header", true)
 	v.add_child(_title_lbl)
 
@@ -77,7 +80,8 @@ func _build() -> void:
 	v.add_child(_img)
 
 	_body_lbl = Label.new()
-	_body_lbl.custom_minimum_size = Vector2(260, 0)
+	_body_lbl.custom_minimum_size = Vector2(400, 0)
+	_body_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	V2Palette.style_label(_body_lbl, V2Palette.PAPER, "body")
 	v.add_child(_body_lbl)
