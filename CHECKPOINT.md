@@ -1,9 +1,54 @@
-# CHECKPOINT — «ДЫМ'ОК: Ночная приёмка» (Overhaul Branch — `1.2.0-rc6`, Pack 3)
+# CHECKPOINT — «ДЫМ'ОК: Ночная приёмка» (Overhaul Branch — `1.2.0-rc7`, Final Limited Package)
 
-## Current State
+## Current State (`1.2.0-rc7` — Owner Preview Ready, Unpublished)
 - **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
-- **RC Manifest:** `RC_MANIFEST.json` — `1.2.0-rc6` (`UNPUBLISHED_RC6_PACK3_VERIFIED`)
-- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Packages 1 (`1.2.0-rc4`), 2 (`1.2.0-rc5`), and 3 (`1.2.0-rc6`, Astra RC3 §5/§7.3) are complete and verified **4/4 GREEN** in GitHub Actions CI. Ready for independent Astra audit & owner review.
+- **RC Manifest:** `RC_MANIFEST.json` — `1.2.0-rc7` (`UNPUBLISHED_RC7_OWNER_PREVIEW`)
+- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** All 4 RC6-final blockers, Q5 simulation fixes, Z4 unified ending exit, and honest Q2/Q9 checks are complete and verified **4/4 GREEN** in GitHub Actions CI. Ready for owner personal preview.
+- **Verified 4/4 GREEN CI Run (code commit `3940e83`):**
+  - Run `53263243932` — `Audit Checks (Test-Only)`:
+    - `Headless Logic & Desktop Visual QA`: **success** (1m39s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`)
+    - `Web Export & Headless Browser Smoke`: **success** (3m32s, `Q7 STORAGE WARN VISIBLE: true`, `B1 WEB PERK EXPORT`, `B1 WEB ENDING EXPORT`, `B1 WEB RECOVERED FINAL`, `T7 LOAD ERROR OVERLAY VISIBLE: true`, **0 page/console errors**)
+    - `Export RC Artifacts (windows)`: **success** (34s — artifact `rc-windows` / `DYMOK-windows-x86_64.zip`, **50M**)
+    - `Export RC Artifacts (linux)`: **success** (37s — artifact `rc-linux` / `DYMOK-linux-x86_64.zip`)
+- **Stash:** Local `stash@{0}` (`local-project-godot-before-release-branch`) preserved intact. Untracked `scratch/` not committed.
+
+## RC7 Fact-Sheet (4 Final Blockers + Q5 + Z4 + Q2/Q9)
+> Per Astra RC6 final audit: no art/story/architecture redesign, no economy price changes, and **no formal 82-ID recount**.
+
+| Item | Status | Fix & CI Evidence (`53263243932` / `3940e83`) |
+|---|---|---|
+| **Blocker 1 (P0)** — Persistent write refusal traps Perk Draft & Ending A/B | **FIXED & CI-VERIFIED** | Added inline red recovery bar (`RETRY` / `EXPORT JSON` / `EXIT TO DESK`) in `PerkDraftView` & `EndingView`; `GameState.export_current_json_now()` triggers real Web JSON download (`JavaScriptBridge.download_buffer`) or desktop clipboard; deferring leaves `pending_perk_choices` / `vault_unlocked` intact with Desk `CLAIM PERK (N)` button. Desktop: `PASS BLOCKER 1 (DESKTOP FAULT RECOVERY)`. Web Playwright: `B1 WEB PERK EXPORT: {"pending":3,"perks":0}`, `B1 WEB ENDING EXPORT: {"chosen":"","vault":true}`, `B1 WEB RECOVERED FINAL: {"chosen":"a","perks":["p_nail"],"pending":0}`. Screenshots: `web-blocked-perk-err.png`, `web-blocked-ending-err.png`. |
+| **Blocker 2 (P1)** — In-game import `pending_perk_choices` lost on Settings exit | **FIXED & CI-VERIFIED** | Unified `_sync_pending_perk_modal()` call inside `_switch_tab()` (skipped only when `_perk_draft_deferred` or on Settings/Pause). Desktop CI: `PASS BLOCKER 2 (ALL 4 SETTINGS EXIT PATHS)` — Back button, `Esc`, `Digit1`, and real HUD tab click all show the exact 3 pending options once. |
+| **Blocker 3 (P1)** — Hidden result card freezes 777/KRSK; blank KRSK button | **FIXED & CI-VERIFIED** | Scoped `"reading"` pause strictly to `_desk.is_result_open() and _cur_tab == "desk"`; extracted `KrskStation._update_live_readouts()` called from both `_refresh()` and `_process()`. Desktop CI: `PASS BLOCKER 3 (HIDDEN READING CARD + 777 + KRSK)`. Visually verified `11-krsk-ru.png` (`КОНДЕНС +77≈ [C]`) & `11b-krsk-vent-ru.png` (`КОНДЕНС +66≈ [C]`). |
+| **Blocker 4 (P1)** — HUD Pause & RU Sound clipped at 150% `1280×720` + `EXHAUST FAN` overlap | **FIXED & CI-VERIFIED** | Capped HUD font scaling (`fs_cap = 1.18`), zeroed dead min-widths, collapsed secondary goal bar/label under 125/150% + CCTV, localized RU mute label (`ЗВУК`/`ВЫКЛ`), set `clip_text = true` on all Desk left-rail buttons (`end.x = 316 < 380`). Verified all 12 combos (`ru`/`en` × `100/125/150%` × CCTV off/on) keep Mute & Pause inside `1280px` + real Pause click at 150% RU/EN with CCTV. Visually verified `31-heavy-150-ru-1280.png`, `31b-heavy-150-en-1280.png`, `31c-hud-cctv-150-ru-1280.png`, `31d-hud-cctv-150-en-1280.png`. |
+| **Z4** — Unified Ending exit & audio restore | **FIXED & CI-VERIFIED** | Both `KEY_ESCAPE` and Stay button call `EndingView.close_post()`; `"climax"` audio restores only when `vault_unlocked && ending_seen == ""`, otherwise restores `_cur_tab` (`"desk"`). Verified in `PASS BLOCKER 1 (DESKTOP FAULT RECOVERY) + Z4 (UNIFIED ENDING EXIT)`. |
+| **Q5** — Simulation clock / double-payout / minimal-tree / card-vs-clue fixes | **FIXED & CI-VERIFIED** | `step_simulation(0.25)` × 4 substeps per 1.0s (fixed 4× clamp distortion); removed duplicate `resolve_slot_spin()` after `commit_slot_spin()`; genuinely minimal `no_bets_min_tree` spine (`17/48` nodes, 0 bets/helpers/KRSK/shredder/777); separated `confirmations_count` (`cards=`, mandatory card popups) from `clue_events_count` (`clues=`) **after** random note roll. **No economy prices changed.** |
+| **Q9** — Active-shift 120-frame profiler | **FIXED & CI-VERIFIED** | Dismissed open discovery card and asserted `not _gs.is_paused()` before profiling: `PERF Q9 FULL-SCENE (120 frames, overloaded desk, Mesa llvmpipe): p50=23.67ms p95=26.55ms max=28.82ms` (`30-overload-01.png` confirmed active unpaused crate/smoke/shredder); `120` late-game sim ticks: `p50=3us p95=5us`. |
+| **Q2** — Real-input vs prepared-fixture honesty | **FIXED & CI-VERIFIED** | Q2-KB now holds real `Input.parse_input_event(KEY_E)` through Godot's real frame loop (instead of calling `mask._process(0.06)` directly). Fixture setup steps (cash grant, shift end timer, incident trigger) are explicitly tagged `[PREPARED_FIXTURE]` in logs. |
+
+### Truthful Post-Fix Q5 Model Results (`53263243932`, **zero price changes**)
+| Policy | Tree | Goal (model) | Packs (hum / coop / auto) | Cards / Clues | Repeat Max (post-crew) | Finds / Notes / Beats |
+|---|---:|---:|---|---:|---:|---|
+| `no_bets_min_tree` | 17/48 | **136.1m** | 3189 (3189 / 0 / 0) | 43 / 653 | 2482 (0) | 39/40 · 15/18 · 6/6 |
+| `active_777_krsk` | 48/48 | **20.5m** | 6842 (8 / 550 / 6284) | 44 / 192 | 17 (17) | 39/40 · 16/18 · 6/6 |
+| `manual_preserve_seals` | 48/48 | **50.4m** | 1210 (1210 / 0 / 0) | 45 / 237 | 640 (640) | 39/40 · 16/18 · 6/6 |
+| `early_automation` | 48/48 | **22.9m** | 7076 (5 / 626 / 6445) | 43 / 217 | 12 (12) | 39/40 · 16/18 · 6/6 |
+
+- **Organic Routes (0 bets, minimal 17-node tree):** Route A (early condense) = **133.6m** · Route B (zero condense) = **129.4m**.
+- **Important honest note:** These are automated model times, **not** measured human playthrough pacing (`B1`).
+
+### Honest Unverified Limits
+- **Human playthrough (`B1`):** No live human 90–120m end-to-end session has been played or timed.
+- **Audio listening (`Z6` / `Q8`):** No human listening pass or live non-Dummy mixer capture was performed (`ubuntu-latest` uses `--audio-driver Dummy`).
+- **Windows GUI execution:** Windows RC7 zip (`DYMOK-windows-x86_64.zip`, 50M, run `53263243932`) was built & zip-verified in CI, but not launched on a local Windows GPU (ready for owner preview).
+- **No local Godot/browser/test runs** were performed; all verification ran strictly in GitHub Actions CI.
+
+---
+
+## Previous Milestone Archive — `1.2.0-rc6` (Pack 3)
+- **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
+- **RC Manifest (historical):** `1.2.0-rc6` (`UNPUBLISHED_RC6_PACK3_VERIFIED`)
+- **Release Gate:** Historical checkpoint retained below for traceability.
 - **Verified 4/4 GREEN CI Run (code commit `f948da1`):**
   - Run `53256654040` — `Audit Checks (Test-Only)`:
     - `Headless Logic & Desktop Visual QA`: **success** (1m37s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, `PASS Q2 KEYBOARD-ONLY E2E`, `PASS Q2 MOUSE-ONLY E2E`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`)
