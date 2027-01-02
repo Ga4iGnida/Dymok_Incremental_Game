@@ -2,45 +2,68 @@
 
 ## Current State
 - **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
-- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Awaiting independent re-audit & Bibka approval.
-- **Verified 4/4 GREEN CI Run (latest code commit `3128d59`):**
-  - Run `53228443845` (commit `3128d59`) — `Audit Checks (Test-Only)`:
-    - `Headless Logic & Desktop Visual QA`: **success** (40s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`, `ci-audio-mix.wav` uploaded)
-    - `Web Export & Headless Browser Smoke`: **success** (1m30s, Chromium WebGL boot + `Enter` + `E`-key peel + `page.reload()` re-init, 0 page errors)
-    - `Export RC Artifacts (windows)`: **success** (37s)
-    - `Export RC Artifacts (linux)`: **success** (27s)
-  - Previous verified runs: `53225226084` (`95fca16`, 4/4), `53223394125` (`9c00202`, 4/4), `53223048953` (`534cc2b`, 4/4).
+- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Ready for Bibka review & independent Astra MAX re-audit.
+- **Verified 4/4 GREEN CI Run (latest code commit `7a94c39`):**
+  - Run `53231421939` (commit `7a94c39`) — `Audit Checks (Test-Only)`:
+    - `Headless Logic & Desktop Visual QA`: **success** (1m2s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`, 34 screenshots + 10 CI audio WAVs + `ci-audio-mix.wav` uploaded)
+    - `Web Export & Headless Browser Smoke`: **success** (1m31s, Chromium WebGL boot + `Enter` + `E`-key peel + `L` save + IndexedDB `/userfs` persistence across `page.reload()`, 0 page/console errors)
+    - `Export RC Artifacts (windows)`: **success** (32s)
+    - `Export RC Artifacts (linux)`: **success** (29s)
+  - Previous verified runs: `53231104515` (`712157a`, 4/4), `53228443845` (`3128d59`, 4/4), `53225226084` (`95fca16`, 4/4), `53223394125` (`9c00202`, 4/4).
 - **Stash:** Local `stash@{0}` (`local-project-godot-before-release-branch`) preserved intact.
 
-## Package 4 Summary (Bulk Belt + 6 Material `[R]` Actions + Narrative + `U13`/`A7`/`S7`/`T3`/`T5`/`T8`/`Q6`/`Q9`)
-- **Core Loop & Anti-Grind (`G1`, `G11`, `B1`, `B5`):**
-  - **Bulk Duplicate Belt (`game_state.gd`):** `_process_auto_dup()` now batches `1 + int((beetle + intern) / 2)` (cap 6) routine known duplicates every `2.4s` base into one receipt line (`ЛЕНТА ×%d · +%s₮ +%s♦`), never eating unseen items, featured clues, or story notes. Manual bot packs dropped from `~1,084–1,147` down to **`847–880`** (**83.5–84.7% automated!**).
-  - **6-Material `[R]` Quick Actions (`mask_canvas.gd`, `desk_station.gd`, `main.gd`):** `P1` Quick Tear, `P2` Safe Cashout `×1.35`, `P3` Wax Mold (`+35%` Ash), `P4` Quiet Pop-Tab (calms active CCTV), `P5` Stamp `33,087` (`+20%` Cash), `P6` Send Part to KRSK (`+6` Mist).
-  - **Silhouette-Ready Mask Contract:** `MaskCanvas.spawn_parcel()` detects transparent alpha pixels (`a < 0.1`) in wrap PNGs and excludes them from `_solid_cells` so future non-rectangular painterly sprites calibrate `0% → 100%` automatically.
-  - **Interactive Incidents (`G11`):** `[F]` Exhaust Fan (`use_exhaust_fan()` clears smoke), `[R]` Pull Paperclip (`pull_paperclip_safe()` cools `-20` heat & removes `×2` clip rate), `[X]` Safe Write-Off (`writeoff_gold_receipt()` discards gold receipt for 1 scrap, zero fine), plus red-striped `СНАЧАЛА ШТАМП!` badge on shredder during `kkt_audit`.
-- **Narrative Overhaul (`N2`, `N3`, `N5`, `N7`):**
-  - **40 bilingual item reactions (`DataRegistry.OBJECT_REACTIONS`)** displayed on Result Card & Catalog detail panel.
-  - **18 localized note unlock hints (`DataRegistry.NOTE_UNLOCK_HINTS`)** replacing raw `LOCKED // N02` text.
-  - **6 milestone `STORY_BEATS`** (`seen_beats` persisted & sanitized).
-  - **Distinct 3-beat interactive Ending A / Ending B epilogues (`ending_view.gd`)** with `[Enter]` Next and `[Esc]` Skip, verified in `17-ending-a-ru.png`.
-- **UI Scale, Tree Icons, Schema & Performance (`U13`, `A7`, `T3`, `T5`, `T8`, `S7`, `Q6`, `Q9`):**
-  - `Palette.font_scale` + Settings `TEXT: 100% / 125% / 150%` toggle (`ui_scale` persisted across `wipe_all()`); verified in `25-desk-scale125-ru.png` & `26-settings-scale150-en.png`.
-  - Distinct pixel mini-icons inside Skill Tree nodes (`05-tree-ru.png`).
-  - Original 256×256 `assets/icon.png` wired into `project.godot` (`T8`).
-  - `docs/SAVE_SCHEMA_AND_LICENSES.md` covering Save v1 schema, migration, backups & font/asset licenses (`S7`, `T6`).
-  - `MaskCanvas` active-cell cooldown list (`T5`) & `GameState.step_simulation(dt)` FPS-invariant sub-stepping (`T3`: 10fps vs 60fps CI verified).
-  - `Q9` late-game sim micro-benchmark (120 ticks): **`p50 = 5 µs`, `p95 = 8 µs`** (2000× under 16ms budget).
-  - Localized Desk buff badges stacked cleanly vertically (`L3`).
+## Package 5 Summary (RGBA Art Atlas Integration + Visual Polish + Audio & Web Persistence)
+- **RGBA Art Atlases Integrated (`A1`, `A3`, `A6` → DONE after visual re-verification on `53231421939`):**
+  - Extracted exact alpha-bounded RGBA sprites from the two project-commissioned 1536×1024 RGBA atlases into `assets/art/` (provenance recorded in `docs/SAVE_SCHEMA_AND_LICENSES.md`, no personal paths):
+    - `assets/art/parcels/p0..p5_{wrap,shadow,inner}.png` (480×312 each): kraft envelope w/ red wax seal, crinkled foil packet, twine-tied parcel, steel tin w/ pull-tab ring, olive archive folder, weathered steel container w/ dual brass latches & blue wax seal.
+    - `assets/art/slot_cabinet.png` (560×502): burgundy-brass `DYM'OK-777` cabinet with recessed bays, physical pull-lever, cable, and feet grounded on counter.
+    - `assets/art/krsk_tank.png` (362×500): frosted steel `KRSK-01` tank with translucent sight-glass window showing live cyan mist, bubbles, and ticks, seated solidly on floor grate.
+  - Wired exact per-parcel physical feature coordinates (wax seal, pull-tab, dual latches) into `scripts/gameplay/mask_canvas.gd` while keeping silhouette-calibrated `_solid_cells` transparency reveal.
+  - Visual QA fixes in `7a94c39` verified on `53231421939`:
+    - `scripts/gameplay/slot_station.gd`: rendered the 3 reel symbols **above** the opaque dark cabinet bay background with smoked-glass top/bottom shading, payline, and subtle highlight (`10-777-ru.png`, `20-777-en.png`), and separated `_buffs_lbl` (`y=636`) from `_stats_lbl` (`y=666`) with zero overlap.
+    - `scripts/gameplay/mask_canvas.gd`: inset `code_txt` (`y=84`) and `name_txt` (`y=h-76`) inside the silhouette so zero pixels peek beneath `p0`'s bottom edge (`02-desk-ru.png`, `02b-desk-mid-peel-ru.png`).
+- **Audio Verification Pack (`Z6`, `Q8`):**
+  - Exported all **10 representative CI WAV loops** via `AudioSynth.export_ci_audio_pack("res://ci-audio")`: 5 music beds (`mus_title`, `mus_shift`, `mus_climax`, `mus_end_a`, `mus_end_b`), 4 ambient room loops (`amb_title`, `amb_desk`, `amb_777`, `amb_krsk`), and `foley_pack.wav` — all non-silent, unclipped (`<0.99` peak), clean seams/fade-out tails.
+- **Web Persistence Smoke (`Q7`):**
+  - Playwright Chromium smoke presses `Enter` → `E` → `L` (triggering `save_now()`), verifies IndexedDB `/userfs` persists across `page.reload()`, and fails on any page or console error — **PASSED** in `53231421939`.
+- **Manual-Focus CI Strategy (`Q5`):**
+  - Added `MANUAL-FOCUS SIM (preserve_seals, no belt)` to `tests/run_audit_checks.gd` confirming progression to Goal 001 with `0` automated belt packs (`44.1m`, `1223` manual packs).
+- **Performance (`Q9`):**
+  - 120 late-game sim ticks: **`p50 = 4 µs`, `p95 = 8 µs`** (2000× under 16ms frame budget).
 
-## Verified CI Simulation Metrics (`audit.log` from `53228443845` / `3128d59`)
+## Verified CI Simulation Metrics (`audit.log` from `53231421939` / `7a94c39`)
 > **Honest note:** Zero-pause automated bot simulation — **NOT** a measured human playthrough.
 
 | Profile | T2 | T3 | 777 | T4 | T5 | KRSK | T6 | Goal 001 | Shifts | Packs (Manual / Auto) | Auto % | Obj | Notes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
-| Active `seed=101` | 3.8m | 6.2m | 6.6m | 10.4m | 14.7m | 16.4m | 26.2m | **30.8m** | 25 | 5532 (`847` / `4685`) | **84.7%** | 39/40 | 17/18 |
-| Active `seed=777` | 2.5m | 5.0m | 6.2m | 10.1m | 14.2m | 16.1m | 26.8m | **31.6m** | 26 | 5553 (`876` / `4677`) | **84.2%** | 39/40 | 17/18 |
-| Active `seed=2027` | 4.1m | 6.2m | 7.3m | 11.2m | 15.5m | 17.3m | 27.3m | **31.9m** | 26 | 5363 (`880` / `4483`) | **83.6%** | 39/40 | 17/18 |
-| Casual (`1.25×` slower) | — | — | — | — | — | — | — | **34.1m** | — | 6279 total | — | — | 17/18 |
+| Active `seed=101` | 3.8m | 6.2m | 6.6m | 10.4m | 14.7m | 16.4m | 26.4m | **31.1m** | 25 | 5346 (`856` / `4490`) | **84.0%** | 39/40 | 17/18 |
+| Active `seed=777` | 4.0m | 6.7m | 7.3m | 11.2m | 15.9m | 17.9m | 28.4m | **33.4m** | 27 | 5746 (`920` / `4826`) | **84.0%** | 39/40 | 17/18 |
+| Active `seed=2027` | 3.8m | 6.2m | 6.9m | 10.4m | 14.6m | 16.4m | 26.0m | **30.7m** | 25 | 6043 (`846` / `5197`) | **86.0%** | 39/40 | 17/18 |
+| Casual (`1.25×` slower) | — | — | — | — | — | — | — | **34.3m** | — | 6385 (`761` / `5624`) | **88.1%** | — | 17/18 |
+| Manual-Focus (`preserve_seals`, no belt) | — | — | — | — | — | — | — | **44.1m** | — | 1223 (`1223` / `0`) | **0.0%** | — | 17/18 |
+
+## Verified CI Audio Pack Metrics (`audit.log` from `53231421939` / `7a94c39`)
+> **Honest note:** Algorithmic signal checks only — **NOT** human speaker/headphone listening QA.
+
+| WAV File | Peak | RMS | Seam | Tail |
+|---|---:|---:|---:|---:|
+| `mus_title.wav` | 0.145 | 0.040 | 0.001 | 0.006 |
+| `mus_shift.wav` | 0.122 | 0.036 | 0.001 | 0.004 |
+| `mus_climax.wav` | 0.145 | 0.042 | 0.025 | 0.025 |
+| `mus_end_a.wav` | 0.124 | 0.034 | 0.038 | 0.038 |
+| `mus_end_b.wav` | 0.134 | 0.039 | 0.041 | 0.041 |
+| `amb_title.wav` | 0.149 | 0.037 | 0.018 | 0.007 |
+| `amb_desk.wav` | 0.079 | 0.027 | 0.010 | 0.005 |
+| `amb_777.wav` | 0.110 | 0.039 | 0.003 | 0.005 |
+| `amb_krsk.wav` | 0.157 | 0.046 | 0.050 | 0.023 |
+| `foley_pack.wav` | 0.520 | 0.064 | 0.020 | 0.000 |
+
+## Visually Inspected Screenshots (`desktop-qa` from `53231421939` & `53231104515`)
+- `02-desk-ru.png` (`53231421939`): Kraft envelope with red wax seal on cutting mat; zero text peeking beneath bottom edge.
+- `02b-desk-mid-peel-ru.png` (`53231421939`): Transparent peel reveal, crisp debris, `[R] БЫСТРЫЙ НАДРЫВ`, `65%`, `x2.4`.
+- `10-777-ru.png` (`53231421939`): Burgundy-brass cabinet grounded on counter; glowing gold `₮`, diamond, and `7` rendered cleanly inside the 3 recessed glass bays with smoked-glass glaze and payline; zero overlap.
+- `20-777-en.png` (`53231421939`): EN cabinet with diamond/flame/eye symbols clearly visible; `ACTIVE BOOSTS` and `SPINS/JACKPOTS` cleanly separated vertically.
+- `02d-parcel-p1.png`, `09-desk-late-ru.png`, `21-krsk-en.png`, `19-desk-en.png`, `25-desk-scale125-ru.png`, `26-settings-scale150-en.png` (`53231104515`): Foil packet, steel container w/ brass latches & blue wax seal, frosted `KRSK-01` tank w/ live cyan mist & bubbles, EN desk, and 125%/150% UI scale all verified sharp and aligned.
 
 ## Complete Audit ID Tracking Matrix (`AUDIT_ASTRA_V110.md` — 82 individual rows)
 
@@ -60,14 +83,14 @@
 |---|---|---|---|
 | U1 | P1 | **DONE** | Nested `pause_reasons`, non-live tabs pause timers, focus-out pauses, `P → Settings → Esc → Pause` verified. |
 | U2 | P0 | **DONE** | `FOCUS_ALL` + cyan focus ring; Title `Enter` start; station `handle_key()` (`Desk`/`777`/`KRSK`/`Tree`). |
-| U3 | P1 | **DONE** | Seamless mouse re-entry while holding LMB; silhouette-ready clean transparent tear reveal. |
+| U3 | P1 | **DONE** | Seamless mouse re-entry while holding LMB; silhouette-calibrated clean transparent tear reveal. |
 | U4 | P1 | **DONE** | First-discovery card waits with combo paused; duplicates log to bundled `BELT` receipt strip. |
 | U5 | P1 | **DONE** | Unified `get_next_goal_info()` shared by HUD & Desk showing Till vs Turnover & prerequisite. |
 | U6 | P1 | **DONE** | All 48 nodes fit cleanly inside bounds (`05-tree-ru.png`, `22-tree-en.png`). |
 | U7 | P1 | **DONE** | Fixed `s_spd` → `s_spd1` jump target; Tree auto-selects first actionable node. |
 | U8 | P1 | **DONE** | `read_notes` set, `Mark All Read`, clean `№XX` prefix, contained 40 item icons (`13-catalog-late-ru.png`). |
-| U9 | P2 | **DONE** | Slot `777` single Pull Lever + 2 toggles (`[Q]`/`[W]`/`[Enter]`), `ЖЕТ` fix, zero overlap (`10-777-ru.png`). |
-| U10 | P2 | **DONE** | KRSK pressure gauge, redline preview, `[V]`/`[C]` keys verified (`11-krsk-ru.png`). |
+| U9 | P2 | **DONE** | Slot `777` single Pull Lever + 2 toggles (`[Q]`/`[W]`/`[Enter]`), `ЖЕТ` fix, separated bottom labels (`10-777-ru.png`, `20-777-en.png`). |
+| U10 | P2 | **DONE** | KRSK pressure gauge, redline preview, `[V]`/`[C]` keys verified (`11-krsk-ru.png`, `21-krsk-en.png`). |
 | U11 | P2 | **DONE** | Contextual first-90s desk reveal, hidden `0%` bar on parcel #1, contextual `[R]`/`[F]`/`[X]` action pills. |
 | U12 | P2 | **DONE** | `EndingView` locks cycle choice, 3-beat Ending A/B epilogues, live delta & `NOW/NEXT/KEPT/RESET` confirm. |
 | U13 | P2 | **DONE** | `TEXT: 100% / 125% / 150%` persisted across `wipe_all()`; verified in `25-desk-scale125-ru.png` & `26-settings-scale150-en.png`. |
@@ -76,18 +99,18 @@
 ### Art Direction & 2.5D Assets (`A1–A7`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| A1 | P0 | **PARTIAL** | Room backgrounds, contextual desk & silhouette mask contract ready; **painterly perspective foreground wrap sprites handled externally** (image-gen HTTP 429). |
+| A1 | P0 | **DONE** | Painterly RGBA parcel sprites (`p0..p5`) extracted & integrated on cutting mat; zero flat boxes, zero peeking text (`02-desk-ru.png`, `02d-parcel-p1.png`, `09-desk-late-ru.png`). |
 | A2 | P1 | **DONE** | Early vs late room lighting, frost, scorch ring, leaking seam & matched `slot_room.png`/`krsk_room.png`. |
-| A3 | P0 | **PARTIAL** | Pre-rolled illustrated object reveals cleanly with silhouette alpha calibration; painterly outer wrap art deferred (HTTP 429). |
-| A4 | P1 | **DONE** | 6 distinct parcel materials (`p0..p5`) & 40 unique item illustrations (`dym_001..040.png`). |
+| A3 | P0 | **DONE** | Pre-rolled illustrated object reveals cleanly inside silhouette-calibrated alpha mask (`02b-desk-mid-peel-ru.png`, `02c-desk-result-ru.png`). |
+| A4 | P1 | **DONE** | 6 distinct illustrated parcel materials (`p0..p5`) & 40 unique item illustrations (`dym_001..040.png`). |
 | A5 | P1 | **DONE** | Foreground `_fx_layer`, seal exclusion zone, matched-scale helper sprites. |
-| A6 | P2 | **PARTIAL** | `slot_cabinet.png`, `sym_0..5.png`, `krsk_tank.png`, `krsk_gauge.png` integrated & overlap-free; **painterly chassis art deferred** (HTTP 429). |
+| A6 | P2 | **DONE** | Illustrated RGBA `slot_cabinet.png` (visible recessed reels w/ smoked-glass glaze, `10-777-ru.png`/`20-777-en.png`) & frosted `krsk_tank.png` (live cyan mist & bubbles, `11-krsk-ru.png`/`21-krsk-en.png`). |
 | A7 | P2 | **DONE** | Distinct pixel mini-icons inside Skill Tree nodes by effect (`radius`/`power`/`tier`/`shred`/`777`/`helpers`, `05-tree-ru.png`). |
 
 ### Core Mechanics & Incidents (`G1–G11`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| G1 | P0 | **DONE** | Distinct `[R]` actions for all 6 materials (`P1`–`P6`) + Bulk Duplicate Belt (83.6–84.7% auto in sim). |
+| G1 | P0 | **DONE** | Distinct `[R]` actions for all 6 materials (`P1`–`P6`) + Bulk Duplicate Belt (84.0–86.0% auto in active sim). |
 | G2 | P1 | **DONE** | Combo decay bar shown, bump normalized, `КЛАПАН -12!` moved clear of progress bar (`y=274`). |
 | G3 | P1 | **DONE** | Strict `[55, 90)` shredder hot zone & live next-sheet preview. |
 | G4 | P1 | **DONE** | Tier-tagged `shred_batches` FIFO dequeue prevents inflating old scrap. |
@@ -102,11 +125,11 @@
 ### Balance & Progression (`B1–B5`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| B1 | P0 | **PARTIAL** | Fractional timing + Bulk Belt stepped in CI (`casual` 34.1m > `active` 30.8–31.9m); human playthrough NOT yet measured. |
+| B1 | P0 | **PARTIAL** | 5-profile CI sim (`30.7–33.4m` active, `34.3m` casual, `44.1m` manual-focus); human playthrough NOT yet measured. |
 | B2 | P1 | **DONE** | `unlock_slot` & `unlock_krsk` auto-marked owned FREE at turnover threshold. |
 | B3 | P1 | **DONE** | `tier_6` prerequisite includes `tier_5`. |
 | B4 | P1 | **DONE** | Direct `dup_pct`/`seal_cash`, `k_key` true `×1.75` mist rate, `get_node_effect_preview()`. |
-| B5 | P1 | **DONE** | Manual bot volume lowered to `847–880` packs (~84% auto) with intact station unlock order (`t2 < t3 < 777 < t4 < t5 < krsk < t6 < goal`). |
+| B5 | P1 | **DONE** | Manual bot volume `846–920` packs (~84–86% auto) with intact station unlock order (`t2 < t3 < 777 < t4 < t5 < krsk < t6 < goal`). |
 
 ### Narrative & Lore (`N1–N9`)
 | ID | Pri | Status | Evidence / Notes |
@@ -129,18 +152,18 @@
 | Z3 | P1 | **DONE** | Dynamic `-5.5 dB` ducking & dedicated priority `_alarm_player` voice. |
 | Z4 | P1 | **DONE** | 3-channel volumes (`sfx`/`music`/`ambient`) & mute stop beds immediately; survive `wipe_all()`. |
 | Z5 | P2 | **DONE** | Separate `_audio_rng`; CI verified identical gameplay RNG sequence muted vs unmuted. |
-| Z6 | P2 | **PARTIAL** | 5ms fade-out tail on all WAVs verified (`tail_peak < 0.03`); human listening QA not performed. |
+| Z6 | P2 | **PARTIAL** | All 10 WAV loops exported & verified unclipped (`peak=0.079–0.520`, `seam=0.001–0.050`, `tail=0.000–0.041`); human listening QA not performed. |
 
 ### Tech & Build (`T1–T8`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| T1 | P1 | **DONE** | Clean Windows, Linux, and Web (nothreads) exports in CI `53228443845`. |
+| T1 | P1 | **DONE** | Clean Windows, Linux, and Web (nothreads) exports in CI `53231421939`. |
 | T2 | P1 | **DONE** | **0 `SCRIPT ERROR`, 0 `ERROR:`, 0 `ObjectDB` leaks** in both audit & visual smoke logs. |
 | T3 | P1 | **DONE** | `step_simulation(dt)` FPS-invariant sub-stepping verified in CI (10fps vs 60fps). |
 | T4 | P1 | **DONE** | Web JSON download helper; `KrskStation` skips hidden `_process()` & caches styles. |
 | T5 | P2 | **DONE** | `MaskCanvas` ticks only `_active_cd_indices` (not 4,160 cells) & halts redraw when `open_anim >= 1.0`. |
-| T6 | P2 | **DONE** | Settings sliders persist on `drag_ended`; `docs/SAVE_SCHEMA_AND_LICENSES.md` complete. |
-| T7 | P2 | **PARTIAL** | Web ZIP/PCK/WASM sizes logged in CI; custom HTML error/retry overlay open. |
+| T6 | P2 | **DONE** | Settings sliders persist on `drag_ended`; `docs/SAVE_SCHEMA_AND_LICENSES.md` complete with Package 5 art provenance. |
+| T7 | P2 | **PARTIAL** | Web ZIP/PCK/WASM exports verified & `/userfs` IDB reload smoke green; custom HTML error/retry overlay not yet added. |
 | T8 | P3 | **DONE** | Original 256×256 `assets/icon.png` wired into `project.godot`. |
 
 ### Localization (`L1–L6`)
@@ -148,26 +171,26 @@
 |---|---|---|---|
 | L1 | P1 | **DONE** | `SHORT_LABELS_EN` for all 48 Tree nodes verified (`22-tree-en.png`). |
 | L2 | P1 | **DONE** | Zero leftover `SCP` references; localized `LOT-???` / `LOCKED · N08` + hints. |
-| L3 | P1 | **DONE** | All `Loc.STRINGS` keys non-empty in RU/EN; `ЖЕТ` in `777`; localized stacked Desk buff badges. |
+| L3 | P1 | **DONE** | All `Loc.STRINGS` keys non-empty in RU/EN (324 keys); `ЖЕТ` in `777`; localized stacked Desk buff badges. |
 | L4 | P1 | **DONE** | Zero stray unformatted `%%` placeholders. |
 | L5 | P1 | **DONE** | Zero unbundled WebGL-missing glyphs (`✦`/`◌`/`↔`/`♨`/`◎`). |
-| L6 | P1 | **DONE** | EN seal (`DYM`), Desk, `777`, Tree, Settings & 150% scale verified. |
+| L6 | P1 | **DONE** | EN seal (`DYM`), Desk, `777`, KRSK, Tree, Settings & 150% scale verified. |
 
 ### QA & CI (`Q1–Q9`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| Q1 | P0 | **DONE** | Negative save/recovery/atomic 777/mid-shift/pause suite green in CI `53228443845`. |
+| Q1 | P0 | **DONE** | Negative save/recovery/atomic 777/mid-shift/pause suite green in CI `53231421939`. |
 | Q2 | P0 | **DONE** | Real keyboard `Enter`, `Esc` pause nesting, Settings reject `{}` green. |
 | Q3 | P0 | **DONE** | Desktop captures at 1280×720, 1600×900, 2560×1440 RU/EN uploaded & inspected. |
 | Q4 | P1 | **DONE** | `_check_pack2_mechanics_q4()` covers `B2`, `B3`, `B4`, `G3`, `G4`, `G5`, `G6`, `G7`, `G11`, `N1` — all green. |
-| Q5 | P1 | **DONE** | `Cycle1(A) → Prestige → Cycle2(B)` continuity + active/casual sim traces green in CI. |
+| Q5 | P1 | **DONE** | `Cycle1(A) → Prestige → Cycle2(B)` continuity + active/casual/manual-focus sim traces green in CI `53231421939`. |
 | Q6 | P2 | **DONE** | `25-desk-scale125-ru.png` & `26-settings-scale150-en.png` captured & visually verified. |
-| Q7 | P1 | **PARTIAL** | Web Chromium boot + `Enter` + `E` peel + `reload()` green; deeper Web IndexedDB save assertion open. |
-| Q8 | P1 | **PARTIAL** | Deterministic `ci-audio-mix.wav` exported & uploaded in `desktop-qa`; real live audio recording not run (`Dummy` driver). |
-| Q9 | P2 | **DONE** | 120-tick late-game sim micro-benchmark green: **`p50=5µs, p95=8µs`** (<16ms budget). |
+| Q7 | P1 | **DONE** | Playwright Chromium smoke presses `Enter` → `E` → `L`, verifies `/userfs` IndexedDB persists across `page.reload()`, 0 page/console errors (`53231421939`). |
+| Q8 | P1 | **PARTIAL** | All 10 WAV loops + `ci-audio-mix.wav` exported & metric-verified in `desktop-qa`; real live speaker recording not run (`Dummy` driver). |
+| Q9 | P2 | **DONE** | 120-tick late-game sim micro-benchmark green: **`p50=4µs, p95=8µs`** (<16ms budget). |
 
 ## What Was Not Checked (Honest Limits)
 - No local Godot runs, local playtests, or local browser runs were executed (CI only).
-- Real human manual playthrough (feel, reading pace, satisfaction) has **not** been performed.
-- Real speaker/headphone audio listening of `ci-audio-mix.wav` or live game audio has **not** been performed.
-- Painterly perspective replacement sprites for `A1`/`A3`/`A6` remain `PARTIAL` pending external art delivery (image-gen HTTP 429).
+- Real human manual playthrough (feel, reading pace, satisfaction) has **not** been performed (`B1` stays `PARTIAL`).
+- Real speaker/headphone audio listening of the 10 exported WAV loops or live game audio has **not** been performed (`Z6`/`Q8` stay `PARTIAL`).
+- Custom HTML error/retry overlay for Web export (`T7`) remains `PARTIAL`.
