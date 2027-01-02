@@ -1,8 +1,8 @@
 {
   "product": "DYM'OK V2: Second Signature",
-  "version": "2.0.0-p2",
-  "status": "UNPUBLISHED_V2_P2_SLICE",
+  "version": "2.0.0-p2b",
+  "status": "UNPUBLISHED_V2_P2B_SLICE",
   "branch": "v2/second-signature",
   "base_rc7_commit": "68b05c6",
-  "notes": "P2 Economy & Loop: upgraded Bayer-dithered pixel-art backroom (lamp pool, brick mortar, pegboard, white Gazelle, tray & shredder), 39-unit finite manifest with varied L/F/P/C carriers (unique 017), 3-shelf Gear (Inspection/Flow/Link), Orders & 777 token unlock, finite-manifest Line with exception tray/splitter/shredder (no scrap currency), 16 catalog items & 9 story notes, compact centered Settings modal with Controls page, dual fonts (Terminus + Golos), RU/EN 1600x934 and 1280x720@150%. Unpublished CI preview artifact."
+  "notes": "P2b Physical Desk Loop (per owner feedback): high-craft Bayer-dithered pixel-art backroom with left stock tray, center PVC mat, and right Auto-Opener machine bay; buy physical packs 1/5/10/max across L/F/P/C tiers; deterministic pre-seeded RNG with real in-game loss & 1-shot mistake penalties on P/C; variable generated C audit strips; per-category XP/levels (Lv5 early can outperform Lv1 next tier); Auto-Opener queue (sets story finds aside); anti-exploit softlock rescue; no receipt ledger tab; no gesture-clone buttons; Дело 39/40 collection; dual fonts (Terminus + Golos), RU/EN 1600x934 and 1280x720@150%. Unpublished CI preview artifact."
 }

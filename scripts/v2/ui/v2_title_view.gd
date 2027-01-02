@@ -90,7 +90,7 @@ func _refresh() -> void:
 	_sub_lbl.text = V2Loc.t("subtitle")
 	_tag_lbl.text = V2Loc.t("title_tag")
 	var has_prog: bool = int(V2State.profile.get("revision", 0)) > 0
-	_meta_lbl.text = V2Loc.tf("title_last_check", [V2Palette.fmt_rub(V2State.get_cash()), (V2State.profile.get("ledger", []) as Array).size()])
+	_meta_lbl.text = V2Loc.tf("title_last_check", [V2Palette.fmt_rub(V2State.get_cash()), V2State.get_collection_count()])
 	_iso_lbl.text = V2Loc.t("title_isolated")
 	_btn_start.text = V2Loc.t("title_continue" if has_prog else "title_start")
 	_btn_settings.text = V2Loc.t("title_settings")

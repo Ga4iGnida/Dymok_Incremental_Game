@@ -1,218 +1,149 @@
 class_name V2Catalog
 extends RefCounted
 
-# DYM'OK V2 P2 Data Catalog — Grounded §4 / §8 items, notes, 3-shelf gear, orders, and 39-unit finite manifest.
+# DYM'OK V2 P2b Catalog — Physical Pack Categories, Per-Category XP/Levels, Deterministic RNG,
+# Variable Receipts (C), Streamlined Gear (7 upgrades), and Дело 39/40 Story Collection.
 
-const GEAR_ORDER := ["clamp", "loupe", "copier", "stand", "feeder", "cart", "splitter", "frame", "return_run", "dispatcher"]
+const PACK_ORDER := ["L", "F", "P", "C"]
+
+const PACK_DEFS := {
+	"L": {
+		"cost": 30, "unlock_cat": "", "unlock_lv": 0, "unlock_cash": 0,
+		"min_v": 10, "max_v": 65, "dud_chance": 0.24, "rare_chance": 0.14,
+		"dud_min": 10, "dud_max": 18, "com_min": 28, "com_max": 44, "rare_min": 55, "rare_max": 68,
+		"stack_sprite": "res://assets/v2/stack_L.png",
+		"story_ids": ["004"],
+	},
+	"F": {
+		"cost": 90, "unlock_cat": "L", "unlock_lv": 2, "unlock_cash": 120,
+		"min_v": 25, "max_v": 190, "dud_chance": 0.28, "rare_chance": 0.16,
+		"dud_min": 25, "dud_max": 48, "com_min": 85, "com_max": 130, "rare_min": 155, "rare_max": 195,
+		"stack_sprite": "res://assets/v2/stack_F.png",
+		"story_ids": ["006", "010", "019", "032"],
+	},
+	"P": {
+		"cost": 240, "unlock_cat": "F", "unlock_lv": 2, "unlock_cash": 350,
+		"min_v": 70, "max_v": 520, "dud_chance": 0.26, "rare_chance": 0.18,
+		"dud_min": 70, "dud_max": 135, "com_min": 230, "com_max": 345, "rare_min": 410, "rare_max": 520,
+		"stack_sprite": "res://assets/v2/stack_P.png",
+		"story_ids": ["012", "013", "016", "022"],
+	},
+	"C": {
+		"cost": 550, "unlock_cat": "P", "unlock_lv": 2, "unlock_cash": 800,
+		"min_v": 180, "max_v": 1250, "dud_chance": 0.25, "rare_chance": 0.20,
+		"dud_min": 180, "dud_max": 330, "com_min": 520, "com_max": 810, "rare_min": 960, "rare_max": 1250,
+		"stack_sprite": "res://assets/v2/stack_C.png",
+		"story_ids": ["003", "017", "026"],
+	},
+}
+
+const GEAR_ORDER := ["clamp", "auto_opener", "auto_speed", "rack", "loupe", "copier", "seal_kit"]
 
 const GEAR_DEFS := {
-	"clamp": {"cost": 40, "req": "", "flag": "", "shelf": "root", "tier": 0, "prop": "res://assets/v2/prop_clamp.png"},
-	"loupe": {"cost": 200, "req": "clamp", "flag": "", "shelf": "inspection", "tier": 1, "prop": "res://assets/v2/prop_loupe.png"},
-	"copier": {"cost": 480, "req": "loupe", "flag": "", "shelf": "inspection", "tier": 2, "prop": "res://assets/v2/prop_copier.png"},
-	"stand": {"cost": 960, "req": "copier", "flag": "", "shelf": "inspection", "tier": 3, "prop": "res://assets/v2/prop_stand.png"},
-	"feeder": {"cost": 240, "req": "clamp", "flag": "", "shelf": "flow", "tier": 1, "prop": "res://assets/v2/prop_feeder.png"},
-	"cart": {"cost": 600, "req": "feeder", "flag": "", "shelf": "flow", "tier": 2, "prop": "res://assets/v2/prop_cart.png"},
-	"splitter": {"cost": 1200, "req": "cart", "flag": "", "shelf": "flow", "tier": 3, "prop": "res://assets/v2/prop_splitter.png"},
-	"frame": {"cost": 240, "req": "clamp", "flag": "verified_017", "shelf": "link", "tier": 1, "prop": "res://assets/v2/prop_frame.png"},
-	"return_run": {"cost": 560, "req": "frame", "flag": "", "shelf": "link", "tier": 2, "prop": "res://assets/v2/prop_cart.png"},
-	"dispatcher": {"cost": 1120, "req": "return_run", "flag": "", "shelf": "link", "tier": 3, "prop": "res://assets/v2/prop_stand.png"},
+	"clamp": {"cost": 60, "req": "", "prop": "res://assets/v2/prop_clamp.png"},
+	"auto_opener": {"cost": 180, "req": "", "prop": "res://assets/v2/prop_auto_opener.png"},
+	"auto_speed": {"cost": 420, "req": "auto_opener", "prop": "res://assets/v2/prop_feeder.png"},
+	"rack": {"cost": 260, "req": "", "prop": "res://assets/v2/prop_cart.png"},
+	"loupe": {"cost": 220, "req": "", "prop": "res://assets/v2/prop_loupe.png"},
+	"copier": {"cost": 480, "req": "loupe", "prop": "res://assets/v2/prop_copier.png"},
+	"seal_kit": {"cost": 650, "req": "loupe", "prop": "res://assets/v2/prop_stand.png"},
 }
 
 const ITEMS := {
 	"005": {
-		"id": "005", "carrier": "L", "sprite": "res://assets/v2/item_005_foil.png",
+		"id": "005", "cat": "L", "sprite": "res://assets/v2/item_005_foil.png",
 		"ru": "005 · Мятая фольга №7", "en": "005 · Crumpled Foil #7",
-		"source_ru": "Возврат с витрины · 1 шт", "source_en": "Display return · 1 unit",
-		"decl_ru": "Заявлено: целый рулон фольги", "decl_en": "Declared: full foil roll",
-		"found_ru": "Нашли: вырезанная крышка на чашку", "found_en": "Found: punched bowl cap cutout",
 		"note_ru": "По акту списали целый рулон. Вернули одну крышку.",
 		"note_en": "Ledger wrote off a full roll. Returned one bowl cap.",
 	},
 	"clean_pack": {
-		"id": "clean_pack", "carrier": "L", "sprite": "res://assets/v2/item_clean_bundle.png",
-		"ru": "Расходники · 3 места", "en": "Consumables · 3 units",
-		"source_ru": "Тележка НСК · 3 шт", "source_en": "NSK Cart · 3 units",
-		"decl_ru": "Заявлено: 3 возврата с витрины", "decl_en": "Declared: 3 display returns",
-		"found_ru": "Нашли: товар цел, бирка на месте", "found_en": "Found: goods intact, tag clean",
-		"note_ru": "Обычная пачка. Зажим и сменщик берут её без пауз.",
-		"note_en": "Routine 3-pack. Clamp and shift-mate clear it cleanly.",
+		"id": "clean_pack", "cat": "L", "sprite": "res://assets/v2/item_clean_bundle.png",
+		"ru": "Обычный возврат", "en": "Routine return",
+		"note_ru": "Целые расходники с витрины.",
+		"note_en": "Intact consumables from the shelf.",
+	},
+	"dud": {
+		"id": "dud", "cat": "L", "sprite": "res://assets/v2/item_dud_trash.png",
+		"ru": "Брак / пустышка", "en": "Damaged / dud",
+		"note_ru": "Помято или списано в утиль. Не отбило закупку.",
+		"note_en": "Crushed or scrapped. Did not cover purchase cost.",
 	},
 	"004": {
-		"id": "004", "carrier": "L", "sprite": "res://assets/v2/item_004_pod.png",
+		"id": "004", "cat": "L", "sprite": "res://assets/v2/item_004_pod.png",
 		"ru": "004 · Подик «Сам тянет»", "en": "004 · Self-Pull Pod",
-		"source_ru": "Пакет брака · 3 шт", "source_en": "Defect sleeve · 3 units",
-		"decl_ru": "Заявлено: списанные картриджи", "decl_en": "Declared: written-off pods",
-		"found_ru": "Нашли: пакет втягивается под два стука", "found_en": "Found: sleeve inhales on twin knock",
-		"note_ru": "Длинный шов сохраняет метку партии.",
-		"note_en": "Long seam preserves the batch tag.",
+		"note_ru": "Пакет втягивается под два стука за стеной.",
+		"note_en": "Sleeve inhales when something knocks twice.",
 	},
 	"006": {
-		"id": "006", "carrier": "F", "sprite": "res://assets/v2/item_006_bottle.png",
+		"id": "006", "cat": "F", "sprite": "res://assets/v2/item_006_bottle.png",
 		"ru": "006 · «Слеза КРСК»", "en": "006 · KRSK Tear Bottle",
-		"source_ru": "Короб со Взлётки · 3 шт", "source_en": "Vzletka box · 3 units",
-		"decl_ru": "Заявлено: партия НСК-14", "decl_en": "Declared: NSK-14 batch",
-		"found_ru": "Нашли: под защитной полосой код Взлётки", "found_en": "Found: Vzletka sender code under foil",
-		"note_ru": "Второй город проступает прямо под защитным полем.",
-		"note_en": "The second city shows right under the scratch window.",
-		"target_field": "A",
-		"field_a_ru": "Отпр: КРСК-45", "field_a_en": "From: KRSK-45",
-		"field_b_ru": "Цена: 650 ₽", "field_b_en": "Price: 650 ₽",
+		"note_ru": "Под защитной полосой проступил код Взлётки.",
+		"note_en": "Vzletka sender code showed under the foil.",
 	},
 	"010": {
-		"id": "010", "carrier": "F", "sprite": "res://assets/v2/item_010_card.png",
+		"id": "010", "cat": "F", "sprite": "res://assets/v2/item_010_card.png",
 		"ru": "010 · «Подгон из КБ»", "en": "010 · Night Discount Card",
-		"source_ru": "Забытые скидки · 3 шт", "source_en": "Lost promos · 3 units",
-		"decl_ru": "Заявлено: дневная акция", "decl_en": "Declared: daytime promo",
-		"found_ru": "Нашли: скидка пробита в 03:17 после закрытия", "found_en": "Found: promo punched at 03:17 after close",
-		"note_ru": "Время под правым полем не сходится с журналом.",
-		"note_en": "The shift timestamp under the right field contradicts the log.",
-		"target_field": "B",
-		"field_a_ru": "Партия: П-09", "field_a_en": "Batch: P-09",
-		"field_b_ru": "Скидка: 03:17", "field_b_en": "Time: 03:17",
+		"note_ru": "Скидка пробита в 03:17 после закрытия.",
+		"note_en": "Promo punched at 03:17 after closing.",
 	},
 	"019": {
-		"id": "019", "carrier": "F", "sprite": "res://assets/v2/item_019_badge.png",
+		"id": "019", "cat": "F", "sprite": "res://assets/v2/item_019_badge.png",
 		"ru": "019 · Бейдж «Стажёр»", "en": "019 · Trainee Badge",
-		"source_ru": "Конверт кадров · 3 шт", "source_en": "HR envelope · 3 units",
-		"decl_ru": "Заявлено: новый сменщик", "decl_en": "Declared: new shift-mate",
-		"found_ru": "Нашли: имя новое, табельный №11 — тот же", "found_en": "Found: new name, staff ID #11 unchanged",
-		"note_ru": "Имена меняются каждую неделю, номер один.",
-		"note_en": "Names rotate weekly; the staff number never changes.",
-		"target_field": "A",
-		"field_a_ru": "Таб. №11 (дубль)", "field_a_en": "ID #11 (dup)",
-		"field_b_ru": "Смена: ночь", "field_b_en": "Shift: night",
+		"note_ru": "Имена меняются, табельный №11 — тот же.",
+		"note_en": "Names change; staff ID #11 stays identical.",
 	},
 	"032": {
-		"id": "032", "carrier": "F", "sprite": "res://assets/v2/item_032_coin.png",
+		"id": "032", "cat": "F", "sprite": "res://assets/v2/item_032_coin.png",
 		"ru": "032 · Тугрик-перевёртыш", "en": "032 · Double-Face Coin",
-		"source_ru": "Капсула с ценником · 3 шт", "source_en": "Tagged capsule · 3 units",
-		"decl_ru": "Заявлено: сувенир с витрины", "decl_en": "Declared: display souvenir",
-		"found_ru": "Нашли: одна царапина на обеих сторонах", "found_en": "Found: identical scratch on both faces",
-		"note_ru": "В жетоны 777 не принимается — просто странная находка.",
-		"note_en": "Not valid as a 777 token — just a strange desk find.",
-		"target_field": "B",
-		"field_a_ru": "Код: СТ-2", "field_a_en": "Code: ST-2",
-		"field_b_ru": "След: 2 стороны", "field_b_en": "Mark: both sides",
+		"note_ru": "Одна царапина на обеих сторонах.",
+		"note_en": "Identical scratch across both faces.",
 	},
 	"012": {
-		"id": "012", "carrier": "P", "sprite": "res://assets/v2/item_012_can.png",
+		"id": "012", "cat": "P", "sprite": "res://assets/v2/item_012_can.png",
 		"ru": "012 · Банка «2007»", "en": "012 · Tin Can 2007",
-		"source_ru": "Пломбированный короб · 3 шт", "source_en": "Sealed crate · 3 units",
-		"decl_ru": "Заявлено: старый остаток НСК", "decl_en": "Declared: old NSK stock",
-		"found_ru": "Нашли: вмятина полумесяцем и двойной обжим", "found_en": "Found: crescent dent & re-crimped seal",
-		"note_ru": "Та же банка светилась на старой записи камеры.",
-		"note_en": "The same dent shows up on the old camera tape.",
-		"seal_left": "СК-07",
-		"seal_options": ["14", "07", "29"],
-		"seal_correct_idx": 1,
-		"recrimped": true,
+		"note_ru": "Вмятина полумесяцем и двойной обжим пломбы.",
+		"note_en": "Crescent dent and re-crimped lead seal.",
 	},
 	"013": {
-		"id": "013", "carrier": "P", "sprite": "res://assets/v2/item_013_stool.png",
+		"id": "013", "cat": "P", "sprite": "res://assets/v2/item_013_stool.png",
 		"ru": "013 · Стул «Бийская сталь»", "en": "013 · Biysk Steel Stool",
-		"source_ru": "Обрешётка мебели · 3 шт", "source_en": "Furniture crate · 3 units",
-		"decl_ru": "Заявлено: списанная мебель", "decl_en": "Declared: scrapped furniture",
-		"found_ru": "Нашли: метка ремонтника Т. на ножке", "found_en": "Found: tech T.'s stamp on the leg",
-		"note_ru": "Т. помнит, кто варил люк в подсобке.",
-		"note_en": "Tech T. remembers who welded the backroom hatch.",
-		"seal_left": "ТМ-3",
-		"seal_options": ["3А", "9Б", "1В"],
-		"seal_correct_idx": 0,
-		"recrimped": false,
+		"note_ru": "Метка ремонтника Т. на ножке.",
+		"note_en": "Tech T.'s stamp etched on the leg.",
 	},
 	"016": {
-		"id": "016", "carrier": "P", "sprite": "res://assets/v2/item_016_box.png",
+		"id": "016", "cat": "P", "sprite": "res://assets/v2/item_016_box.png",
 		"ru": "016 · «Не лезь»", "en": "016 · Do Not Open Box",
-		"source_ru": "Короб сборщиков А. · 3 шт", "source_en": "Collector crate A. · 3 units",
-		"decl_ru": "Заявлено: пустая ведомость", "decl_en": "Declared: empty manifest",
-		"found_ru": "Нашли: внутри счёт, пломба переобжата", "found_en": "Found: counting inside, re-crimped lead",
-		"note_ru": "Без фото пломбы этот обжим никто не докажет.",
-		"note_en": "Without a photo, nobody can prove it was re-crimped.",
-		"seal_left": "АЛ-8",
-		"seal_options": ["04", "16", "88"],
-		"seal_correct_idx": 1,
-		"recrimped": true,
+		"note_ru": "Внутри слышен счёт, ведомость пуста.",
+		"note_en": "Counting echoes inside; manifest is blank.",
 	},
 	"022": {
-		"id": "022", "carrier": "P", "sprite": "res://assets/v2/item_022_kkt.png",
+		"id": "022", "cat": "P", "sprite": "res://assets/v2/item_022_kkt.png",
 		"ru": "022 · «Смерть ККТ»", "en": "022 · Dead KKT Terminal",
-		"source_ru": "Возврат сервиса · 3 шт", "source_en": "Service return · 3 units",
-		"decl_ru": "Заявлено: сгорел блок питания", "decl_en": "Declared: dead PSU",
-		"found_ru": "Нашли: печатает приветствие до включения", "found_en": "Found: prints greeting before power-on",
-		"note_ru": "Серийник совпадает со старой будкой.",
-		"note_en": "Serial matches the old kiosk.",
-		"seal_left": "КК-2",
-		"seal_options": ["09", "22", "45"],
-		"seal_correct_idx": 1,
-		"recrimped": true,
+		"note_ru": "Печатает приветствие ещё до включения.",
+		"note_en": "Prints a greeting before power-on.",
 	},
 	"003": {
-		"id": "003", "carrier": "C", "sprite": "res://assets/v2/item_003_receipt.png",
+		"id": "003", "cat": "C", "sprite": "res://assets/v2/item_003_receipt.png",
 		"ru": "003 · Чек −404 ₽", "en": "003 · Receipt −404 ₽",
-		"source_ru": "Лента НСК · 3 шт", "source_en": "NSK tape · 3 units",
-		"decl_ru": "Заявлено: закрытый возврат", "decl_en": "Declared: closed return",
-		"found_ru": "Нашли: повторяется строка −404 ₽ в 03:17", "found_en": "Found: repeated −404 ₽ line at 03:17",
-		"note_ru": "Сумма на бумаге не списывается с кассы.",
-		"note_en": "The printed refund never leaves the drawer.",
-		"dup_idx": 1,
-		"hdr_l_ru": "Касса НСК", "hdr_l_en": "NSK Register",
-		"hdr_r_ru": "Возврат", "hdr_r_en": "Return Copy",
-		"left_ru": ["01:12 · Уголь · 420 ₽", "03:17 · −404 ₽ · НСК", "03:45 · Чаша · 590 ₽", "04:10 · Щипцы · 390 ₽"],
-		"right_ru": ["01:40 · Фольга · 310 ₽", "03:17 · −404 ₽ · НСК", "03:58 · Колба · 990 ₽", "04:24 · Мята · 650 ₽"],
-		"left_en": ["01:12 · Coal · 420 ₽", "03:17 · −404 ₽ · NSK", "03:45 · Bowl · 590 ₽", "04:10 · Tongs · 390 ₽"],
-		"right_en": ["01:40 · Foil · 310 ₽", "03:17 · −404 ₽ · NSK", "03:58 · Flask · 990 ₽", "04:24 · Mint · 650 ₽"],
+		"note_ru": "Строка 03:17 не списывается с кассы.",
+		"note_en": "The 03:17 refund never leaves the drawer.",
 	},
 	"017": {
-		"id": "017", "carrier": "C", "sprite": "res://assets/v2/item_017_receipt_pair.png",
+		"id": "017", "cat": "C", "sprite": "res://assets/v2/item_017_receipt_pair.png",
 		"ru": "017 · Квитанция «Красный 45»", "en": "017 · Krasny 45 Receipt",
-		"source_ru": "Папка Л. · 3 шт", "source_en": "L.'s folder · 3 units",
-		"decl_ru": "Заявлено: одна закрытая продажа", "decl_en": "Declared: single closed sale",
-		"found_ru": "Нашли: дубль №017 на 33 087 ₽", "found_en": "Found: duplicate #017 for 33 087 ₽",
-		"note_ru": "Открывает полку «Связь» и звонок второй точке.",
-		"note_en": "Unlocks the Link shelf and the call to the second shop.",
-		"dup_idx": 2,
-		"hdr_l_ru": "Касса НСК", "hdr_l_en": "NSK Register",
-		"hdr_r_ru": "Копия · Красный 45", "hdr_r_en": "Copy · Krasny 45",
-		"left_ru": ["01:05 · Уголь 1кг · 420 ₽", "02:18 · Мундштуки · 180 ₽", "03:17 · №017 · 33 087 ₽", "04:02 · Жижа Мята · 650 ₽"],
-		"right_ru": ["01:22 · Щипцы · 390 ₽", "02:41 · Фольга 10м · 310 ₽", "03:17 · №017 · 33 087 ₽", "04:19 · Чаша глина · 590 ₽"],
-		"left_en": ["01:05 · Coal 1kg · 420 ₽", "02:18 · Tips · 180 ₽", "03:17 · #017 · 33 087 ₽", "04:02 · Mint Juice · 650 ₽"],
-		"right_en": ["01:22 · Tongs · 390 ₽", "02:41 · Foil 10m · 310 ₽", "03:17 · #017 · 33 087 ₽", "04:19 · Clay bowl · 590 ₽"],
+		"note_ru": "Дубль №017 на 33 087 ₽ с подписью Л.",
+		"note_en": "Duplicate #017 for 33 087 ₽ signed by L.",
 	},
 	"026": {
-		"id": "026", "carrier": "C", "sprite": "res://assets/v2/item_026_spool.png",
+		"id": "026", "cat": "C", "sprite": "res://assets/v2/item_026_spool.png",
 		"ru": "026 · Лента с НДС на душу", "en": "026 · Tax-on-Soul Spool",
-		"source_ru": "Шпуля терминала · 3 шт", "source_en": "Terminal spool · 3 units",
-		"decl_ru": "Заявлено: клиентская копия", "decl_en": "Declared: customer copy",
-		"found_ru": "Нашли: повтор подписи сменщика", "found_en": "Found: duplicate shift-mate signature",
 		"note_ru": "Один и тот же почерк закрыл оба чека.",
-		"note_en": "The same handwriting signed both receipts.",
-		"dup_idx": 3,
-		"hdr_l_ru": "Шпуля НСК", "hdr_l_en": "NSK Spool",
-		"hdr_r_ru": "Копия архива", "hdr_r_en": "Archive Copy",
-		"left_ru": ["00:41 · Уголь · 420 ₽", "01:55 · Сетка · 150 ₽", "02:30 · Калауд · 890 ₽", "04:12 · Подпись Л. · 0 ₽"],
-		"right_ru": ["00:58 · Мята · 650 ₽", "02:04 · Пружина · 220 ₽", "03:02 · Силикон · 450 ₽", "04:12 · Подпись Л. · 0 ₽"],
-		"left_en": ["00:41 · Coal · 420 ₽", "01:55 · Mesh · 150 ₽", "02:30 · HMD · 890 ₽", "04:12 · Signed L. · 0 ₽"],
-		"right_en": ["00:58 · Mint · 650 ₽", "02:04 · Spring · 220 ₽", "03:02 · Hose · 450 ₽", "04:12 · Signed L. · 0 ₽"],
+		"note_en": "The same handwriting signed both copies.",
 	},
 }
 
-const NOTES := {
-	"n01": {"src_ru": "Накладная · 23:14", "src_en": "Manifest · 23:14", "ru": "Белая «Газель» сдала 39 мест вместо 40. Водитель махнул рукой и уехал в снег.", "en": "The white Gazelle dropped 39 of 40 units. The driver waved and vanished into the snow."},
-	"n02": {"src_ru": "Бирка · поле Ф", "src_en": "Tag · field F", "ru": "Под защитным слоем попадаются чужие адреса. Сдирать оба поля без копира — терять премию.", "en": "Foreign addresses hide under scratch foil. Peeling both fields without a Copier drops the bonus."},
-	"n03": {"src_ru": "Фото пломбы · П", "src_en": "Seal photo · P", "ru": "Пломба переобжата вручную. Снимок до вскрытия фиксирует следы, даже если короб пустой.", "en": "The seal was re-crimped by hand. Shooting it before opening keeps proof even if the box is empty."},
-	"n04": {"src_ru": "Лоток тары · шредер", "src_en": "Carton tray · shredder", "ru": "На шве пустой коробки мелькнула вторая метка. Шредер режет только тару после чека.", "en": "A second mark flashed inside an empty carton seam. The shredder only eats posted empties."},
-	"n05": {"src_ru": "Линия · первый проход", "src_en": "Line · first pass", "ru": "Сменщик берёт чистые тройки, пока ты держишь спорные места. На исключениях линия встаёт.", "en": "Shift-mate clears clean 3-packs while you handle disputes. Exceptions pause the line."},
-	"n06": {"src_ru": "Банка 012 · архив", "src_en": "Can 012 · archive", "ru": "Вмятина полумесяцем на крышке совпадает с кадром старого регистратора.", "en": "The crescent dent on the lid matches the frame from the old recorder."},
-	"n07": {"src_ru": "Стул 013 · ремонт Т.", "src_en": "Stool 013 · tech T.", "ru": "На ножке выбито «Т.». По словам сменщиков, он ставил люк под столом.", "en": "Stamped 'T.' on the leg. Shift-mates say he welded the hatch beneath the counter."},
-	"n08": {"src_ru": "Квитанция 017 · Л.", "src_en": "Receipt 017 · L.", "ru": "«На Красном опять тридцать три тысячи. Стажёр второй день, он столько на калькуляторе не видел».", "en": "“Krasny hit thirty-three thousand again. The trainee couldn't type that on a calculator.”"},
-	"n09": {"src_ru": "Жетоны 777", "src_en": "777 Tokens", "ru": "После двух закрытых заказов в лоток выпал жетон от отключённого автомата. За рубли не продаётся.", "en": "After two closed orders, a token dropped from the unplugged machine. Not for sale in rubles."},
-}
-
-const ORDER_TEMPLATES := {
-	"showcase": {"kind": "showcase", "target": 6, "reward": 160, "ru": "Витрина · %d / %d обычных мест", "en": "Showcase · %d / %d clean units"},
-	"returns": {"kind": "returns", "target": 2, "reward": 160, "ru": "Возврат · %d / %d ручных сверок", "en": "Returns · %d / %d manual checks"},
-	"archive": {"kind": "archive", "target": 1, "reward": 160, "ru": "Архив · %d / %d сверка чеков", "en": "Archive · %d / %d receipt check"},
-}
+const C_POOL_RU := ["Уголь 1кг", "Фольга 10м", "Чаша глина", "Мундштуки", "Жижа Мята", "Щипцы", "Калауд", "Силикон", "Сетка", "Пружина"]
+const C_POOL_EN := ["Coal 1kg", "Foil 10m", "Clay bowl", "Mouth tips", "Mint juice", "Tongs", "HMD", "Hose", "Mesh", "Spring"]
 
 static func get_item(item_id: String) -> Dictionary:
 	return ITEMS.get(item_id, ITEMS["clean_pack"])
@@ -220,77 +151,143 @@ static func get_item(item_id: String) -> Dictionary:
 static func get_item_sprite(item_id: String) -> String:
 	return String(get_item(item_id).get("sprite", "res://assets/v2/item_clean_bundle.png"))
 
-static func make_batch(seq: int, item_id: String, units: int = 3, is_clean: bool = false, bonus: int = 80) -> Dictionary:
-	var it: Dictionary = get_item(item_id)
-	var carrier: String = String(it.get("carrier", "L"))
-	return {
-		"batch_id": "b_%s_%d" % [item_id, seq],
+static func category_mult(lv: int) -> float:
+	return 1.0 + maxf(0.0, float(lv - 1)) * 0.30
+
+static func xp_for_next_level(lv: int) -> int:
+	return 30 + (lv - 1) * 20
+
+static func get_display_range(cat: String, lv: int) -> Vector2i:
+	var d: Dictionary = PACK_DEFS.get(cat, PACK_DEFS["L"])
+	var m: float = category_mult(lv)
+	return Vector2i(int(round(int(d["min_v"]) * m)), int(round(int(d["max_v"]) * m)))
+
+static func get_expected_value(cat: String, lv: int, has_loupe: bool = false) -> int:
+	var d: Dictionary = PACK_DEFS.get(cat, PACK_DEFS["L"])
+	var m: float = category_mult(lv)
+	var dud_p: float = maxf(0.06, float(d["dud_chance"]) - (lv - 1) * 0.03)
+	var rare_p: float = minf(0.45, float(d["rare_chance"]) + (lv - 1) * 0.04 + (0.08 if has_loupe else 0.0))
+	var com_p: float = maxf(0.10, 1.0 - dud_p - rare_p)
+	var dud_avg: float = (float(d["dud_min"]) + float(d["dud_max"])) * 0.5
+	var com_avg: float = (float(d["com_min"]) + float(d["com_max"])) * 0.5
+	var rare_avg: float = (float(d["rare_min"]) + float(d["rare_max"])) * 0.5
+	return int(round((dud_p * dud_avg + com_p * com_avg + rare_p * rare_avg) * m))
+
+static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_loupe: bool, collection: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var d: Dictionary = PACK_DEFS.get(cat, PACK_DEFS["L"])
+	var m: float = category_mult(lv)
+	var dud_p: float = maxf(0.06, float(d["dud_chance"]) - (lv - 1) * 0.03)
+	var rare_p: float = minf(0.45, float(d["rare_chance"]) + (lv - 1) * 0.04 + (0.08 if has_loupe else 0.0))
+
+	var roll: float = rng.randf()
+	var rarity: String = "common"
+	var raw_val: int = 0
+	var item_id: String = "clean_pack"
+	if roll < dud_p:
+		rarity = "dud"
+		raw_val = rng.randi_range(int(d["dud_min"]), int(d["dud_max"]))
+		item_id = "dud"
+	elif roll > 1.0 - rare_p:
+		rarity = "rare"
+		raw_val = rng.randi_range(int(d["rare_min"]), int(d["rare_max"]))
+		# Inject undiscovered story find for Дело 39/40 naturally without capping regular play!
+		var sids: Array = d.get("story_ids", [])
+		for sid in sids:
+			if not collection.has(sid):
+				item_id = String(sid)
+				rarity = "story"
+				break
+		if item_id == "clean_pack" and not sids.is_empty():
+			item_id = String(sids[rng.randi_range(0, sids.size() - 1)])
+	else:
+		raw_val = rng.randi_range(int(d["com_min"]), int(d["com_max"]))
+		if cat == "F":
+			item_id = ["006", "010", "019", "032"][rng.randi_range(0, 3)]
+		elif cat == "P":
+			item_id = ["012", "013", "016", "022"][rng.randi_range(0, 3)]
+		elif cat == "C":
+			item_id = ["003", "017", "026"][rng.randi_range(0, 2)]
+
+	var base_value: int = maxi(5, int(round(raw_val * m)))
+	var pack := {
+		"pack_id": "pk_%s_%d" % [cat, pack_id],
+		"cat": cat,
+		"lv": lv,
+		"seed": seed_val,
+		"cost": int(d["cost"]),
+		"rarity": rarity,
 		"item_id": item_id,
-		"carrier": carrier,
-		"kind": "item_005" if item_id == "005" else ("clean_3" if is_clean else item_id),
-		"state": "AVAILABLE",
-		"units": units,
-		"base_rub": units * 40,
-		"bonus_rub": 0 if is_clean else bonus,
-		"is_clean": is_clean,
-		"open_mode": "",
-		"f_peeled_a": false,
-		"f_peeled_b": false,
-		"p_seal_matched": false,
-		"p_photographed": false,
-		"tag_compromised": false,
-		"from_tray": false,
+		"base_value": base_value,
+		"state": "OPENING",
+		"is_rescue": false,
+		"is_tutorial": false,
+		"mistake_made": false,
+		"tag_torn": false,
+		"rough_tear_roll": rng.randf() < 0.40,
+		"quality_mult": 1.0,
+		"final_payout": base_value,
+		"net_profit": base_value - int(d["cost"]),
 	}
 
-static func build_night1_queue(bonus: int = 80) -> Array:
-	# Total = 38 units (+ 1 unit for opening 005 = EXACTLY 39 finite manifest units!)
-	var plan := [
-		["clean_pack", 3, true],
-		["006", 3, false],
-		["clean_pack", 3, true],
-		["012", 3, false],
-		["017", 3, false], # Unique story receipt 017 — appears ONCE in Night 1!
-		["clean_pack", 3, true],
-		["010", 3, false],
-		["004", 3, false],
-		["013", 3, false],
-		["003", 3, false],
-		["clean_pack", 3, true],
-		["019", 3, false],
-		["016", 2, false], # 12*3 + 2 = 38 (+ 005 = 39!)
-	]
-	var q: Array = []
-	var seq: int = 10
-	for row in plan:
-		q.append(make_batch(seq, String(row[0]), int(row[1]), bool(row[2]), bonus))
-		seq += 1
-	return q
-
-static func build_reload_queue(route: String, start_seq: int, bonus: int = 80, has_return_run: bool = false) -> Array:
-	# Free 12-unit reload (+3 clean bonus with return_run) — NEVER duplicates 017!
-	var seq: int = start_seq
-	var q: Array = []
-	var plan: Array = []
-	match route:
-		"returns":
-			plan = [["010", 3, false], ["022", 3, false], ["032", 3, false], ["clean_pack", 3, true]]
-		"archive":
-			plan = [["026", 3, false], ["003", 3, false], ["019", 3, false], ["clean_pack", 3, true]]
-		_:
-			plan = [["clean_pack", 3, true], ["clean_pack", 3, true], ["004", 3, false], ["006", 3, false]]
-	if has_return_run:
-		plan.append(["clean_pack", 3, true])
-	for row in plan:
-		q.append(make_batch(seq, String(row[0]), int(row[1]), bool(row[2]), bonus))
-		seq += 1
-	return q
-
-static func make_order(seq: int, kind: String) -> Dictionary:
-	var t: Dictionary = ORDER_TEMPLATES.get(kind, ORDER_TEMPLATES["showcase"])
-	return {
-		"order_id": "ord_%s_%d" % [kind, seq],
-		"kind": kind,
-		"progress": 0,
-		"target": int(t["target"]),
-		"reward": int(t["reward"]),
-	}
+	if cat == "F":
+		var ztypes: Array = ["target", "neutral", "trap"]
+		# Deterministic Fisher-Yates shuffle
+		for i in range(ztypes.size() - 1, 0, -1):
+			var j: int = rng.randi_range(0, i)
+			var tmp = ztypes[i]
+			ztypes[i] = ztypes[j]
+			ztypes[j] = tmp
+		pack["f_zones"] = ztypes
+		pack["f_scratched"] = [false, false, false]
+		pack["f_target_idx"] = ztypes.find("target")
+	elif cat == "P":
+		var code_num: int = rng.randi_range(10, 98)
+		var correct_idx: int = rng.randi_range(0, 2)
+		var opts: Array = []
+		while opts.size() < 3:
+			var cand: String = str(code_num if opts.size() == correct_idx else rng.randi_range(10, 98))
+			if cand in opts:
+				continue
+			opts.append(cand)
+		pack["p_seal_left"] = "ПР-%d" % code_num
+		pack["p_seal_options"] = opts
+		pack["p_seal_correct_idx"] = correct_idx
+		pack["p_recrimped"] = (rng.randf() < 0.55)
+		pack["p_photographed"] = false
+		pack["p_seal_ok"] = false
+	elif cat == "C":
+		var dup_idx: int = rng.randi_range(0, 3)
+		var dup_hh: int = rng.randi_range(0, 4)
+		var dup_mm: int = rng.randi_range(10, 58)
+		var dup_amt: int = rng.randi_range(180, 980) * 10 + 7
+		var dup_num: int = rng.randi_range(101, 899)
+		var left_ru: Array = []
+		var right_ru: Array = []
+		var left_en: Array = []
+		var right_en: Array = []
+		for r in range(4):
+			if r == dup_idx:
+				var line_ru: String = "%02d:%02d · №%d · %d ₽" % [dup_hh, dup_mm, dup_num, dup_amt]
+				var line_en: String = "%02d:%02d · #%d · %d ₽" % [dup_hh, dup_mm, dup_num, dup_amt]
+				left_ru.append(line_ru); right_ru.append(line_ru)
+				left_en.append(line_en); right_en.append(line_en)
+			else:
+				var il: int = (r * 3 + rng.randi_range(0, 2)) % C_POOL_RU.size()
+				var ir: int = (il + 1 + rng.randi_range(0, 3)) % C_POOL_RU.size()
+				var al: int = rng.randi_range(15, 79) * 10
+				var ar: int = al + rng.randi_range(2, 15) * 10
+				var ml: int = rng.randi_range(10, 55)
+				var mr: int = (ml + 17) % 58
+				left_ru.append("0%d:%02d · %s · %d ₽" % [r, ml, C_POOL_RU[il], al])
+				right_ru.append("0%d:%02d · %s · %d ₽" % [r, mr, C_POOL_RU[ir], ar])
+				left_en.append("0%d:%02d · %s · %d ₽" % [r, ml, C_POOL_EN[il], al])
+				right_en.append("0%d:%02d · %s · %d ₽" % [r, mr, C_POOL_EN[ir], ar])
+		pack["c_dup_idx"] = dup_idx
+		pack["c_left_ru"] = left_ru
+		pack["c_right_ru"] = right_ru
+		pack["c_left_en"] = left_en
+		pack["c_right_en"] = right_en
+		pack["c_match_ok"] = false
+	return pack

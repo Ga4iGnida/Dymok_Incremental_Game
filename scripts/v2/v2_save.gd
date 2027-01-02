@@ -74,53 +74,39 @@ func _default_gear() -> Dictionary:
 		g[gid] = false
 	return g
 
+func _default_stacks() -> Dictionary:
+	var s := {}
+	for cat in V2Catalog.PACK_ORDER:
+		s[cat] = []
+	return s
+
+func _default_cat_stats() -> Dictionary:
+	return {
+		"L": {"lv": 1, "xp": 0, "opened": 0, "unlocked": true},
+		"F": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
+		"P": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
+		"C": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
+	}
+
 func default_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
-		"profile_id": "v2_main",
-		"night_id": 1,
+		"profile_id": "v2_p2b",
 		"revision": 0,
 		"cash_rub": 0,
-		"manifest_remaining": 39,
-		"p2_manifest_init": false,
-		"tutorial_step": 0, # 0=005 open/post, 1=buy clamp prompt, 2=cart loop
-		"next_batch_seq": 30,
+		"rng_seed": 20270202,
+		"next_pack_seq": 10,
+		"tutorial_step": 0, # 0=starter 005, 1=buy first pack, 2=free physical desk play
 		"gear": _default_gear(),
-		"manifest_queue": [],
-		"exception_tray": [],
-		"empty_cartons": [],
-		"batches_available": [],
-		"active_batch": {},
-		"orders": {
-			"active": V2Catalog.make_order(1, "showcase"),
-			"offers": [V2Catalog.make_order(2, "returns"), V2Catalog.make_order(3, "archive")],
-			"completed_count": 0,
-			"next_order_seq": 4,
-		},
-		"tokens_777": 0,
-		"tokens_777_unlocked": false,
-		"flags": {"verified_017": false, "shredder_clue_found": false},
-		"notes": {},
-		"shiftmate": {
-			"enabled": true,
-			"rule_mode": "auto_clean",
-			"running": false,
-			"reserved_batch_ids": [],
-			"reserved_units": 0,
-			"progress": 0.0,
-			"duration": 8.0,
-			"completed_batches": 0,
-			"status_key": "sm_idle",
-		},
-		"metrics": {
-			"manual_commands": 0,
-			"auto_batches": 0,
-			"repeated_same_type": 0,
-			"last_carrier": "",
-		},
-		"ledger": [],
+		"stacks": _default_stacks(),
+		"auto_queue": [],
+		"auto_active": {},
+		"auto_enabled": true,
+		"active_pack": {},
+		"cat_stats": _default_cat_stats(),
+		"collection": {},
+		"last_result": {},
 		"posted_op_ids": {},
-		"archive": {},
 	}
 
 func _read_text(path: String) -> Dictionary:
@@ -146,61 +132,43 @@ func parse_profile(raw_text: String) -> Dictionary:
 
 func sanitize_profile(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = default_profile()
-	for ik in ["night_id", "revision", "cash_rub", "manifest_remaining", "tutorial_step", "next_batch_seq", "tokens_777"]:
+	for ik in ["revision", "cash_rub", "rng_seed", "next_pack_seq", "tutorial_step"]:
 		if raw.has(ik) and (typeof(raw[ik]) == TYPE_INT or typeof(raw[ik]) == TYPE_FLOAT):
 			out[ik] = maxi(0, int(raw[ik]))
-	if raw.has("profile_id") and typeof(raw["profile_id"]) == TYPE_STRING:
-		out["profile_id"] = String(raw["profile_id"])
-	for bk in ["p2_manifest_init", "tokens_777_unlocked"]:
-		if raw.has(bk) and typeof(raw[bk]) == TYPE_BOOL:
-			out[bk] = bool(raw[bk])
+	if raw.has("auto_enabled") and typeof(raw["auto_enabled"]) == TYPE_BOOL:
+		out["auto_enabled"] = bool(raw["auto_enabled"])
 	if raw.has("gear") and typeof(raw["gear"]) == TYPE_DICTIONARY:
 		var rg: Dictionary = raw["gear"]
 		var ng: Dictionary = _default_gear()
 		for gid in V2Catalog.GEAR_ORDER:
 			ng[gid] = bool(rg.get(gid, false))
 		out["gear"] = ng
-	for ak in ["manifest_queue", "exception_tray", "empty_cartons", "batches_available", "ledger"]:
+	if raw.has("stacks") and typeof(raw["stacks"]) == TYPE_DICTIONARY:
+		var rs: Dictionary = raw["stacks"]
+		var ns: Dictionary = _default_stacks()
+		for cat in V2Catalog.PACK_ORDER:
+			if rs.has(cat) and typeof(rs[cat]) == TYPE_ARRAY:
+				ns[cat] = (rs[cat] as Array).duplicate(true)
+		out["stacks"] = ns
+	if raw.has("cat_stats") and typeof(raw["cat_stats"]) == TYPE_DICTIONARY:
+		var rc: Dictionary = raw["cat_stats"]
+		var nc: Dictionary = _default_cat_stats()
+		for cat in V2Catalog.PACK_ORDER:
+			if rc.has(cat) and typeof(rc[cat]) == TYPE_DICTIONARY:
+				var e: Dictionary = rc[cat]
+				nc[cat] = {
+					"lv": maxi(1, int(e.get("lv", 1))),
+					"xp": maxi(0, int(e.get("xp", 0))),
+					"opened": maxi(0, int(e.get("opened", 0))),
+					"unlocked": bool(e.get("unlocked", cat == "L")),
+				}
+		out["cat_stats"] = nc
+	for ak in ["auto_queue"]:
 		if raw.has(ak) and typeof(raw[ak]) == TYPE_ARRAY:
 			out[ak] = (raw[ak] as Array).duplicate(true)
-	for dk in ["active_batch", "posted_op_ids", "archive", "notes"]:
+	for dk in ["auto_active", "active_pack", "collection", "last_result", "posted_op_ids"]:
 		if raw.has(dk) and typeof(raw[dk]) == TYPE_DICTIONARY:
 			out[dk] = (raw[dk] as Dictionary).duplicate(true)
-	if raw.has("flags") and typeof(raw["flags"]) == TYPE_DICTIONARY:
-		var rf: Dictionary = raw["flags"]
-		out["flags"] = {
-			"verified_017": bool(rf.get("verified_017", false)),
-			"shredder_clue_found": bool(rf.get("shredder_clue_found", false)),
-		}
-	if raw.has("orders") and typeof(raw["orders"]) == TYPE_DICTIONARY:
-		var ro: Dictionary = raw["orders"]
-		out["orders"] = {
-			"active": (ro.get("active", out["orders"]["active"]) as Dictionary).duplicate(true) if typeof(ro.get("active")) == TYPE_DICTIONARY else out["orders"]["active"],
-			"offers": (ro.get("offers", out["orders"]["offers"]) as Array).duplicate(true) if typeof(ro.get("offers")) == TYPE_ARRAY else out["orders"]["offers"],
-			"completed_count": maxi(0, int(ro.get("completed_count", 0))),
-			"next_order_seq": maxi(1, int(ro.get("next_order_seq", 4))),
-		}
-	if raw.has("shiftmate") and typeof(raw["shiftmate"]) == TYPE_DICTIONARY:
-		var rsm: Dictionary = raw["shiftmate"]
-		out["shiftmate"] = {
-			"enabled": bool(rsm.get("enabled", true)),
-			"rule_mode": "auto_clean" if String(rsm.get("rule_mode", "auto_clean")) == "auto_clean" else "manual",
-			"running": bool(rsm.get("running", false)),
-			"reserved_batch_ids": (rsm.get("reserved_batch_ids", []) as Array).duplicate(true) if typeof(rsm.get("reserved_batch_ids")) == TYPE_ARRAY else [],
-			"reserved_units": maxi(0, int(rsm.get("reserved_units", 0))),
-			"progress": clampf(float(rsm.get("progress", 0.0)), 0.0, 60.0),
-			"duration": maxf(1.0, float(rsm.get("duration", 8.0))),
-			"completed_batches": maxi(0, int(rsm.get("completed_batches", 0))),
-			"status_key": String(rsm.get("status_key", "sm_idle")),
-		}
-	if raw.has("metrics") and typeof(raw["metrics"]) == TYPE_DICTIONARY:
-		var rm: Dictionary = raw["metrics"]
-		out["metrics"] = {
-			"manual_commands": maxi(0, int(rm.get("manual_commands", 0))),
-			"auto_batches": maxi(0, int(rm.get("auto_batches", 0))),
-			"repeated_same_type": maxi(0, int(rm.get("repeated_same_type", 0))),
-			"last_carrier": String(rm.get("last_carrier", "")),
-		}
 	out["schema_version"] = SCHEMA_VERSION
 	return out
 

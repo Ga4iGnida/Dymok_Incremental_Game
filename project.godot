@@ -15,8 +15,8 @@ config/name_localized={
 "en": "DYM'OK V2: Second Signature",
 "ru": "ДЫМ'ОК V2: Вторая подпись"
 }
-config/description="18+ PC pixel-art intake incremental game — V2 P2 Economy & Loop (Nemirovicha 156, NSK)."
-config/version="2.0.0-p2"
+config/description="18+ PC pixel-art intake incremental game — V2 P2b Physical Desk Loop (Nemirovicha 156, NSK)."
+config/version="2.0.0-p2b"
 config/icon="res://assets/icon.png"
 run/main_scene="res://scenes/v2_main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

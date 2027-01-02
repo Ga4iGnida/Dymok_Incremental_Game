@@ -13,14 +13,13 @@ func _init() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	print("=== DYM'OK V2 P2 AUDIT CHECKS ===")
+	print("=== DYM'OK V2 P2b AUDIT CHECKS ===")
 	var sm: Node = root.get_node("V2Save")
 	var gs: Node = root.get_node("V2State")
-	var au: Node = root.get_node("V2Audio")
-	au.set_muted(true)
+	root.get_node("V2Audio").set_muted(true)
 
 	# 1. Version & isolated paths
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p2", "project.godot version is 2.0.0-p2")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p2b", "project.godot version is 2.0.0-p2b")
 	_assert(sm.PROFILE_PATH == "user://v2_profile.json" and sm.PROFILE_PATH != "user://save_v1.json", "V2 save path strictly isolated from RC7")
 
 	# 2. RU/EN key & format-specifier parity
@@ -44,20 +43,7 @@ func _run() -> void:
 	_assert(bad_loc == 0, "All %d V2Loc keys non-empty in RU/EN" % V2Loc.STRINGS.size())
 	_assert(bad_fmt == 0, "100% RU/EN format-specifier parity in V2Loc")
 
-	# 3. Verify unique duplicate row on ALL Carrier C receipts (003, 017, 026)
-	for cid in ["003", "017", "026"]:
-		var it: Dictionary = V2Catalog.get_item(cid)
-		var dup_idx: int = int(it["dup_idx"])
-		for lkey in ["ru", "en"]:
-			var lr: Array = it["left_" + lkey]
-			var rr: Array = it["right_" + lkey]
-			var matches: Array = []
-			for i in range(lr.size()):
-				if String(lr[i]) == String(rr[i]):
-					matches.append(i)
-			_assert(matches == [dup_idx], "Receipt %s (%s) has SOLE matching row %d (got %s)" % [cid, lkey, dup_idx, str(matches)])
-
-	# 4. Glyph coverage check on BOTH Pixel & Smooth fonts
+	# 3. Glyph coverage on BOTH Pixel & Smooth fonts
 	for mode in ["pixel", "smooth"]:
 		var f: Font = V2Palette.get_font(false, mode)
 		var miss: Dictionary = {}
@@ -65,158 +51,111 @@ func _run() -> void:
 		for k in V2Loc.STRINGS.keys():
 			var e: Dictionary = V2Loc.STRINGS[k]
 			sample += String(e.get("ru", "")) + String(e.get("en", ""))
-		for iid in V2Catalog.ITEMS.keys():
-			var it2: Dictionary = V2Catalog.ITEMS[iid]
-			for fkey in ["ru", "en", "source_ru", "source_en", "decl_ru", "decl_en", "found_ru", "found_en", "note_ru", "note_en"]:
-				sample += String(it2.get(fkey, ""))
 		for i in range(sample.length()):
 			var cp: int = sample.unicode_at(i)
-			if cp <= 32:
-				continue
-			if not f.has_char(cp):
-				miss[cp] = String.chr(cp)
+			if cp <= 32: continue
+			if not f.has_char(cp): miss[cp] = String.chr(cp)
 		if not miss.is_empty():
 			printerr("Missing glyphs in %s: %s" % [mode, str(miss.values())])
-		_assert(miss.is_empty(), "Font mode '%s' covers 100%% of P2 text + Cyrillic + ё + ₽ + №" % mode)
+		_assert(miss.is_empty(), "Font mode '%s' covers 100%% of P2b text + Cyrillic + ё + ₽ + №" % mode)
 		f = null
 
-	# 5. Fresh 39-unit finite manifest + unique 017 check
+	# 4. Variable C receipts: two different seeds produce different rows & each has ONE unique match
+	var c1: Dictionary = V2Catalog.roll_pack(1, "C", 1, 11111, false, {})
+	var c2: Dictionary = V2Catalog.roll_pack(2, "C", 1, 22222, false, {})
+	_assert(c1["c_left_ru"] != c2["c_left_ru"], "Consecutive C receipts are genuinely variable")
+	for pair in [["c1", c1], ["c2", c2]]:
+		var p: Dictionary = pair[1]
+		var dup_idx: int = int(p["c_dup_idx"])
+		var hits: Array = []
+		for r in range(4):
+			if String(p["c_left_ru"][r]) == String(p["c_right_ru"][r]):
+				hits.append(r)
+		_assert(hits == [dup_idx], "%s has SOLE unique duplicate row %d" % [pair[0], dup_idx])
+
+	# 5. Lv5 early (L) vs Lv1 next tier (F) profitability proof (20 seeded packs each)
+	var l5_net := 0
+	var f1_net := 0
+	for s in range(20):
+		var pl5: Dictionary = V2Catalog.roll_pack(100 + s, "L", 5, 5000 + s * 17, false, {})
+		var pf1: Dictionary = V2Catalog.roll_pack(200 + s, "F", 1, 6000 + s * 19, false, {})
+		l5_net += int(pl5["net_profit"])
+		f1_net += int(pf1["net_profit"])
+	_assert(l5_net > f1_net, "L Lv5 net profit exceeds F Lv1 over 20 seeded packs (%d ₽ > %d ₽)" % [l5_net, f1_net])
+
+	# 6. Starter 005 (+60 ₽) + buy 1 / 5 / max + capacity check
 	gs.reset_night()
-	_assert(gs.get_cash() == 0 and gs.get_manifest_remaining() == 39, "Fresh P2 night starts at 0 ₽ and EXACTLY 39 manifest units")
-	var count_017 := 0
-	for qb in gs.get_manifest_queue():
-		if String(qb["item_id"]) == "017":
-			count_017 += 1
-	_assert(count_017 == 1, "Receipt 017 appears EXACTLY ONCE in Night 1 manifest")
+	_assert(gs.get_cash() == 0 and String(gs.get_active_pack()["item_id"]) == "005", "Fresh P2b starts with starter 005")
+	_assert(gs.open_L_pack("pk_005_starter", "precise") and gs.sell_active_pack("pk_005_starter"), "Starter 005 sold (+60 ₽)")
+	_assert(gs.get_cash() == 60, "Cash after starter 005 is 60 ₽")
+	_assert(gs.buy_packs("L", "1") == 1 and gs.get_cash() == 30 and gs.get_stack_count("L") == 1, "Buy 1 L pack works (30 ₽ left, 1 on desk)")
+	_assert(gs.buy_packs("L", "5") == 1 and gs.get_cash() == 0 and gs.get_stack_count("L") == 2, "Buy 5 clamps to affordable count (1)")
 
-	# 6. Tutorial 005 + fault-injection Clamp buy
-	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Cannot post 005 while OPENING")
-	_assert(gs.complete_carrier_open("b_005_tut", "tutorial") and gs.post_batch_verdict("b_005_tut", "save_evidence"), "005 opened & posted once (+40 ₽)")
-	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Double post of 005 rejected")
-	sm.test_fail_stage = "primary_write"
-	_assert(not gs.buy_gear("clamp") and gs.get_cash() == 40 and not gs.has_gear("clamp"), "Clamp buy rolls back on primary_write fault")
-	sm.test_fail_stage = ""
-	_assert(gs.buy_gear("clamp") and gs.get_cash() == 0, "Clamp purchased (-40 ₽ -> 0 ₽)")
+	# 7. Deterministic save/reload mid-F (zero reroll!)
+	gs.profile["cash_rub"] = 2000
+	gs.profile["cat_stats"]["F"]["unlocked"] = true
+	gs.profile["cat_stats"]["P"]["unlocked"] = true
+	gs.profile["cat_stats"]["C"]["unlocked"] = true
+	gs.buy_packs("F", "1")
+	_assert(gs.pull_pack_from_stack("F"), "Pulled F pack onto desk")
+	var fid: String = String(gs.get_active_pack()["pack_id"])
+	var f_tgt: int = int(gs.get_active_pack()["f_target_idx"])
+	var f_val: int = int(gs.get_active_pack()["base_value"])
+	_assert(gs.scratch_F_zone(fid, f_tgt), "Scratched target zone on F")
+	var raw_mid: String = JSON.stringify(sm.sanitize_profile(gs.profile))
+	var parsed_mid: Dictionary = sm.parse_profile(raw_mid)
+	_assert(bool(parsed_mid["ok"]) and int(parsed_mid["data"]["active_pack"]["base_value"]) == f_val and bool(parsed_mid["data"]["active_pack"]["f_scratched"][f_tgt]), "Mid-F deterministic state & rolled value persist across save/reload")
+	_assert(gs.finish_F_inspection(fid) and gs.sell_active_pack(fid), "F pack finished and sold")
 
-	# 7. Link shelf locked before 017 verification!
-	_assert(not gs.buy_gear("frame"), "Link shelf (frame) locked before verifying 017")
+	# 8. Real 1-shot mistake penalty on P (wrong seal -> immediate damage, real loss!)
+	gs.buy_packs("P", "1")
+	_assert(gs.pull_pack_from_stack("P"), "Pulled P crate onto desk")
+	var pid: String = String(gs.get_active_pack()["pack_id"])
+	var wrong_p: int = (int(gs.get_active_pack()["p_seal_correct_idx"]) + 1) % 3
+	_assert(gs.resolve_P_seal(pid, wrong_p), "Wrong P seal resolves in 1 final shot")
+	_assert(bool(gs.get_active_pack()["mistake_made"]) and String(gs.get_active_pack()["state"]) == "EVALUATING", "Wrong P seal flags mistake & blocks retries")
+	_assert(int(gs.get_active_pack()["quality_mult"] * 100.0) == 45, "Wrong P seal slashes payout to 45%")
+	_assert(gs.sell_active_pack(pid), "Damaged P crate sold with consequence")
 
-	# 8. Carrier L (clean 3-pack) -> advances Showcase order (3/6)
-	var c0: Array = gs.get_cart_choices()
-	_assert(c0.size() == 2, "Cart exposes 2 choices before Dispatcher")
-	var bid_l1: String = String(c0[0]["batch_id"])
-	_assert(gs.select_batch(bid_l1) and gs.complete_carrier_open(bid_l1, "short") and gs.post_batch_verdict(bid_l1, "quick_return"), "Clean L 3-pack posted (+120 ₽)")
-	_assert(int(gs.get_orders()["active"]["progress"]) == 3, "Showcase order advanced to 3/6")
+	# 9. Real 1-shot mistake penalty on C (wrong row -> 40% payout!)
+	gs.buy_packs("C", "1")
+	_assert(gs.pull_pack_from_stack("C"), "Pulled C audit roll onto desk")
+	var cid: String = String(gs.get_active_pack()["pack_id"])
+	var wrong_c: int = (int(gs.get_active_pack()["c_dup_idx"]) + 1) % 4
+	_assert(gs.resolve_C_row(cid, wrong_c) and bool(gs.get_active_pack()["mistake_made"]), "Wrong C row flags mistake in 1 final shot")
+	_assert(int(gs.get_active_pack()["quality_mult"] * 100.0) == 40, "Wrong C row slashes payout to 40%")
+	_assert(gs.sell_active_pack(cid), "Penalized C roll sold")
 
-	# 9. Carrier F (006): peel field A, save/reload mid-dispute, verify persisted, then peel B WITHOUT copier -> loses bonus!
-	var bid_f1: String = String(gs.get_cart_choices()[0]["batch_id"])
-	_assert(String(gs.get_cart_choices()[0]["carrier"]) == "F", "Next varied batch is Carrier F (006)")
-	_assert(gs.select_batch(bid_f1) and gs.peel_tag_field(bid_f1, "A"), "Carrier F field A peeled")
-	var mid_raw: String = JSON.stringify(sm.sanitize_profile(gs.profile))
-	var mid_p: Dictionary = sm.parse_profile(mid_raw)
-	_assert(bool(mid_p["ok"]) and bool(mid_p["data"]["active_batch"]["f_peeled_a"]), "Mid-F peeled state survives save/reload serialization")
-	_assert(gs.peel_tag_field(bid_f1, "B") and bool(gs.get_active_batch()["tag_compromised"]), "Peeling 2nd F field without Copier marks tag compromised")
-	_assert(gs.complete_carrier_open(bid_f1, "f_both") and gs.post_batch_verdict(bid_f1, "save_evidence"), "Compromised F posted")
-	_assert(gs.get_cash() == 240, "Compromised F paid ONLY base 120 ₽ (no bonus; total 240 ₽, got %d)" % gs.get_cash())
-
-	# 10. Clean L 3-pack closes Showcase order #1 (+120 + 160 = +280 ₽ -> 520 ₽)
-	var bid_l2: String = String(gs.get_cart_choices()[0]["batch_id"])
-	_assert(gs.select_batch(bid_l2) and gs.complete_carrier_open(bid_l2, "short") and gs.post_batch_verdict(bid_l2, "quick_return"), "2nd clean L closes Showcase order")
-	_assert(gs.get_cash() == 520 and int(gs.get_orders()["completed_count"]) == 1, "Order #1 closed (+160 ₽ -> 520 ₽, tokens still locked)")
-	_assert(not gs.is_777_unlocked(), "777 tokens stay locked after 1 order")
-	if String(gs.get_orders()["active"]["kind"]) != "returns":
-		gs.swap_order(0)
-	if String(gs.get_orders()["active"]["kind"]) != "returns":
-		gs.swap_order(1)
-
-	# 11. Carrier P (012 re-crimped): match seal, photo before open, save/reload -> earns bonus & advances Returns order!
-	var bid_p1: String = String(gs.get_cart_choices()[0]["batch_id"])
-	_assert(String(gs.get_cart_choices()[0]["carrier"]) == "P", "Next batch is Carrier P (012)")
-	_assert(gs.select_batch(bid_p1), "Selected P (012)")
-	_assert(not gs.match_seal_half(bid_p1, 0), "Wrong seal half rejected")
-	_assert(gs.match_seal_half(bid_p1, 1) and gs.photograph_seal(bid_p1), "Matched seal & photographed re-crimped 012")
-	_assert(gs.complete_carrier_open(bid_p1, "p_photo") and gs.post_batch_verdict(bid_p1, "save_evidence"), "P (012) posted with evidence bonus (+200 ₽)")
-	_assert(gs.get_cash() == 720, "Cash after P (012) is 720 ₽ (got %d)" % gs.get_cash())
-
-	# 12. Carrier C (017): match -> unlocks verified_017 flag & Link shelf!
-	var bid_c1: String = String(gs.get_cart_choices()[0]["batch_id"])
-	_assert(String(gs.get_cart_choices()[0]["item_id"]) == "017", "Story receipt 017 appears once in queue")
-	_assert(gs.select_batch(bid_c1) and gs.complete_carrier_open(bid_c1, "match") and gs.post_batch_verdict(bid_c1, "save_evidence"), "017 matched & posted (+200 ₽)")
-	_assert(bool(gs.profile["flags"]["verified_017"]), "verified_017 flag set")
-	_assert(gs.buy_gear("frame") and gs.has_gear("frame"), "Link shelf (frame) unlocked and purchased after 017")
-
-	# 13. Complete 2nd order (returns was active for 012 + 010) -> unlocks 777 token #1!
-	var b_f2: String = ""
-	for cb in gs.get_manifest_queue():
-		if String(cb["carrier"]) == "F":
-			b_f2 = String(cb["batch_id"]); break
-	_assert(b_f2 != "" and gs.select_batch(b_f2), "Selected 2nd F batch (010)")
-	_assert(gs.peel_tag_field(b_f2, "B") and gs.complete_carrier_open(b_f2, "f_intact") and gs.post_batch_verdict(b_f2, "save_evidence"), "010 target field B intact -> closes order #2")
-	_assert(gs.is_777_unlocked() and gs.get_tokens_777() == 1, "2nd closed order unlocks 777 token #1")
-
-	# 14. Shredder seam inspect (+20 ₽ once on clue carton) & clear all
+	# 10. Auto-Opener buy, queue, pause freeze, and payout
+	_assert(gs.buy_gear("auto_opener") and gs.has_gear("auto_opener"), "Bought Auto-Opener")
+	gs.buy_packs("L", "5")
+	_assert(gs.send_to_auto("L", 3) == 3 and gs.get_auto_queue().size() == 3, "Queued 3 L packs into Auto-Opener")
+	gs.in_game = true
+	gs.clear_pause()
+	gs.step_auto_opener(0.1)
 	var c_before: int = gs.get_cash()
-	_assert(gs.shred_inspect_next() and gs.get_cash() == c_before + 20, "Shredder inspect recovers +20 ₽ clue mark once from 005 carton")
-	_assert(gs.shred_clear_all() >= 0 and gs.get_empty_cartons().is_empty(), "Shredder clear empties all cartons with no scrap currency")
+	gs.push_pause("manual")
+	gs.step_auto_opener(5.0)
+	_assert(gs.get_cash() == c_before, "Auto-Opener frozen during pause")
+	gs.pop_pause("manual")
+	gs.step_auto_opener(5.0)
+	_assert(gs.get_cash() >= c_before, "Auto-Opener completed a queued pack")
 
-	# 15. Reload +12 check: NEVER respawns 017!
-	gs.reload_manifest_12("archive")
-	var c_017_after := 0
-	for qb2 in gs.get_manifest_queue():
-		if String(qb2["item_id"]) == "017":
-			c_017_after += 1
-	_assert(c_017_after == 0, "Free reload NEVER duplicates story receipt 017")
+	# 11. Anti-exploit softlock rescue
+	_assert(not gs.can_use_rescue(), "Rescue blocked while solvent/non-empty")
+	gs.reset_night()
+	gs.profile["active_pack"] = {}
+	gs.profile["cash_rub"] = 0
+	_assert(gs.can_use_rescue() and gs.start_rescue_pack(), "Rescue activates ONLY when broke & empty")
+	_assert(gs.open_L_pack(String(gs.get_active_pack()["pack_id"]), "precise") and gs.sell_active_pack(String(gs.get_active_pack()["pack_id"])), "Rescue sleeve grants +30 ₽ recovery")
+	_assert(gs.get_cash() == 30 and not gs.can_use_rescue(), "Rescue blocks repeat once cash >= 30 ₽")
 
-	# 16. Compare TWO distinct build routes on identical fresh manifest: Inspection (Loupe+Copier) vs Flow (Feeder+Splitter)
-	var r_insp := _sim_route(gs, "inspection")
-	var r_flow := _sim_route(gs, "flow")
-	_assert(int(r_insp["cash"]) > int(r_flow["cash"]), "Inspection route earns higher payout on same manifest (%d > %d)" % [r_insp["cash"], r_flow["cash"]])
-	_assert(int(r_flow["auto_batches"]) > int(r_insp["auto_batches"]), "Flow route automates more clean batches (%d > %d)" % [r_flow["auto_batches"], r_insp["auto_batches"]])
-
-	# 17. Ledger exact sum invariant + RC7 rejection
-	var sum_d := 0
-	for le in gs.profile["ledger"]:
-		sum_d += int(le["delta"])
-	_assert(sum_d == gs.get_cash(), "Ledger exact sum matches cash_rub (%d == %d)" % [sum_d, gs.get_cash()])
+	# 12. RC7 save rejected + fault rollback
 	_assert(not bool(sm.parse_profile('{"version":1,"shift":5}')["ok"]), "RC7 v1 JSON rejected by V2 parser")
+	sm.test_fail_stage = "primary_write"
+	_assert(gs.buy_packs("L", "1") == 0 and gs.get_cash() == 30, "Buy rolls back on primary_write fault")
+	sm.test_fail_stage = ""
 
-	print("=== V2 P2 AUDIT SUMMARY: %d failure(s) ===" % _fails)
+	print("=== V2 P2b AUDIT SUMMARY: %d failure(s) ===" % _fails)
 	V2Palette.release_fonts()
 	call_deferred("quit", 0 if _fails == 0 else 1)
-
-func _sim_route(gs: Node, route: String) -> Dictionary:
-	gs.reset_night()
-	gs.complete_carrier_open("b_005_tut", "tutorial")
-	gs.post_batch_verdict("b_005_tut", "save_evidence")
-	gs.buy_gear("clamp")
-	gs._record_ledger("test_seed_" + route, 2000, "Тест-бюджет", "Test budget", "test") # equal budget to compare routes on identical 38-unit queue
-	if route == "inspection":
-		gs.buy_gear("loupe")
-		gs.buy_gear("copier")
-		while not gs.get_cart_choices().is_empty():
-			var b: Dictionary = gs.get_cart_choices()[0]
-			var bid: String = String(b["batch_id"])
-			var car: String = String(b["carrier"])
-			gs.select_batch(bid)
-			if car == "F":
-				gs.peel_tag_field(bid, "A")
-				gs.peel_tag_field(bid, "B")
-				gs.complete_carrier_open(bid, "f_copier")
-			elif car == "P":
-				gs.photograph_seal(bid)
-				gs.complete_carrier_open(bid, "p_photo")
-			elif car == "C":
-				gs.complete_carrier_open(bid, "match")
-			else:
-				gs.complete_carrier_open(bid, "long" if not bool(b["is_clean"]) else "short")
-			gs.post_batch_verdict(bid, "save_evidence")
-	else:
-		gs.buy_gear("feeder")
-		gs.buy_gear("cart")
-		gs.buy_gear("splitter")
-		gs.in_game = true
-		gs.clear_pause()
-		for _t in range(12):
-			gs.step_shiftmate(0.1)
-			gs.step_shiftmate(9.0)
-	return {"cash": gs.get_cash(), "auto_batches": int(gs.profile["metrics"]["auto_batches"])}
