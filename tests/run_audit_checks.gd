@@ -732,13 +732,13 @@ func _check_pack2_story_and_economy() -> void:
 	# B4: a_fine stays under 85% cap & zero-effect guard blocks useless purchase
 	_reset_fixture()
 	var afine_def: Dictionary = DataRegistry.get_node_def("a_fine")
-	_assert(float(afine_def["eff"]["fine_red"]) * float(afine_def["max_lv"]) <= 0.85, "B4 a_fine max reduction <= 85% cap")
-	_gs.add_tugriki(100000.0)
-	_gs.data["tree"]["d_rad1"] = 1
-	_gs.data["tree"]["d_rad2"] = 1
-	_gs.data["tree"]["d_rad3"] = 1
+	_assert(float(afine_def["eff"]["fine_cut"]) * float(afine_def["max_lv"]) <= 0.85, "B4 a_fine max reduction <= 85% cap")
+	_gs.data["perks"] = ["p_quiet"]
+	_gs.data["tree"]["a_seal_c"] = 1
+	_gs.data["tree"]["a_fine"] = 1
+	_gs.data["mist"] = 500.0
 	_gs.recalc_stats()
-	_assert(not _gs.can_buy_node("a_fine") or _gs.would_node_have_effect("a_fine"), "B4 zero-effect guard prevents buying capped node")
+	_assert(not _gs.would_node_have_effect("a_fine") and not _gs.can_buy_node("a_fine"), "B4 zero-effect guard prevents buying capped a_fine at 85%")
 
 	# N3: Folder L. reconciliation persists across save/load & sets l_folder_reconciled
 	_reset_fixture()
