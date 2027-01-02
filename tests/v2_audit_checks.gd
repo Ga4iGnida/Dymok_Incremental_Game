@@ -78,7 +78,7 @@ func _run_natural_economy_route(gs: Node) -> Dictionary:
 				"final_cash": gs.get_cash(),
 				"clues": gs.get_core_clue_count(),
 				"items": col.size(),
-				"notes": (gs.get_meta()["notes_unlocked"] as Dictionary).size(),
+				"notes": (gs.get_meta_data()["notes_unlocked"] as Dictionary).size(),
 				"slot_used": int(gs.profile.get("slot_total_used", 0)),
 			}
 
@@ -207,24 +207,24 @@ func _run() -> void:
 	var prev_ok: Dictionary = gs.get_handover_preview()
 	_assert(bool(prev_ok["eligible"]) and int(prev_ok["earn_now"]) == 3, "Handover preview shows exact 3 signatures (017 + bundle + ending)")
 	var col_before: int = gs.get_collection_count()
-	var notes_before: int = (gs.get_meta()["notes_unlocked"] as Dictionary).size()
+	var notes_before: int = (gs.get_meta_data()["notes_unlocked"] as Dictionary).size()
 
 	# Fault injection rollback during handover
 	sm.test_fail_stage = "primary_write"
 	var h_fail: Dictionary = gs.perform_handover("", "")
-	_assert(not bool(h_fail["ok"]) and int(gs.get_meta()["night_index"]) == 1 and int(gs.get_meta()["signatures_total"]) == 0, "Handover rolls back 100% cleanly on primary_write fault")
+	_assert(not bool(h_fail["ok"]) and int(gs.get_meta_data()["night_index"]) == 1 and int(gs.get_meta_data()["signatures_total"]) == 0, "Handover rolls back 100% cleanly on primary_write fault")
 	sm.test_fail_stage = ""
 
 	# Real handover Night #1 -> Night #2 (+3 sigs)
 	var h_ok: Dictionary = gs.perform_handover("", "")
-	_assert(bool(h_ok["ok"]) and int(gs.get_meta()["night_index"]) == 2 and int(gs.get_meta()["signatures_avail"]) == 3, "Voluntary handover advances to Night #2 with +3 signatures")
-	_assert(gs.get_collection_count() == col_before and (gs.get_meta()["notes_unlocked"] as Dictionary).size() == notes_before, "Handover keeps 100% of collection & unlocked notes")
+	_assert(bool(h_ok["ok"]) and int(gs.get_meta_data()["night_index"]) == 2 and int(gs.get_meta_data()["signatures_avail"]) == 3, "Voluntary handover advances to Night #2 with +3 signatures")
+	_assert(gs.get_collection_count() == col_before and (gs.get_meta_data()["notes_unlocked"] as Dictionary).size() == notes_before, "Handover keeps 100% of collection & unlocked notes")
 	_assert(gs.get_cash() == 0 and not gs.has_gear("clamp"), "Handover cleanly resets night cash & gear")
 
 	# Buy nodes: prerequisite check + Tier I unlock
 	_assert(not gs.buy_meta_node("brig_2"), "Cannot buy Tier II node brig_2 without brig_1")
 	_assert(gs.buy_meta_node("brig_1") and gs.buy_meta_node("rev_1") and gs.buy_meta_node("link_1"), "Unlocked all 3 Tier I roles with 3 signatures")
-	_assert(int(gs.get_meta()["signatures_avail"]) == 0, "Signatures spent cleanly down to 0")
+	_assert(int(gs.get_meta_data()["signatures_avail"]) == 0, "Signatures spent cleanly down to 0")
 
 	# Verify Night #2 role loadouts differ genuinely
 	gs.profile["meta"]["night_id"] = "night_test_brig"

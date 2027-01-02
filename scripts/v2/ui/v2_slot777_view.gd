@@ -184,7 +184,7 @@ func _refresh() -> void:
 	if _title_lbl == null:
 		return
 	var tok: int = V2State.get_tokens_777()
-	var sigs: int = int(V2State.get_meta().get("signatures_avail", 0))
+	var sigs: int = int(V2State.get_meta_data().get("signatures_avail", 0))
 	var ptt: int = int(V2State.profile.get("packs_toward_token", 0))
 	var vf: int = int(V2State.profile.get("voucher_forecast", 0))
 	var vd: int = int(V2State.profile.get("voucher_double", 0))

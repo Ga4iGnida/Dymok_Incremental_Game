@@ -132,7 +132,7 @@ func _add_section(title_txt: String, border: Color) -> VBoxContainer:
 func _refresh() -> void:
 	if _title_lbl == null:
 		return
-	var sigs: int = int(V2State.get_meta().get("signatures_avail", 0))
+	var sigs: int = int(V2State.get_meta_data().get("signatures_avail", 0))
 	_cur_lbl.text = V2Loc.tf("top_bar_cur", [V2Palette.fmt_rub(V2State.get_cash()), V2State.get_tokens_777(), sigs])
 	_title_lbl.text = V2Loc.t("krsk_title")
 	_sub_lbl.text = V2Loc.t("krsk_sub")

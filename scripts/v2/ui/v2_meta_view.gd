@@ -190,7 +190,7 @@ func _position_tree_nodes() -> void:
 func _refresh() -> void:
 	if _title_lbl == null:
 		return
-	var m: Dictionary = V2State.get_meta()
+	var m: Dictionary = V2State.get_meta_data()
 	var night_i: int = int(m.get("night_index", 1))
 	var sigs_avail: int = int(m.get("signatures_avail", 0))
 	var sigs_tot: int = int(m.get("signatures_total", 0))

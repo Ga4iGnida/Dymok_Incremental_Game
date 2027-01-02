@@ -298,7 +298,7 @@ func _refresh_goal() -> void:
 		_goal_lbl.text = _hint_override
 		return
 	var role_c: String = V2State.get_active_role()
-	var ni: int = int(V2State.get_meta().get("night_index", 1))
+	var ni: int = int(V2State.get_meta_data().get("night_index", 1))
 	var pref: String = (V2Loc.tf("desk_badge_role", [ni, V2Loc.t("meta_branch_" + role_c if role_c != "" else "meta_role_std")]) + " · ") if ni > 1 else ""
 	if ap.is_empty():
 		var tut: int = int(V2State.profile.get("tutorial_step", 0))

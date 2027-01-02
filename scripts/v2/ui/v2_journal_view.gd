@@ -110,8 +110,8 @@ func _refresh() -> void:
 	if _title_lbl == null:
 		return
 	var col: Dictionary = V2State.profile.get("collection", {})
-	var nu: Dictionary = V2State.get_meta().get("notes_unlocked", {})
-	var ordered: String = String(V2State.get_meta().get("ordered_item_id", ""))
+	var nu: Dictionary = V2State.get_meta_data().get("notes_unlocked", {})
+	var ordered: String = String(V2State.get_meta_data().get("ordered_item_id", ""))
 	_title_lbl.text = V2Loc.t("case_title")
 	_sub_lbl.text = V2Loc.t("case_sub")
 	_btn_back.text = V2Loc.t("btn_back")
@@ -130,7 +130,7 @@ func _refresh() -> void:
 	for rch in _replay_row.get_children():
 		_replay_row.remove_child(rch)
 		rch.queue_free()
-	var eu: Dictionary = V2State.get_meta().get("endings_archive", {})
+	var eu: Dictionary = V2State.get_meta_data().get("endings_archive", {})
 	for ec in ["A", "B"]:
 		if bool(eu.get(ec, false)) or bool((V2State.get_story().get("endings_unlocked", {}) as Dictionary).get(ec, false)):
 			var rb := Button.new()

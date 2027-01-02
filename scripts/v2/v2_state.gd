@@ -84,21 +84,21 @@ func _refresh_unlocks() -> void:
 func get_story() -> Dictionary:
 	return profile.get("story", {})
 
-func get_meta() -> Dictionary:
+func get_meta_data() -> Dictionary:
 	return profile.get("meta", {})
 
 func has_meta_node(node_id: String) -> bool:
-	return bool((get_meta().get("unlocked_nodes", {}) as Dictionary).get(node_id, false))
+	return bool((get_meta_data().get("unlocked_nodes", {}) as Dictionary).get(node_id, false))
 
 func get_active_role() -> String:
-	return String(get_meta().get("active_role", ""))
+	return String(get_meta_data().get("active_role", ""))
 
 func get_active_contract() -> String:
-	return String(get_meta().get("active_contract", ""))
+	return String(get_meta_data().get("active_contract", ""))
 
 func is_meta_unlocked() -> bool:
 	var st: Dictionary = get_story()
-	var m: Dictionary = get_meta()
+	var m: Dictionary = get_meta_data()
 	return bool(st.get("krsk_017_verified", false)) or String(st.get("ending_reached", "")) != "" or int(m.get("night_index", 1)) > 1 or int(m.get("signatures_total", 0)) > 0
 
 func get_pack_cost(cat: String) -> int:
@@ -124,7 +124,7 @@ func _story_ctx(cat: String) -> Dictionary:
 		"krsk_017_verified": bool(st.get("krsk_017_verified", false)),
 		"witness": String(st.get("witness", "")),
 		"cat_opened": int(get_cat_stat(cat).get("opened", 0)),
-		"ordered_item_id": String(get_meta().get("ordered_item_id", "")),
+		"ordered_item_id": String(get_meta_data().get("ordered_item_id", "")),
 	}
 
 func _sync_notes() -> void:
@@ -867,7 +867,7 @@ func set_ordered_item(item_id: String) -> bool:
 func get_handover_preview() -> Dictionary:
 	var st: Dictionary = get_story()
 	var col: Dictionary = profile.get("collection", {})
-	var m: Dictionary = get_meta()
+	var m: Dictionary = get_meta_data()
 	var nid: String = String(m.get("night_id", "night_1"))
 	var claimed: bool = bool((m.get("handover_ids", {}) as Dictionary).has(nid))
 	var pts_017: int = 1 if bool(st.get("krsk_017_verified", false)) else 0
@@ -899,7 +899,7 @@ func buy_meta_node(node_id: String) -> bool:
 	if req != "" and not has_meta_node(req):
 		return false
 	var cost: int = int(def.get("cost", 1))
-	var avail: int = int(get_meta().get("signatures_avail", 0))
+	var avail: int = int(get_meta_data().get("signatures_avail", 0))
 	if avail < cost:
 		return false
 	var snap: Dictionary = _snapshot()
