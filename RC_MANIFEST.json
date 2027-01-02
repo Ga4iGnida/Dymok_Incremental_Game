@@ -1,7 +1,7 @@
 {
   "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc2",
-  "status": "UNPUBLISHED_RC_AWAITING_ASTRA_MAX_AUDIT",
+  "version": "1.2.0-rc3",
+  "status": "UNPUBLISHED_RC3_READY_FOR_ASTRA_MAX",
   "branch": "polish/quality-overhaul",
-  "notes": "Package 7 RC2: 36 painterly 256x256 RGBA item illustrations integrated from project inventory atlases, native 1672px proportional 3-beat Ending A/B cinema (zero stretch, idempotent choose_ending), linear thumbnail/reveal filtering, real Web Q7 download/file-picker import/reject + T7 error/retry Playwright tests, expanded belt variety and 1280x720/150% UX polish. Not tagged or published to main/Pages."
+  "notes": "Package 8 RC3: real transparent Web UPLOAD JSON filechooser overlay with focus return & cancel handling, airtight Playwright Q7 round-trip (invalid/empty/cancel/confirm/re-download/reload hard assertions), HUD currency/station tooltips, Shredder/Settings/SkillTree 150% scale clip & height polish, late-belt clue/unseen/story-gate safety check. Not merged to main, tagged, or published to Pages."
 }

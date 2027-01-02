@@ -89,7 +89,7 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     </div>
   </div>
 
-  <input id="dymok-file-input" type="file" accept=".json,application/json" style="display:none" />
+  <input id="dymok-file-input" type="file" accept=".json,application/json" aria-label="Upload JSON save" style="position:fixed;opacity:0;cursor:pointer;z-index:5;display:none;left:0;top:0;width:0;height:0;" />
   <script src="$GODOT_URL"></script>
   <script>
     const GODOT_CONFIG = $GODOT_CONFIG;
@@ -98,6 +98,24 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     window.__dymokOnJson = null;
     window.dymokRegisterJsonCallback = function (onText) {
       window.__dymokOnJson = onText;
+    };
+    window.dymokPlaceUploadOverlay = function (visible, lx, ly, lw, lh) {
+      const inp = document.getElementById('dymok-file-input');
+      const canvas = document.getElementById('canvas');
+      if (!inp || !canvas) return;
+      if (!visible || lw <= 1 || lh <= 1) {
+        inp.style.display = 'none';
+        return;
+      }
+      const r = canvas.getBoundingClientRect();
+      const s = Math.min(r.width / 1280.0, r.height / 720.0);
+      const ox = r.left + (r.width - 1280.0 * s) * 0.5;
+      const oy = r.top + (r.height - 720.0 * s) * 0.5;
+      inp.style.left = Math.round(ox + lx * s) + 'px';
+      inp.style.top = Math.round(oy + ly * s) + 'px';
+      inp.style.width = Math.round(lw * s) + 'px';
+      inp.style.height = Math.round(lh * s) + 'px';
+      inp.style.display = 'block';
     };
     window.dymokPickJsonFile = function (onText) {
       if (typeof onText === 'function') window.__dymokOnJson = onText;
@@ -108,18 +126,34 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     };
     (function () {
       const inp = document.getElementById('dymok-file-input');
+      const canvas = document.getElementById('canvas');
+      function returnFocus() {
+        if (canvas) canvas.focus();
+      }
       if (inp) {
         inp.addEventListener('change', function () {
           const f = inp.files && inp.files[0];
-          if (!f) return;
+          inp.value = '';
+          if (!f) {
+            returnFocus();
+            return;
+          }
           const r = new FileReader();
           r.onload = function () {
             if (typeof window.__dymokOnJson === 'function') {
               window.__dymokOnJson(String(r.result || ''));
             }
+            returnFocus();
+          };
+          r.onerror = function () {
+            if (typeof window.__dymokOnJson === 'function') {
+              window.__dymokOnJson('');
+            }
+            returnFocus();
           };
           r.readAsText(f, 'utf-8');
         });
+        inp.addEventListener('cancel', returnFocus);
       }
     })();
 

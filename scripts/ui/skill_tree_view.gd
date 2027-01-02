@@ -114,6 +114,7 @@ func _build_ui() -> void:
 	for jd in jump_defs:
 		var jb := Button.new()
 		jb.custom_minimum_size = Vector2(78, 32)
+		jb.clip_text = true
 		var target_id: String = String(jd[1])
 		Palette.style_button(jb, Palette.CONCRETE_DK, Palette.STEEL_LT, Palette.PAPER_LT, 11)
 		jb.pressed.connect(func(): focus_node(target_id))
@@ -122,6 +123,7 @@ func _build_ui() -> void:
 
 	_center_btn = Button.new()
 	_center_btn.custom_minimum_size = Vector2(88, 32)
+	_center_btn.clip_text = true
 	Palette.style_button(_center_btn, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 11)
 	_center_btn.pressed.connect(func():
 		_pan = Vector2(478, 306)
@@ -142,7 +144,7 @@ func _build_ui() -> void:
 	# Инспектор узла справа
 	_info_panel = PanelContainer.new()
 	_info_panel.position = Vector2(964, 62)
-	_info_panel.size = Vector2(304, 360)
+	_info_panel.size = Vector2(304, 436)
 	_info_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 14, 5))
 	add_child(_info_panel)
 

@@ -300,6 +300,7 @@ func _run() -> void:
 	_require(not ("Пустой" in _scene._settings._msg.text), "26-settings-scale150-en contains zero stale RU save error")
 	root.size = Vector2i(1280, 720)
 	await _tab("settings", "26b-settings-1280-scale150-en")
+	await _tab("tree", "12b-tree-1280-scale150-en")
 	await _tab("desk", "02e-desk-1280-ru")
 	_gs.set_ui_scale(1.0)
 	_scene.queue_free()

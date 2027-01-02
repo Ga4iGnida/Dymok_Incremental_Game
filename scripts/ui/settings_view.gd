@@ -26,6 +26,7 @@ var _vol_test: Button
 var _btn_dl: Button
 var _btn_ul: Button
 var _web_file_cb = null
+var _last_ul_rect_key: String = ""
 var _msg: Label
 var _msg_key: String = ""
 var _msg_col: Color = Palette.GOLD
@@ -87,16 +88,19 @@ func _ready() -> void:
 
 	_btn_lang = Button.new()
 	_btn_lang.custom_minimum_size = Vector2(200, 40)
+	_btn_lang.clip_text = true
 	_btn_lang.pressed.connect(func(): GameState.toggle_lang())
 	row1.add_child(_btn_lang)
 
 	_btn_sound = Button.new()
 	_btn_sound.custom_minimum_size = Vector2(180, 40)
+	_btn_sound.clip_text = true
 	_btn_sound.pressed.connect(func(): GameState.toggle_mute())
 	row1.add_child(_btn_sound)
 
 	_btn_motion = Button.new()
 	_btn_motion.custom_minimum_size = Vector2(240, 40)
+	_btn_motion.clip_text = true
 	_btn_motion.pressed.connect(func():
 		GameState.set_reduced_motion(not GameState.is_reduced_motion())
 		AudioSynth.play("tab", 1.0, -9.0)
@@ -105,6 +109,7 @@ func _ready() -> void:
 
 	_btn_scale = Button.new()
 	_btn_scale.custom_minimum_size = Vector2(140, 40)
+	_btn_scale.clip_text = true
 	_btn_scale.pressed.connect(func():
 		var cur_s: float = float(GameState.settings.get("ui_scale", 1.0))
 		var nxt_s: float = 1.25 if cur_s < 1.15 else (1.5 if cur_s < 1.4 else 1.0)
@@ -115,6 +120,7 @@ func _ready() -> void:
 
 	_btn_save = Button.new()
 	_btn_save.custom_minimum_size = Vector2(170, 40)
+	_btn_save.clip_text = true
 	_btn_save.pressed.connect(func():
 		var saved: bool = GameState.save_now()
 		_set_msg("set_saved" if saved else ("set_save_locked" if GameState.save_locked else "set_save_failed"), Palette.TOXIC if saved else Palette.RED_LT)
@@ -303,8 +309,30 @@ func _ready() -> void:
 	visibility_changed.connect(func():
 		if not visible:
 			_close_confirm()
+		_sync_web_upload_overlay()
 	)
 	_refresh()
+
+func _process(_delta: float) -> void:
+	if OS.has_feature("web"):
+		_sync_web_upload_overlay()
+
+func _sync_web_upload_overlay() -> void:
+	if not OS.has_feature("web"):
+		return
+	var win = JavaScriptBridge.get_interface("window")
+	if win == null:
+		return
+	var show_ul: bool = is_visible_in_tree() and not is_confirm_open() and _btn_ul != null and _btn_ul.is_visible_in_tree()
+	var r: Rect2 = _btn_ul.get_global_rect() if show_ul else Rect2()
+	var key: String = "%s:%d:%d:%d:%d" % [str(show_ul), int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
+	if key == _last_ul_rect_key:
+		return
+	_last_ul_rect_key = key
+	if show_ul:
+		win.dymokPlaceUploadOverlay(true, r.position.x, r.position.y, r.size.x, r.size.y)
+	else:
+		win.dymokPlaceUploadOverlay(false, 0, 0, 0, 0)
 
 func _build_confirm_overlay() -> void:
 	_confirm_layer = Control.new()
@@ -357,6 +385,8 @@ func _build_confirm_overlay() -> void:
 	Palette.style_button(_confirm_ok, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 14, true)
 	_confirm_ok.pressed.connect(_execute_confirm)
 	brow.add_child(_confirm_ok)
+	_confirm_cancel.focus_neighbor_right = _confirm_ok.get_path()
+	_confirm_ok.focus_neighbor_left = _confirm_cancel.get_path()
 
 func _on_web_file_loaded(args: Array) -> void:
 	if args.is_empty():
@@ -391,6 +421,7 @@ func _on_import_clicked() -> void:
 	_confirm_ok.text = Loc.t("set_imp_confirm")
 	Palette.style_button(_confirm_ok, Palette.MAT, Palette.GOLD, Palette.WHITE, 13, true)
 	_confirm_layer.visible = true
+	_sync_web_upload_overlay()
 	_confirm_cancel.grab_focus()
 	AudioSynth.play("audit", 1.0, -8.0)
 
@@ -402,6 +433,7 @@ func _on_reset_clicked() -> void:
 	_confirm_ok.text = Loc.t("set_reset_confirm")
 	Palette.style_button(_confirm_ok, Palette.RED_DK, Palette.RED_LT, Palette.WHITE, 12, true)
 	_confirm_layer.visible = true
+	_sync_web_upload_overlay()
 	_confirm_cancel.grab_focus()
 	AudioSynth.play("audit", 1.0, -6.0)
 
@@ -433,6 +465,7 @@ func _close_confirm() -> void:
 	_pending_import_raw = ""
 	if _confirm_layer != null:
 		_confirm_layer.visible = false
+	_sync_web_upload_overlay()
 
 func is_confirm_open() -> bool:
 	return _confirm_layer != null and _confirm_layer.visible

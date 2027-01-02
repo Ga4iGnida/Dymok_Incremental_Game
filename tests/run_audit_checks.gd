@@ -136,7 +136,7 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc2", "project.godot config/version aligned to 1.2.0-rc2")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc3", "project.godot config/version aligned to 1.2.0-rc3")
 	# L1/L6: format_code translates LOT- prefix cleanly in EN
 	Loc.set_lang("en")
 	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
@@ -576,7 +576,7 @@ func _check_endings_and_prestige() -> void:
 	_assert(absf(float(_gs.stats["shred_heat_mult"]) - 0.85) < 0.001, "Ending A grants -15% shredder heat perk")
 	# N1: mutually exclusive within same shift cycle!
 	_gs.choose_ending("b")
-	_assert(String(_gs.data["ending_seen"]) == "a" and not _gs.has_ending("b"), "N1 Ending B blocked in same cycle after choosing Ending A")
+	_assert(not _gs.has_ending("b") and String(_gs.data["ending_seen"]) == "a", "N1 Ending B blocked in same cycle after choosing Ending A")
 	_gs.shred_jam_clicks = 2
 	_gs.shred_progress = 0.7
 	_gs.trigger_prestige()
@@ -755,6 +755,20 @@ func _simulate_progression() -> void:
 	_gs.choose_ending("b")
 	_assert(int(_gs.last_ending_delta["obj"]) == 0 and int(_gs.last_ending_delta["note"]) == 0, "N8 Cycle 2 Ending B reports +0 obj/+0 note when already logged")
 	_assert(_gs.has_ending("a") and _gs.has_ending("b"), "Q5 full Cycle1(A)->Prestige->Cycle2(B) continuity verified")
+
+	# Late Bulk Belt Safety Check: never eats unseen items, clues, or bypasses Joint Protocol!
+	_reset_fixture()
+	_gs.data["selected_tier"] = 5
+	_gs.data["tree"]["h_beetle"] = 4
+	_gs.data["tree"]["h_intern"] = 4
+	_gs.recalc_stats()
+	_gs.data["catalog"] = {"dym_002": 1, "dym_022": 1}
+	for _i in range(20):
+		_gs._process_auto_dup()
+	var cat_after: Dictionary = _gs.data["catalog"]
+	_assert(cat_after.size() == 2, "G10 late belt never adds unseen items (kept 2/2)")
+	_assert(not cat_after.has("dym_012") and not cat_after.has("dym_023") and not cat_after.has("dym_040") and not cat_after.has("dym_001"), "G10 late belt never consumes featured clues or Crate #001")
+	_assert(not bool(_gs.data["vault_unlocked"]), "N1 late belt never bypasses Joint Protocol story gate")
 
 func _check_pack3_audio_and_narrative() -> void:
 	var au: Node = root.get_node("AudioSynth")

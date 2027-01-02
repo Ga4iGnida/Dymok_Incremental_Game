@@ -62,6 +62,7 @@ func _build_controls() -> void:
 	_feed_btn = Button.new()
 	_feed_btn.position = Vector2(20, 332)
 	_feed_btn.size = Vector2(240, 38)
+	_feed_btn.clip_text = true
 	Palette.style_button(_feed_btn, Palette.RUST, Palette.GOLD, Palette.WHITE, 14)
 	_feed_btn.pressed.connect(_on_feed_pressed)
 	add_child(_feed_btn)
@@ -77,6 +78,7 @@ func _build_controls() -> void:
 	_auto_btn = Button.new()
 	_auto_btn.position = Vector2(20, 376)
 	_auto_btn.size = Vector2(240, 30)
+	_auto_btn.clip_text = true
 	Palette.style_button(_auto_btn, Palette.CONCRETE, Palette.STEEL_LT, Palette.TOXIC, 12)
 	_auto_btn.pressed.connect(func():
 		GameState.data["shred_auto"] = not bool(GameState.data["shred_auto"])
@@ -157,7 +159,9 @@ func _refresh() -> void:
 	_queue_lbl.text = (Loc.tf("shred_queue", [q]) if q > 0 else Loc.t("shred_empty")) + batch_txt
 	_feed_btn.text = Loc.tf("shred_feed", [q])
 	_feed_btn.disabled = q <= 0 and GameState.shred_jam_clicks <= 0
+	Palette.style_button(_feed_btn, Palette.RUST, Palette.GOLD, Palette.WHITE, 13)
 	_auto_btn.text = Loc.t("shred_auto_on") if bool(GameState.data.get("shred_auto", true)) else Loc.t("shred_auto_off")
+	Palette.style_button(_auto_btn, Palette.CONCRETE, Palette.STEEL_LT, Palette.TOXIC, 11)
 	var jammed: bool = GameState.shred_jam_clicks > 0
 	_jam_btn.visible = jammed
 	if jammed:

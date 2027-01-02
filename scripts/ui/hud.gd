@@ -171,7 +171,13 @@ func _refresh() -> void:
 		elif tid == "desk" and bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == "":
 			brd = Palette.CYAN
 		b.text = txt
+		b.tooltip_text = Loc.t("tip_tab_" + String(tid))
 		Palette.style_button(b, bg, brd, Palette.WHITE if active else Palette.PAPER_LT, 13)
+	_lbl_cash.tooltip_text = Loc.t("tip_cash")
+	_lbl_ash.tooltip_text = Loc.t("tip_ash")
+	_lbl_mist.tooltip_text = Loc.t("tip_mist")
+	_lbl_shift.tooltip_text = Loc.t("tip_shift")
+	_goal_lbl.tooltip_text = Loc.t("tip_goal")
 	_btn_lang.text = "RU" if Loc.lang == "ru" else "EN"
 	_btn_mute.text = "OFF" if AudioSynth.muted else "SFX"
 	if _btn_pause != null:
