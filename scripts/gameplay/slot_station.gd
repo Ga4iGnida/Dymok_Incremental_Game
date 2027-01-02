@@ -158,16 +158,16 @@ func _build_ui() -> void:
 	add_child(_keys_hint)
 
 	_buffs_lbl = Label.new()
-	_buffs_lbl.position = Vector2(200, 638)
-	_buffs_lbl.size = Vector2(880, 28)
+	_buffs_lbl.position = Vector2(200, 636)
+	_buffs_lbl.size = Vector2(880, 24)
 	_buffs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Palette.style_label(_buffs_lbl, Palette.CYAN, 13)
 	add_child(_buffs_lbl)
 
 	_stats_lbl = Label.new()
-	_stats_lbl.position = Vector2(200, 640)
-	_stats_lbl.size = Vector2(880, 26)
+	_stats_lbl.position = Vector2(200, 666)
+	_stats_lbl.size = Vector2(880, 24)
 	_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(_stats_lbl, Palette.MUTED, 13)
 	add_child(_stats_lbl)
@@ -317,7 +317,9 @@ func _draw() -> void:
 	var ch: float = 466.0
 	# Soft grounded contact shadow beneath cabinet feet
 	draw_rect(Rect2(cx + 12.0, 540.0, cw - 68.0, 24.0), Color(0.02, 0.01, 0.01, 0.56))
-	# 3 reel symbols rendered cleanly INSIDE the exact recessed glass bays
+	if _cab_tex != null:
+		draw_texture_rect(_cab_tex, Rect2(cx, cy, cw, ch), false)
+	# 3 reel symbols rendered ON TOP of the opaque dark bays with a subtle smoked-glass glaze
 	var bay_rects := [
 		Rect2(cx + 67.0, cy + 151.0, 99.0, 129.0),
 		Rect2(cx + 187.0, cy + 151.0, 101.0, 129.0),
@@ -325,14 +327,17 @@ func _draw() -> void:
 	]
 	for i in range(3):
 		var br: Rect2 = bay_rects[i]
-		draw_rect(br, Color(0.07, 0.07, 0.08, 0.96))
+		draw_rect(br, Color(0.06, 0.07, 0.09, 0.90))
 		var s_idx: int = clampi(int(_reels[i]), 0, 5)
 		if _sym_tex.size() > s_idx and _sym_tex[s_idx] != null:
-			var sz: float = 78.0
+			var sz: float = 82.0
 			draw_texture_rect(_sym_tex[s_idx], Rect2(br.position.x + (br.size.x - sz) * 0.5, br.position.y + (br.size.y - sz) * 0.5, sz, sz), false)
-		draw_rect(Rect2(br.position.x, br.position.y + br.size.y * 0.5, br.size.x, 1.5), Color(1.0, 0.85, 0.45, 0.16))
-	if _cab_tex != null:
-		draw_texture_rect(_cab_tex, Rect2(cx, cy, cw, ch), false)
+		# Crisp payline + recessed smoked-glass top/bottom shading + faint glass highlight
+		draw_rect(Rect2(br.position.x, br.position.y, br.size.x, 14.0), Color(0.0, 0.0, 0.0, 0.36))
+		draw_rect(Rect2(br.position.x, br.position.y + br.size.y - 14.0, br.size.x, 14.0), Color(0.0, 0.0, 0.0, 0.42))
+		draw_rect(Rect2(br.position.x, br.position.y + br.size.y * 0.5, br.size.x, 1.5), Color(1.0, 0.85, 0.45, 0.24))
+		draw_rect(Rect2(br.position.x + 6.0, br.position.y + 8.0, 14.0, 3.0), Color(1.0, 0.96, 0.88, 0.14))
+		draw_rect(br, Color(0.18, 0.13, 0.08, 0.65), false, 2.0)
 	# Subtle warm glint on physical pull-lever knob while spinning or ready
 	var reduced: bool = GameState.is_reduced_motion()
 	if not _spinning and not reduced:

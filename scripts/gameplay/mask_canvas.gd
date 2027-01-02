@@ -549,11 +549,11 @@ func _draw() -> void:
 			var by: float = (h - box_sz) * 0.5
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)
 		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
-		draw_string(font_t, Vector2(56, 72), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, r_col)
+		draw_string(font_t, Vector2(56, 84), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, r_col)
 		if bool(preview_obj.get("clue", false)):
-			draw_string(font_t, Vector2(w - 170, 72), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 114, 10, Palette.GOLD)
+			draw_string(font_t, Vector2(w - 170, 84), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 114, 10, Palette.GOLD)
 		var name_txt: String = Loc.pick(String(preview_obj.get("name_ru", "")), String(preview_obj.get("name_en", "")))
-		draw_string(ui_f, Vector2(56, h - 56), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 112, 14, Palette.WHITE)
+		draw_string(ui_f, Vector2(56, h - 76), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 112, 14, Palette.WHITE)
 
 	# 3. High-craft illustrated RGBA wrap layer with clean alpha holes (A1/A3)
 	if _wrap_tex != null:
