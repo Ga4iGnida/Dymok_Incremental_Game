@@ -6,9 +6,9 @@ signal ending_triggered(code: String, is_replay: bool)
 
 var _room_tex: Texture2D
 var _tank_tex: Texture2D
-var _bg_col: ColorRect
-var _bg_rect: TextureRect
-var _tank_rect: TextureRect
+var _stage: Control
+var _cur_panel: PanelContainer
+var _cur_lbl: Label
 var _panel: PanelContainer
 var _title_lbl: Label
 var _sub_lbl: Label
@@ -41,25 +41,18 @@ func _exit_tree() -> void:
 	_tank_tex = null
 
 func _build() -> void:
-	_bg_col = ColorRect.new()
-	_bg_col.color = V2Palette.NIGHT_DEEP
-	_bg_col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_bg_col)
+	_stage = Control.new()
+	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.draw.connect(_draw_stage)
+	add_child(_stage)
 
-	_bg_rect = TextureRect.new()
-	_bg_rect.texture = _room_tex
-	_bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_bg_rect)
-
-	_tank_rect = TextureRect.new()
-	_tank_rect.texture = _tank_tex
-	_tank_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tank_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tank_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	add_child(_tank_rect)
+	_cur_panel = PanelContainer.new()
+	_cur_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(Color(0.05, 0.08, 0.11, 0.92), V2Palette.CYAN, 8, 1))
+	add_child(_cur_panel)
+	_cur_lbl = Label.new()
+	V2Palette.style_label(_cur_lbl, V2Palette.CYAN, "small", true)
+	_cur_panel.add_child(_cur_lbl)
 
 	_panel = PanelContainer.new()
 	_panel.clip_contents = true
@@ -83,7 +76,7 @@ func _build() -> void:
 	top.add_child(_btn_back)
 
 	_sub_lbl = Label.new()
-	_sub_lbl.custom_minimum_size = Vector2(220, 0)
+	_sub_lbl.custom_minimum_size = Vector2(260, 0)
 	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	V2Palette.style_label(_sub_lbl, V2Palette.PAPER_MUTED, "small")
 	v.add_child(_sub_lbl)
@@ -97,6 +90,30 @@ func _build() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 10)
 	sc.add_child(_body)
+
+func _draw_stage() -> void:
+	var vs: Vector2 = _stage.size
+	_stage.draw_rect(Rect2(Vector2.ZERO, vs), V2Palette.NIGHT_DEEP)
+	if _room_tex != null:
+		var tsz := Vector2(768.0, 512.0)
+		var k: float = maxf(vs.x / tsz.x, vs.y / tsz.y)
+		var dsz := tsz * k
+		var rr := Rect2(round((vs.x - dsz.x) * 0.5), round((vs.y - dsz.y) * 0.5), round(dsz.x), round(dsz.y))
+		_stage.draw_texture_rect(_room_tex, rr, false)
+	if _tank_tex != null:
+		# Ground tank directly on steel grate floor with dark contact shadow ellipse!
+		var left_w: float = vs.x - _panel.size.x - 36.0
+		var tw: float = clampf(left_w * 0.36, 170.0, 290.0)
+		var th: float = round(tw * (160.0 / 128.0))
+		var floor_y: float = round(vs.y * 0.875)
+		var cx: float = round(maxf(tw * 0.5 + 24.0, left_w * 0.44))
+		# Layered grounded contact shadow on grate surface
+		_stage.draw_set_transform(Vector2(cx, floor_y - 4.0), 0.0, Vector2(1.0, 0.24))
+		_stage.draw_circle(Vector2.ZERO, tw * 0.52, Color(0.02, 0.03, 0.04, 0.72))
+		_stage.draw_circle(Vector2.ZERO, tw * 0.42, Color(0.01, 0.02, 0.03, 0.85))
+		_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var tr := Rect2(round(cx - tw * 0.5), round(floor_y - th), tw, th)
+		_stage.draw_texture_rect(_tank_tex, tr, false)
 
 func _add_section(title_txt: String, border: Color) -> VBoxContainer:
 	var pc := PanelContainer.new()
@@ -115,6 +132,8 @@ func _add_section(title_txt: String, border: Color) -> VBoxContainer:
 func _refresh() -> void:
 	if _title_lbl == null:
 		return
+	var sigs: int = int(V2State.get_meta().get("signatures_avail", 0))
+	_cur_lbl.text = V2Loc.tf("top_bar_cur", [V2Palette.fmt_rub(V2State.get_cash()), V2State.get_tokens_777(), sigs])
 	_title_lbl.text = V2Loc.t("krsk_title")
 	_sub_lbl.text = V2Loc.t("krsk_sub")
 	_btn_back.text = V2Loc.t("btn_back")
@@ -129,7 +148,6 @@ func _refresh() -> void:
 	var ver: bool = bool(st.get("krsk_017_verified", false))
 	var witness: String = String(st.get("witness", ""))
 
-	# Clue summary bar
 	var clue_l := Label.new()
 	clue_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var parts: Array = []
@@ -185,10 +203,15 @@ func _refresh() -> void:
 			V2Palette.style_label(wset, V2Palette.CYAN, "small", true)
 			s2.add_child(wset)
 
-	# 3. Cross-City Dispatch (+35%)
+	# 3. Readable Cross-City Dispatch (+35% / +50%)
 	if ver:
 		var avail: int = int(V2State.profile.get("krsk_dispatches_avail", 0))
 		var s3 := _add_section(V2Loc.tf("krsk_dispatch_title", [avail]), V2Palette.EDGE_LT)
+		var ddesc := Label.new()
+		ddesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ddesc.text = V2Loc.t("krsk_dispatch_desc")
+		V2Palette.style_label(ddesc, V2Palette.PAPER_MUTED, "small")
+		s3.add_child(ddesc)
 		var any_d := false
 		if avail > 0:
 			var non_empty: Array = []
@@ -198,23 +221,25 @@ func _refresh() -> void:
 			if not non_empty.is_empty():
 				any_d = true
 				var dgrid := GridContainer.new()
-				dgrid.columns = 3
+				dgrid.columns = 2
 				dgrid.add_theme_constant_override("h_separation", 6)
 				dgrid.add_theme_constant_override("v_separation", 6)
 				s3.add_child(dgrid)
+				var d_mult: float = 1.50 if V2State.has_meta_node("link_2") else 1.35
 				for cat in non_empty:
-					var ev: int = int(round(V2Catalog.get_expected_value(cat, int(V2State.get_cat_stat(cat)["lv"]), V2State.has_gear("loupe")) * 1.35))
+					var cnt_c: int = V2State.get_stack_count(cat)
+					var ev: int = int(round(V2Catalog.get_expected_value(cat, int(V2State.get_cat_stat(cat)["lv"]), V2State.has_gear("loupe")) * d_mult))
 					var db := Button.new()
 					db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					db.custom_minimum_size = Vector2(0, 40)
+					db.custom_minimum_size = Vector2(0, 42)
 					db.clip_text = true
-					db.text = V2Loc.tf("krsk_dispatch_btn", [cat, V2Palette.fmt_rub(ev)])
+					db.text = V2Loc.tf("krsk_dispatch_btn", [V2Loc.t("cat_" + cat + "_short"), cnt_c, V2Palette.fmt_rub(ev)])
 					V2Palette.style_button(db, "accent", "small", true)
 					var dc := String(cat)
 					db.pressed.connect(func():
 						var res: Dictionary = V2State.dispatch_pack_to_krsk(dc)
 						if bool(res["ok"]):
-							_last_dispatch_msg = "+%s" % V2Palette.fmt_rub(int(res["payout"]))
+							_last_dispatch_msg = "%s: +%s" % [V2Loc.t("cat_" + dc + "_short"), V2Palette.fmt_rub(int(res["payout"]))]
 							_refresh()
 					)
 					dgrid.add_child(db)
@@ -296,6 +321,7 @@ func _refresh() -> void:
 		V2Palette.style_label(hl, V2Palette.PAPER_MUTED, "small")
 		s4.add_child(hl)
 
+	_stage.queue_redraw()
 	V2Palette.reapply_fonts_recursive(self)
 
 func _tap_hatch(beat: int) -> void:
@@ -313,26 +339,19 @@ func _layout() -> void:
 		vs = size
 	position = Vector2.ZERO
 	size = vs
-	if _bg_col != null:
-		_bg_col.position = Vector2.ZERO
-		_bg_col.size = vs
-	if _bg_rect != null:
-		_bg_rect.position = Vector2.ZERO
-		_bg_rect.size = vs
+	if _stage != null:
+		_stage.position = Vector2.ZERO
+		_stage.size = vs
 	var compact: bool = vs.x < 1480.0
 	var pad: float = 16.0 if compact else 28.0
 	var nav_h: float = 82.0
-	var pw: float = clampf(vs.x * (0.48 if compact else 0.40), 420.0, 580.0)
+	_cur_panel.position = Vector2(pad, pad)
+	_cur_panel.size = Vector2(minf(vs.x * 0.52, 540.0), 42.0)
+	var pw: float = clampf(vs.x * (0.48 if compact else 0.42), 420.0, 620.0)
 	var ph: float = maxf(260.0, vs.y - pad * 2.0 - nav_h)
-	_panel.reset_size()
 	_panel.position = Vector2(vs.x - pw - pad, pad)
 	_panel.size = Vector2(pw, ph)
-
-	var left_w: float = vs.x - pw - pad * 2.0
-	var tw: float = clampf(left_w * 0.42, 160.0, 290.0)
-	var th: float = round(tw * (160.0 / 128.0))
-	_tank_rect.position = Vector2(round(left_w * 0.50 - tw * 0.5 + pad * 0.5), round(vs.y * 0.77 - th))
-	_tank_rect.size = Vector2(tw, th)
+	_stage.queue_redraw()
 
 func focus_initial() -> void:
 	if _btn_back != null:

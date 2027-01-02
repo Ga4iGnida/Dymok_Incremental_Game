@@ -13,42 +13,42 @@ const PACK_DEFS := {
 		"min_v": 10, "max_v": 65, "dud_chance": 0.24, "rare_chance": 0.14,
 		"dud_min": 10, "dud_max": 18, "com_min": 28, "com_max": 44, "rare_min": 55, "rare_max": 68,
 		"stack_sprite": "res://assets/v2/stack_L.png",
-		"story_ids": ["004"],
+		"story_ids": ["004", "007", "011", "015", "021", "025", "033", "036"],
 	},
 	"F": {
 		"cost": 90, "unlock_cat": "L", "unlock_lv": 2, "unlock_cash": 120,
 		"min_v": 25, "max_v": 190, "dud_chance": 0.28, "rare_chance": 0.16,
 		"dud_min": 25, "dud_max": 48, "com_min": 85, "com_max": 130, "rare_min": 155, "rare_max": 195,
 		"stack_sprite": "res://assets/v2/stack_F.png",
-		"story_ids": ["006", "010", "019", "032"],
+		"story_ids": ["006", "010", "018", "019", "032", "039"],
 	},
 	"P": {
 		"cost": 240, "unlock_cat": "F", "unlock_lv": 2, "unlock_cash": 350,
 		"min_v": 70, "max_v": 520, "dud_chance": 0.26, "rare_chance": 0.18,
 		"dud_min": 70, "dud_max": 135, "com_min": 230, "com_max": 345, "rare_min": 410, "rare_max": 520,
 		"stack_sprite": "res://assets/v2/stack_P.png",
-		"story_ids": ["012", "013", "016", "022"],
+		"story_ids": ["012", "013", "016", "022", "028", "031", "038"],
 	},
 	"C": {
 		"cost": 550, "unlock_cat": "P", "unlock_lv": 2, "unlock_cash": 800,
 		"min_v": 180, "max_v": 1250, "dud_chance": 0.25, "rare_chance": 0.20,
 		"dud_min": 180, "dud_max": 330, "com_min": 520, "com_max": 810, "rare_min": 960, "rare_max": 1250,
 		"stack_sprite": "res://assets/v2/stack_C.png",
-		"story_ids": ["003", "017", "026"],
+		"story_ids": ["017", "003", "026"],
 	},
 	"K": {
 		"cost": 380, "unlock_cat": "P", "unlock_lv": 2, "unlock_cash": 550,
 		"min_v": 110, "max_v": 840, "dud_chance": 0.25, "rare_chance": 0.20,
 		"dud_min": 110, "dud_max": 210, "com_min": 360, "com_max": 560, "rare_min": 660, "rare_max": 840,
 		"stack_sprite": "res://assets/v2/stack_K.png",
-		"story_ids": ["014", "023"],
+		"story_ids": ["014", "023", "002", "008", "009", "024", "027", "030", "034"],
 	},
 	"S": {
 		"cost": 700, "unlock_cat": "C", "unlock_lv": 2, "unlock_cash": 1100, "requires_krsk": true,
 		"min_v": 240, "max_v": 1620, "dud_chance": 0.22, "rare_chance": 0.22,
 		"dud_min": 240, "dud_max": 430, "com_min": 680, "com_max": 1050, "rare_min": 1250, "rare_max": 1620,
 		"stack_sprite": "res://assets/v2/stack_S.png",
-		"story_ids": ["035", "037"],
+		"story_ids": ["035", "037", "020", "029"],
 	},
 }
 
@@ -187,10 +187,191 @@ const ITEMS := {
 	},
 	"001": {
 		"id": "001", "cat": "KRSK", "sprite": "res://assets/v2/item_001_crate.png",
-		"ru": "001 · Общий короб двух точек", "en": "001 · Shared Twin-Branch Crate",
-		"note_ru": "Две печати, одна старая недостача и ни одного случайного пассажира.",
+		"ru": "001 · Короб-кальян 1998", "en": "001 · Shared Twin-Branch Crate",
+		"note_ru": "Самодельная магистраль с двумя выходами. Оформить финал A или B.",
 		"note_en": "Two seals, one old shortage, and zero accidental handoffs.",
 	},
+	"002": {
+		"id": "002", "cat": "K", "sprite": "res://assets/v2/item_002.png",
+		"ru": "002 · Вечный уголь", "en": "002 · Endless Coal",
+		"note_ru": "На дне отпечатался узор горячей плитки подсобки.",
+		"note_en": "Bottom carries the hot tile pattern from the backroom floor.",
+	},
+	"007": {
+		"id": "007", "cat": "L", "sprite": "res://assets/v2/item_007.png",
+		"ru": "007 · Энергос «ПГВГВ»", "en": "007 · PGVGV Energy Can",
+		"note_ru": "На донышке ключами выцарапано время пересменки: 03:17.",
+		"note_en": "Shift-swap time 03:17 scratched into the aluminum base.",
+	},
+	"008": {
+		"id": "008", "cat": "K", "sprite": "res://assets/v2/item_008.png",
+		"ru": "008 · Штамп «ПОХУЙ»", "en": "008 · Zero-Care Stamp",
+		"note_ru": "Два оттиска с одним сколом — тот же угол, что на старом акте.",
+		"note_en": "Two impressions share the exact same chipped corner as the old act.",
+	},
+	"009": {
+		"id": "009", "cat": "K", "sprite": "res://assets/v2/item_009.png",
+		"ru": "009 · Пепельница-крыса", "en": "009 · Rat Ashtray",
+		"note_ru": "Под ковриком остался след и одна недостающая монета.",
+		"note_en": "Left a soot print under the mat and one missing coin.",
+	},
+	"011": {
+		"id": "011", "cat": "L", "sprite": "res://assets/v2/item_011.png",
+		"ru": "011 · Испарик «На честном слове»", "en": "011 · Wish-and-Wire Coil",
+		"note_ru": "Копоть снаружи, контрольная нить внутри цела.",
+		"note_en": "Soot on the casing, yet the test wire inside is intact.",
+	},
+	"015": {
+		"id": "015", "cat": "L", "sprite": "res://assets/v2/item_015.png",
+		"ru": "015 · Клубок с Обского", "en": "015 · Ob Reservoir Tangle",
+		"note_ru": "Волокна медленно тянутся к решётке вытяжки.",
+		"note_en": "Fibers slowly curl toward the exhaust vent.",
+	},
+	"018": {
+		"id": "018", "cat": "F", "sprite": "res://assets/v2/item_018.png",
+		"ru": "018 · Палёный джекпот", "en": "018 · Burnt Jackpot Ticket",
+		"note_ru": "Под золотым слоем три нуля. Табло поздравляет, касса молчит.",
+		"note_en": "Three zeroes under the gold foil. Cabinet cheers; register stays silent.",
+	},
+	"020": {
+		"id": "020", "cat": "S", "sprite": "res://assets/v2/item_020.png",
+		"ru": "020 · Ключ от туалета КРСК", "en": "020 · KRSK Restroom Key",
+		"note_ru": "Бирка со Взлётки, профиль замка наш — с Немировича.",
+		"note_en": "Vzletka tag, yet the teeth match our Nemirovicha lock.",
+	},
+	"021": {
+		"id": "021", "cat": "L", "sprite": "res://assets/v2/item_021.png",
+		"ru": "021 · Смоляной жук", "en": "021 · Resin Beetle",
+		"note_ru": "В прокусе виден второй слой наклейки. Метка старого завоза.",
+		"note_en": "A second label layer shows inside the bite mark.",
+	},
+	"024": {
+		"id": "024", "cat": "K", "sprite": "res://assets/v2/item_024.png",
+		"ru": "024 · Штамп «Дон Жирлионе»", "en": "024 · Don Zhirlione Seal",
+		"note_ru": "В гравировке ревизора Р.М. пропущена точка после М.",
+		"note_en": "Auditor R.M.'s brass seal is missing the second period.",
+	},
+	"025": {
+		"id": "025", "cat": "L", "sprite": "res://assets/v2/item_025.png",
+		"ru": "025 · «Крикет-66»", "en": "025 · Cricket-66 Lighter",
+		"note_ru": "Угол объяснительной обгорел, а дата отпуска цела.",
+		"note_en": "The memo corner charred, leaving only the vacation date readable.",
+	},
+	"027": {
+		"id": "027", "cat": "K", "sprite": "res://assets/v2/item_027.png",
+		"ru": "027 · Рычаг «Ещё разик»", "en": "027 · One-More-Pull Lever",
+		"note_ru": "Списан в 2019-м. Свежий билет вышел уже после снятия.",
+		"note_en": "Retired in 2019. A fresh ticket printed long after removal.",
+	},
+	"028": {
+		"id": "028", "cat": "P", "sprite": "res://assets/v2/item_028.png",
+		"ru": "028 · Замок с «ДуюДыма»", "en": "028 · Rival-Shop Padlock",
+		"note_ru": "На дужке царапина «списано на бой», но замок закрывает чужую тару.",
+		"note_en": "Engraved 'scrapped', yet it still locks rival crates.",
+	},
+	"029": {
+		"id": "029", "cat": "S", "sprite": "res://assets/v2/item_029.png",
+		"ru": "029 · «Енисей-0»", "en": "029 · Yenisei-0 Can",
+		"note_ru": "На донышке предупреждение со Взлётки: не сверять в одиночку.",
+		"note_en": "Vzletka warning on the rim: never audit alone.",
+	},
+	"030": {
+		"id": "030", "cat": "K", "sprite": "res://assets/v2/item_030.png",
+		"ru": "030 · Зуб Шредера-альфа", "en": "030 · Shredder-Alpha Tooth",
+		"note_ru": "Скол совпадает с вырезом на картоне из старых возвратов.",
+		"note_en": "Chip matches the notch cut into old return cartons.",
+	},
+	"031": {
+		"id": "031", "cat": "P", "sprite": "res://assets/v2/item_031.png",
+		"ru": "031 · Колба «Туман-1»", "en": "031 · Fog-1 Flask",
+		"note_ru": "Внутри конденсат ложится ровным контуром подпольной трубы.",
+		"note_en": "Condensation outlines the exact curve of the subfloor pipe.",
+	},
+	"033": {
+		"id": "033", "cat": "L", "sprite": "res://assets/v2/item_033.png",
+		"ru": "033 · Фильтр «Циклон-04»", "en": "033 · Cyclone-04 Filter",
+		"note_ru": "На ткани пыль сразу с двух точек — НСК и Красноярска.",
+		"note_en": "Mesh holds dust from both NSK and Krasnoyarsk rooms.",
+	},
+	"034": {
+		"id": "034", "cat": "K", "sprite": "res://assets/v2/item_034.png",
+		"ru": "034 · Звонок закрытия", "en": "034 · Closing Bell",
+		"note_ru": "Дважды звенит без батарейки ровно перед приходом дубля.",
+		"note_en": "Rings twice without a battery right before a duplicate arrives.",
+	},
+	"036": {
+		"id": "036", "cat": "L", "sprite": "res://assets/v2/item_036.png",
+		"ru": "036 · Спрей «Забей»", "en": "036 · Forget-It Spray",
+		"note_ru": "На этикетке стёрто только время 03:00 перед ночной пересменкой.",
+		"note_en": "Only the 03:00 timestamp was scrubbed off the label.",
+	},
+	"038": {
+		"id": "038", "cat": "P", "sprite": "res://assets/v2/item_038.png",
+		"ru": "038 · Чёрный картридж «0»", "en": "038 · Black Cartridge 0",
+		"note_ru": "Два стука за стеной обрываются, когда его ставят на коврик.",
+		"note_en": "The twin knocks stop whenever this sits on the cutting mat.",
+	},
+	"039": {
+		"id": "039", "cat": "F", "sprite": "res://assets/v2/item_039.png",
+		"ru": "039 · Кепка первой смены", "en": "039 · First-Shift Cap",
+		"note_ru": "Название точки на бирке старше самой точки на два года.",
+		"note_en": "The stitched shop name predates the lease by two years.",
+	},
+}
+
+const ALL_ITEM_IDS := [
+	"001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
+	"011", "012", "013", "014", "015", "016", "017", "018", "019", "020",
+	"021", "022", "023", "024", "025", "026", "027", "028", "029", "030",
+	"031", "032", "033", "034", "035", "036", "037", "038", "039", "040",
+]
+
+const NOTE_ORDER := [
+	"n01", "n02", "n03", "n04", "n05", "n06", "n07", "n08", "n09",
+	"n10", "n11", "n12", "n13", "n14", "n15", "n16", "n17", "n18",
+]
+
+const NOTES := {
+	"n01": {"src_ru": "Акт приёмки", "src_en": "Intake act", "fact_ru": "Уехала Газель, осталась одна крышка.", "fact_en": "Gazelle left; only one cap returned.", "ru": "«Водитель сказал: распишись за рулон, разберёмся утром. Утром у него уже другой маршрут.»", "en": "'Driver said sign for the roll and sort it at dawn. By dawn he had another route.'", "hint_ru": "Найди 005 (старт).", "hint_en": "Find 005 (starter)."},
+	"n02": {"src_ru": "Пол подсобки", "src_en": "Backroom floor", "fact_ru": "Плитка греется без трубы отопления.", "fact_en": "Tile stays warm with no heating pipe.", "ru": "«Кто-то ставит кружку прямо на шов люка — чай не остывает до шести утра.»", "en": "'Someone parks their mug right on the hatch seam — stays hot till six.'", "hint_ru": "Найди 002 или 011.", "hint_en": "Find 002 or 011."},
+	"n03": {"src_ru": "Чужой замок", "src_en": "Rival padlock", "fact_ru": "Пломба не совпадает с накладной.", "fact_en": "Seal does not match manifest.", "ru": "«На коробке печать конкурента, но внутри наш шрифт 2007 года.»", "en": "'Rival stamp outside, our 2007 stencil inside.'", "hint_ru": "Открой первый Пломб. ящик (П).", "hint_en": "Open first Sealed Crate (P)."},
+	"n04": {"src_ru": "Картонный архив", "src_en": "Cardboard archive", "fact_ru": "Банка 2007 совпадает с кадром.", "fact_en": "2007 tin matches the tape frame.", "ru": "«Вмятина полумесяцем на крышке — не брак, по ней помечали возвраты между точками.»", "en": "'The crescent dent is not damage — it marked branch transfers.'", "hint_ru": "Найди 012 (П).", "hint_en": "Find 012 (P)."},
+	"n05": {"src_ru": "Памятка Р.М.", "src_en": "R.M. memo", "fact_ru": "Второй оттиск без точки.", "fact_en": "Second stamp lacks a dot.", "ru": "«Если видишь печать ревизора без второй точки — сфотографируй до вскрытия.»", "en": "'If the auditor seal misses its second period, shoot a photo first.'", "hint_ru": "Открой первый Кофр (К).", "hint_en": "Open first Tech Case (K)."},
+	"n06": {"src_ru": "Холодильник", "src_en": "Breakroom fridge", "fact_ru": "Отметка 03:17 повторяется.", "fact_en": "03:17 mark keeps recurring.", "ru": "«Энергос из холодильника пахнет дымом с Взлётки, хотя склад в трёх тысячах километров.»", "en": "'Fridge energy can smells like Vzletka smoke from two cities away.'", "hint_ru": "Найди 007 или 015.", "hint_en": "Find 007 or 015."},
+	"n07": {"src_ru": "Бирки-скретч", "src_en": "Foil tags", "fact_ru": "Под слоем двойная маркировка.", "fact_en": "Double labeling under the foil.", "ru": "«Сдирать сразу две зоны нельзя — тогда не докажешь, что подмену сделали до тебя.»", "en": "'Never scratch two zones blindly or you lose proof of tampering.'", "hint_ru": "Открой первую Бирку (Ф).", "hint_en": "Open first Foil Tag (F)."},
+	"n08": {"src_ru": "Записка Т.", "src_en": "Tech T. note", "fact_ru": "Т. помнит старый засов.", "fact_en": "T. remembers the old latch.", "ru": "«На ножке стула моя метка. Понадобится ключ от люка — не крути в одиночку.»", "en": "'My mark is on the stool leg. Do not turn the hatch wrench alone.'", "hint_ru": "Найди 013 (П).", "hint_en": "Find 013 (P)."},
+	"n09": {"src_ru": "Автомат 777", "src_en": "777 cabinet", "fact_ru": "Барабан тянет только жетоны.", "fact_en": "Reels take tokens only.", "ru": "«Кабель выдернут в 2019-м, но за жетон смены он всё ещё выдаёт талон.»", "en": "'Unplugged back in 2019, still prints shift vouchers for tokens.'", "hint_ru": "Загляни в 777 или найди 027.", "hint_en": "Use 777 once or find 027."},
+	"n10": {"src_ru": "Письмо Л.", "src_en": "L. message", "fact_ru": "33 087 ₽ прошли дважды.", "fact_en": "33 087 ₽ billed twice.", "ru": "«На Красном опять тридцать три тысячи. Стажёр второй день, он столько на калькуляторе не видел.»", "en": "'Krasny shows thirty-three grand again. Trainee has never seen that on a register.'", "hint_ru": "Найди 017 (Ч).", "hint_en": "Find 017 (C)."},
+	"n11": {"src_ru": "Синий оттиск", "src_en": "Blue stamp", "fact_ru": "Код Взлётки под ценой.", "fact_en": "Vzletka code beneath price.", "ru": "«Не путай две монеты с одной царапиной — в кассу идёт только одна.»", "en": "'Two faces, one scratch — only one hits the drawer.'", "hint_ru": "Найди 006 или 032.", "hint_en": "Find 006 or 032."},
+	"n12": {"src_ru": "Архив камеры", "src_en": "CCTV archive", "fact_ru": "Люк дышит до печати чека.", "fact_en": "Hatch exhales before receipt.", "ru": "«За минуту до 03:17 из-под пола выходит пар. Потом касса сама пробивает дубль.»", "en": "'Blue vapor rises a minute before 03:17. Then the register prints itself.'", "hint_ru": "Найди 023 (К).", "hint_en": "Find 023 (K)."},
+	"n13": {"src_ru": "Ответ Взлётки", "src_en": "Vzletka reply", "fact_ru": "Обе точки видят одну сумму.", "fact_en": "Both shops share one total.", "ru": "«Мы подтвердили ваши 33 087 ₽. Открывайте канал переброса — пачки теперь проверяем вдвоём.»", "en": "'We confirmed your 33 087 ₽. Dispatch line is live — verify together.'", "hint_ru": "Подтверди 017 в КРСК.", "hint_en": "Verify 017 in KRSK."},
+	"n14": {"src_ru": "Конденсат", "src_en": "Condensation", "fact_ru": "Сигнал • — на оплётке.", "fact_en": "Knock code • — on jacket.", "ru": "«На коаксиале царапина: короткий, потом длинный. Наберёте вдвоём — засов отойдёт.»", "en": "'Coax jacket reads short, then long. Tap it together and the bolt releases.'", "hint_ru": "Найди 031 или 035.", "hint_en": "Find 031 or 035."},
+	"n15": {"src_ru": "Прайс 1998", "src_en": "1998 price list", "fact_ru": "Одна единица: «вдох».", "fact_en": "Unit reads 'one breath'.", "ru": "«В самом низу чужим почерком: короб 001 не вскрывать без обеих подписей.»", "en": "'Footer reads: crate 001 stays sealed without both signatures.'", "hint_ru": "Найди 037 (С).", "hint_en": "Find 037 (S)."},
+	"n16": {"src_ru": "Подъём 001", "src_en": "001 lift", "fact_ru": "Короб на прилавке.", "fact_en": "Crate on counter.", "ru": "«Тяжёлый, но без мистики внутри — только две старые печати и одна общая недостача.»", "en": "'Heavy, yet plain inside — two old seals and one shared shortage.'", "hint_ru": "Подними короб 001 в КРСК.", "hint_en": "Lift crate 001 in KRSK."},
+	"n17": {"src_ru": "План «42М»", "src_en": "42M memo", "fact_ru": "Абсурдный план допуска.", "fact_en": "Absurd ad memo.", "ru": "«Офис прислал план продаж на сорок два миллиона тугриков. Все посмеялись и закрыли папку.»", "en": "'HQ mailed a 42-million-tugrik quota. Everyone laughed and shelved it.'", "hint_ru": "Выбери свидетеля и найди 037.", "hint_en": "Pick witness & find 037."},
+	"n18": {"src_ru": "Утренняя смена", "src_en": "Morning log", "fact_ru": "Первая ночь закрыта.", "fact_en": "First night closed.", "ru": "«Рассвет встал над Немировича. Какую подпись ты поставил — ту и увидят днём.»", "en": "'Dawn broke over Nemirovicha. Whichever signature you left greets the day shift.'", "hint_ru": "Дойди до финала A или B.", "hint_en": "Reach Ending A or B."},
+}
+
+const META_BRANCHES := ["rev", "brig", "link"]
+const META_ORDER := ["rev_1", "rev_2", "rev_3", "brig_1", "brig_2", "brig_3", "link_1", "link_2", "link_3"]
+
+const META_NODES := {
+	"rev_1": {"branch": "rev", "tier": 1, "cost": 1, "req": "", "seal": "res://assets/v2/seal_rev.png"},
+	"rev_2": {"branch": "rev", "tier": 2, "cost": 2, "req": "rev_1", "seal": "res://assets/v2/seal_rev.png"},
+	"rev_3": {"branch": "rev", "tier": 3, "cost": 3, "req": "rev_2", "seal": "res://assets/v2/seal_rev.png", "contract": "zero_writeoff"},
+	"brig_1": {"branch": "brig", "tier": 1, "cost": 1, "req": "", "seal": "res://assets/v2/seal_brig.png"},
+	"brig_2": {"branch": "brig", "tier": 2, "cost": 2, "req": "brig_1", "seal": "res://assets/v2/seal_brig.png"},
+	"brig_3": {"branch": "brig", "tier": 3, "cost": 3, "req": "brig_2", "seal": "res://assets/v2/seal_brig.png", "contract": "hands_free"},
+	"link_1": {"branch": "link", "tier": 1, "cost": 1, "req": "", "seal": "res://assets/v2/seal_link.png"},
+	"link_2": {"branch": "link", "tier": 2, "cost": 2, "req": "link_1", "seal": "res://assets/v2/seal_link.png"},
+	"link_3": {"branch": "link", "tier": 3, "cost": 3, "req": "link_2", "seal": "res://assets/v2/seal_link.png", "contract": "one_line"},
+}
+
+const CONTRACT_ORDER := ["zero_writeoff", "hands_free", "one_line"]
+const CONTRACTS := {
+	"zero_writeoff": {"node": "rev_3"},
+	"hands_free": {"node": "brig_3"},
+	"one_line": {"node": "link_3"},
 }
 
 const C_POOL_RU := ["Уголь 1кг", "Фольга 10м", "Чаша глина", "Мундштуки", "Жижа Мята", "Щипцы", "Калауд", "Силикон", "Сетка", "Пружина"]
@@ -245,25 +426,39 @@ static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_lou
 	var dud_p: float = maxf(0.06, float(d["dud_chance"]) - (lv - 1) * 0.03)
 	var rare_p: float = minf(0.65, float(d["rare_chance"]) + (lv - 1) * 0.04 + (0.08 if has_loupe else 0.0) + extra_rare_bonus)
 	var cat_opened: int = int(story_ctx.get("cat_opened", 0))
+	var ordered_id: String = String(story_ctx.get("ordered_item_id", ""))
 
-	# Determine next eligible undiscovered story clue for this category
-	var eligible_story: String = ""
+	# Prioritize core story clues over flavor finds so natural play advances smoothly
+	var eligible_core: String = ""
+	var eligible_flavor: String = ""
 	for sid_v in d.get("story_ids", []):
 		var sid: String = String(sid_v)
 		if not collection.has(sid) and is_story_id_eligible(sid, story_ctx, collection):
-			eligible_story = sid
-			break
+			if sid in CORE_CLUES and eligible_core == "":
+				eligible_core = sid
+			elif eligible_flavor == "":
+				eligible_flavor = sid
+
+	var target_ordered: bool = false
+	if ordered_id != "" and not collection.has(ordered_id) and ordered_id != "001" and ordered_id != "040":
+		if ITEMS.has(ordered_id) and String(ITEMS[ordered_id].get("cat", "")) == cat:
+			if is_story_id_eligible(ordered_id, story_ctx, collection):
+				target_ordered = true
 
 	var roll: float = rng.randf()
 	var rarity: String = "common"
 	var raw_val: int = 0
 	var item_id: String = "clean_pack"
-	# Organic deterministic pity ensures core story clues arrive through real play without endless grinding
-	var pity_hit: bool = (eligible_story != "" and (cat_opened >= 2 or extra_rare_bonus > 0.0))
+	var eligible_story: String = eligible_core if eligible_core != "" else eligible_flavor
+	var pity_hit: bool = (eligible_core != "" and (cat_opened >= 1 or extra_rare_bonus > 0.0))
 	if pity_hit:
 		rarity = "story"
-		item_id = eligible_story
+		item_id = eligible_core
 		raw_val = rng.randi_range(int(d["rare_min"]), int(d["rare_max"]))
+	elif target_ordered:
+		rarity = "rare"
+		item_id = ordered_id
+		raw_val = rng.randi_range(int(d["com_min"]), int(d["rare_max"]))
 	elif roll < dud_p:
 		rarity = "dud"
 		raw_val = rng.randi_range(int(d["dud_min"]), int(d["dud_max"]))
@@ -273,27 +468,28 @@ static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_lou
 		raw_val = rng.randi_range(int(d["rare_min"]), int(d["rare_max"]))
 		if eligible_story != "":
 			item_id = eligible_story
-			rarity = "story"
+			rarity = "story" if eligible_story in CORE_CLUES else "rare"
 		else:
-			var sids: Array = d.get("story_ids", [])
 			var fallbacks: Array = []
-			for sv in sids:
+			for sv in d.get("story_ids", []):
 				if is_story_id_eligible(String(sv), story_ctx, collection):
 					fallbacks.append(String(sv))
 			if not fallbacks.is_empty():
 				item_id = String(fallbacks[rng.randi_range(0, fallbacks.size() - 1)])
 	else:
 		raw_val = rng.randi_range(int(d["com_min"]), int(d["com_max"]))
-		if cat == "F":
-			item_id = ["006", "010", "019", "032"][rng.randi_range(0, 3)]
+		if eligible_flavor != "" and rng.randf() < 0.35:
+			item_id = eligible_flavor
+		elif cat == "F":
+			item_id = ["006", "010", "018", "019", "032", "039"][rng.randi_range(0, 5)]
 		elif cat == "P":
-			item_id = ["012", "013", "016", "022"][rng.randi_range(0, 3)]
+			item_id = ["012", "013", "016", "022", "028", "031", "038"][rng.randi_range(0, 6)]
 		elif cat == "C":
 			item_id = ["003", "017", "026"][rng.randi_range(0, 2)]
 		elif cat == "K":
-			item_id = "014" if not is_story_id_eligible("023", story_ctx, collection) else ["014", "023"][rng.randi_range(0, 1)]
+			item_id = "014" if not is_story_id_eligible("023", story_ctx, collection) else ["002", "008", "009", "014", "023", "024", "027", "030", "034"][rng.randi_range(0, 8)]
 		elif cat == "S":
-			item_id = "035" if not is_story_id_eligible("037", story_ctx, collection) else ["035", "037"][rng.randi_range(0, 1)]
+			item_id = "035" if not is_story_id_eligible("037", story_ctx, collection) else ["020", "029", "035", "037"][rng.randi_range(0, 3)]
 
 	var base_value: int = maxi(5, int(round(raw_val * m)))
 	var pack := {

@@ -84,6 +84,29 @@ func _refresh_unlocks() -> void:
 func get_story() -> Dictionary:
 	return profile.get("story", {})
 
+func get_meta() -> Dictionary:
+	return profile.get("meta", {})
+
+func has_meta_node(node_id: String) -> bool:
+	return bool((get_meta().get("unlocked_nodes", {}) as Dictionary).get(node_id, false))
+
+func get_active_role() -> String:
+	return String(get_meta().get("active_role", ""))
+
+func get_active_contract() -> String:
+	return String(get_meta().get("active_contract", ""))
+
+func is_meta_unlocked() -> bool:
+	var st: Dictionary = get_story()
+	var m: Dictionary = get_meta()
+	return bool(st.get("krsk_017_verified", false)) or String(st.get("ending_reached", "")) != "" or int(m.get("night_index", 1)) > 1 or int(m.get("signatures_total", 0)) > 0
+
+func get_pack_cost(cat: String) -> int:
+	var base_c: int = int(V2Catalog.PACK_DEFS.get(cat, V2Catalog.PACK_DEFS["L"])["cost"])
+	if get_active_contract() == "one_line" and cat in ["P", "C", "K", "S"]:
+		return maxi(10, int(round(base_c * 0.85)))
+	return base_c
+
 func get_tokens_777() -> int:
 	return int(profile.get("tokens_777", 0))
 
@@ -101,7 +124,46 @@ func _story_ctx(cat: String) -> Dictionary:
 		"krsk_017_verified": bool(st.get("krsk_017_verified", false)),
 		"witness": String(st.get("witness", "")),
 		"cat_opened": int(get_cat_stat(cat).get("opened", 0)),
+		"ordered_item_id": String(get_meta().get("ordered_item_id", "")),
 	}
+
+func _sync_notes() -> void:
+	var m: Dictionary = profile.get("meta", {})
+	if m.is_empty():
+		return
+	var nu: Dictionary = m.get("notes_unlocked", {})
+	var col: Dictionary = profile.get("collection", {})
+	var st: Dictionary = get_story()
+	var cs: Dictionary = profile.get("cat_stats", {})
+	var conds := {
+		"n01": col.has("005"),
+		"n02": col.has("002") or col.has("011"),
+		"n03": col.has("028") or int(cs.get("P", {}).get("opened", 0)) > 0,
+		"n04": col.has("012"),
+		"n05": col.has("024") or int(cs.get("K", {}).get("opened", 0)) > 0,
+		"n06": col.has("007") or col.has("015"),
+		"n07": col.has("021") or int(cs.get("F", {}).get("opened", 0)) > 0,
+		"n08": col.has("013"),
+		"n09": int(profile.get("slot_total_used", 0)) > 0 or col.has("027"),
+		"n10": col.has("017"),
+		"n11": col.has("006") or col.has("032"),
+		"n12": col.has("023"),
+		"n13": bool(st.get("krsk_017_verified", false)),
+		"n14": col.has("031") or col.has("035"),
+		"n15": col.has("037"),
+		"n16": col.has("001"),
+		"n17": col.has("037") and String(st.get("witness", "")) != "",
+		"n18": String(st.get("ending_reached", "")) != "",
+	}
+	var added := false
+	for nid in V2Catalog.NOTE_ORDER:
+		if bool(conds.get(nid, false)) and not bool(nu.get(nid, false)):
+			nu[nid] = true
+			added = true
+	m["notes_unlocked"] = nu
+	profile["meta"] = m
+	if added:
+		V2Audio.play("note_flip", -4.0)
 
 func has_gear(id: String) -> bool:
 	return bool((profile.get("gear", {}) as Dictionary).get(id, false))
@@ -158,6 +220,7 @@ func _snapshot() -> Dictionary:
 
 func _commit(prev_snap: Dictionary, persist: bool = true) -> bool:
 	_refresh_unlocks()
+	_sync_notes()
 	profile["revision"] = int(profile.get("revision", 0)) + 1
 	if persist:
 		if not V2Save.write_profile(profile):
@@ -199,7 +262,7 @@ func _next_seed() -> int:
 func get_max_buyable(cat: String) -> int:
 	if not V2Catalog.PACK_DEFS.has(cat) or not is_cat_unlocked(cat):
 		return 0
-	var cost: int = int(V2Catalog.PACK_DEFS[cat]["cost"])
+	var cost: int = get_pack_cost(cat)
 	var afford: int = int(get_cash() / maxi(1, cost))
 	var room: int = maxi(0, get_stack_cap() - get_stack_count(cat))
 	return mini(afford, room)
@@ -212,7 +275,7 @@ func buy_packs(cat: String, qty_mode: String) -> int:
 		return 0
 	var want: int = max_n if qty_mode == "max" else maxi(1, int(qty_mode))
 	var n: int = mini(want, max_n)
-	var cost: int = int(V2Catalog.PACK_DEFS[cat]["cost"])
+	var cost: int = get_pack_cost(cat)
 	var snap: Dictionary = _snapshot()
 	profile["cash_rub"] = get_cash() - n * cost
 	var stacks: Dictionary = profile["stacks"]
@@ -226,7 +289,7 @@ func buy_packs(cat: String, qty_mode: String) -> int:
 		profile["tutorial_step"] = 2
 	if not _commit(snap):
 		return 0
-	V2Audio.play("ui_click")
+	V2Audio.play("pack_buy")
 	return n
 
 func pull_pack_from_stack(cat: String) -> bool:
@@ -253,7 +316,7 @@ func pull_pack_from_stack(cat: String) -> bool:
 	return true
 
 func send_to_auto(cat: String, count: int) -> int:
-	if not has_gear("auto_opener"):
+	if not has_gear("auto_opener") or get_active_contract() == "one_line":
 		return 0
 	var stacks: Dictionary = profile["stacks"]
 	var arr: Array = stacks.get(cat, [])
@@ -606,17 +669,35 @@ func sell_active_pack(pack_id: String) -> bool:
 	var cost_p: int = int(ap.get("cost", 0))
 	var cat: String = String(ap.get("cat", "L"))
 	var item_id: String = String(ap.get("item_id", "clean_pack"))
-	if not bool(ap.get("is_rescue", false)) and int(profile.get("voucher_double", 0)) > 0:
-		payout *= 2
-		profile["voucher_double"] = int(profile["voucher_double"]) - 1
+	var mistake: bool = bool(ap.get("mistake_made", false))
+	var ctr: String = get_active_contract()
+	# Apply meta & contract payout modifiers cleanly
+	if not bool(ap.get("is_rescue", false)):
+		if not mistake:
+			if has_meta_node("rev_2") and cat in ["F", "P", "C", "K", "S"]:
+				payout = int(round(payout * 1.15))
+			if ctr == "zero_writeoff":
+				payout = int(round(payout * 1.35))
+			elif ctr == "one_line":
+				payout = int(round(payout * 1.25))
+		elif ctr == "zero_writeoff":
+			profile["meta"]["contract_failed"] = true
+		if ctr == "hands_free" and cat in ["L", "F"]:
+			payout = int(round(payout * 0.60))
+		if int(profile.get("voucher_double", 0)) > 0:
+			payout *= 2
+			profile["voucher_double"] = int(profile["voucher_double"]) - 1
 	var net: int = payout - cost_p
 	profile["cash_rub"] = get_cash() + payout
 	if not bool(ap.get("is_rescue", false)):
-		_grant_xp(cat, 12)
+		var xp_amt: int = 20 if ctr == "one_line" else 12
+		_grant_xp(cat, xp_amt)
+		var recharge_every: int = 1 if has_meta_node("link_2") else 2
+		var max_d: int = 4 if has_meta_node("link_1") else 3
 		var ds_cnt: int = int(profile.get("krsk_packs_since_dispatch", 0)) + 1
-		if ds_cnt >= 2:
+		if ds_cnt >= recharge_every:
 			ds_cnt = 0
-			profile["krsk_dispatches_avail"] = mini(3, int(profile.get("krsk_dispatches_avail", 3)) + 1)
+			profile["krsk_dispatches_avail"] = mini(max_d, int(profile.get("krsk_dispatches_avail", 3)) + 1)
 		profile["krsk_packs_since_dispatch"] = ds_cnt
 	if item_id != "clean_pack" and item_id != "dud":
 		var it: Dictionary = V2Catalog.get_item(item_id)
@@ -626,6 +707,8 @@ func sell_active_pack(pack_id: String) -> bool:
 			"ru": String(it["ru"]), "en": String(it["en"]),
 			"note_ru": String(it["note_ru"]), "note_en": String(it["note_en"]),
 		}
+		if String(profile["meta"].get("ordered_item_id", "")) == item_id:
+			profile["meta"]["ordered_item_id"] = ""
 		if item_id == "017" and not bool((profile["story"] as Dictionary).get("krsk_unlocked", false)):
 			profile["story"]["krsk_unlocked"] = true
 			toast_posted.emit(V2Loc.t("krsk_unlocked_toast"))
@@ -635,7 +718,7 @@ func sell_active_pack(pack_id: String) -> bool:
 	profile["active_pack"] = {}
 	if not _commit(snap):
 		return false
-	V2Audio.play("receipt_post" if net >= 0 else "soft_nudge")
+	V2Audio.play("mistake_buzz" if net < 0 else "receipt_post")
 	result_pop.emit(payout, net, net < 0)
 	return true
 
@@ -684,7 +767,8 @@ func dispatch_pack_to_krsk(cat: String) -> Dictionary:
 	stacks[cat] = arr
 	profile["stacks"] = stacks
 	var lv: int = int(get_cat_stat(cat)["lv"])
-	var payout: int = maxi(10, int(round(V2Catalog.get_expected_value(cat, lv, has_gear("loupe")) * 1.35)))
+	var d_mult: float = 1.50 if has_meta_node("link_2") else 1.35
+	var payout: int = maxi(10, int(round(V2Catalog.get_expected_value(cat, lv, has_gear("loupe")) * d_mult)))
 	profile["cash_rub"] = get_cash() + payout
 	profile["krsk_dispatches_avail"] = avail - 1
 	profile["krsk_total_dispatched"] = int(profile.get("krsk_total_dispatched", 0)) + 1
@@ -750,10 +834,156 @@ func choose_ending(code: String) -> bool:
 	var snap: Dictionary = _snapshot()
 	profile["story"]["ending_reached"] = code
 	profile["story"]["endings_unlocked"][code] = true
+	profile["meta"]["endings_archive"][code] = true
+	var ctr: String = get_active_contract()
+	if ctr != "" and not bool(profile["meta"].get("contract_failed", false)):
+		profile["meta"]["completed_contracts"][ctr] = true
 	if not _commit(snap):
 		return false
 	V2Audio.play("receipt_post")
 	return true
+
+# --- Catalogue Target Order (1 free active slot, never 001/040) ---
+func set_ordered_item(item_id: String) -> bool:
+	if item_id == "":
+		var snap0: Dictionary = _snapshot()
+		profile["meta"]["ordered_item_id"] = ""
+		return _commit(snap0)
+	if not V2Catalog.ITEMS.has(item_id) or item_id == "001" or item_id == "040":
+		return false
+	if (profile.get("collection", {}) as Dictionary).has(item_id):
+		return false
+	var cat: String = String(V2Catalog.ITEMS[item_id].get("cat", ""))
+	if not V2Catalog.PACK_DEFS.has(cat) or not is_cat_unlocked(cat):
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["meta"]["ordered_item_id"] = item_id
+	if not _commit(snap):
+		return false
+	V2Audio.play("ui_click")
+	return true
+
+# --- Voluntary Shift Handover (Prestige) & Book of Signatures ---
+func get_handover_preview() -> Dictionary:
+	var st: Dictionary = get_story()
+	var col: Dictionary = profile.get("collection", {})
+	var m: Dictionary = get_meta()
+	var nid: String = String(m.get("night_id", "night_1"))
+	var claimed: bool = bool((m.get("handover_ids", {}) as Dictionary).has(nid))
+	var pts_017: int = 1 if bool(st.get("krsk_017_verified", false)) else 0
+	var pts_bundle: int = 1 if (col.has("023") and col.has("035") and col.has("037")) else 0
+	var pts_ending: int = 1 if String(st.get("ending_reached", "")) != "" else 0
+	var earn: int = 0 if claimed else (pts_017 + pts_bundle + pts_ending)
+	var next_key: String = "meta_next_017" if pts_017 == 0 else ("meta_next_bundle" if pts_bundle == 0 else ("meta_next_end" if pts_ending == 0 else "meta_next_max"))
+	var has_active: bool = not get_active_pack().is_empty()
+	return {
+		"eligible": (earn > 0 and not has_active),
+		"blocked_by_active_pack": has_active,
+		"already_claimed": claimed,
+		"earn_now": earn,
+		"pts_017": pts_017,
+		"pts_bundle": pts_bundle,
+		"pts_ending": pts_ending,
+		"next_key": next_key,
+		"cash_lost": get_cash(),
+		"items_kept": col.size(),
+		"notes_kept": (m.get("notes_unlocked", {}) as Dictionary).size(),
+		"sigs_after": int(m.get("signatures_avail", 0)) + earn,
+	}
+
+func buy_meta_node(node_id: String) -> bool:
+	if not V2Catalog.META_NODES.has(node_id) or has_meta_node(node_id):
+		return false
+	var def: Dictionary = V2Catalog.META_NODES[node_id]
+	var req: String = String(def.get("req", ""))
+	if req != "" and not has_meta_node(req):
+		return false
+	var cost: int = int(def.get("cost", 1))
+	var avail: int = int(get_meta().get("signatures_avail", 0))
+	if avail < cost:
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["meta"]["signatures_avail"] = avail - cost
+	profile["meta"]["unlocked_nodes"][node_id] = true
+	if not _commit(snap):
+		return false
+	V2Audio.play("sig_unlock")
+	return true
+
+func set_active_role(role: String) -> bool:
+	if role != "" and not (role in V2Catalog.META_BRANCHES and has_meta_node(role + "_1")):
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["meta"]["active_role"] = role
+	return _commit(snap)
+
+func set_active_contract(contract_id: String) -> bool:
+	if contract_id != "":
+		if not V2Catalog.CONTRACTS.has(contract_id):
+			return false
+		var req_node: String = String(V2Catalog.CONTRACTS[contract_id]["node"])
+		if not has_meta_node(req_node):
+			return false
+	var snap: Dictionary = _snapshot()
+	profile["meta"]["active_contract"] = contract_id
+	return _commit(snap)
+
+func _apply_night_loadout(role: String, contract_id: String) -> void:
+	if role == "rev":
+		profile["gear"]["clamp"] = true
+		profile["stacks"]["C"].append({"id": _next_seed() % 9000 + 100, "cat": "C", "seed": _next_seed(), "cost": 0})
+		profile["cat_stats"]["C"]["unlocked"] = true
+	elif role == "brig":
+		profile["gear"]["clamp"] = true
+		profile["gear"]["auto_opener"] = true
+		for _i in range(3):
+			profile["stacks"]["L"].append({"id": _next_seed() % 9000 + 100, "cat": "L", "seed": _next_seed(), "cost": 0})
+	elif role == "link":
+		profile["cash_rub"] = 120
+		profile["cat_stats"]["F"]["unlocked"] = true
+		profile["stacks"]["F"].append({"id": _next_seed() % 9000 + 100, "cat": "F", "seed": _next_seed(), "cost": 0})
+		profile["krsk_dispatches_avail"] = 4
+	if has_meta_node("rev_2"):
+		profile["gear"]["loupe"] = true
+	if contract_id == "hands_free":
+		profile["gear"]["rack"] = true
+		profile["gear"]["auto_opener"] = true
+
+func perform_handover(next_role: String, next_contract: String) -> Dictionary:
+	var prev: Dictionary = get_handover_preview()
+	if not bool(prev["eligible"]):
+		return {"ok": false, "reason": "not_eligible"}
+	if next_role != "" and not (next_role in V2Catalog.META_BRANCHES and has_meta_node(next_role + "_1")):
+		return {"ok": false, "reason": "bad_role"}
+	if next_contract != "":
+		if not V2Catalog.CONTRACTS.has(next_contract):
+			return {"ok": false, "reason": "bad_contract"}
+		if not has_meta_node(String(V2Catalog.CONTRACTS[next_contract]["node"])):
+			return {"ok": false, "reason": "locked_contract"}
+	var snap: Dictionary = _snapshot()
+	var old_meta: Dictionary = (profile["meta"] as Dictionary).duplicate(true)
+	var old_col: Dictionary = (profile["collection"] as Dictionary).duplicate(true)
+	var old_nid: String = String(old_meta.get("night_id", "night_1"))
+	var earn: int = int(prev["earn_now"])
+	old_meta["handover_ids"][old_nid] = true
+	old_meta["signatures_total"] = int(old_meta.get("signatures_total", 0)) + earn
+	old_meta["signatures_avail"] = int(old_meta.get("signatures_avail", 0)) + earn
+	var next_idx: int = int(old_meta.get("night_index", 1)) + 1
+	old_meta["night_index"] = next_idx
+	old_meta["night_id"] = "night_%d" % next_idx
+	old_meta["active_role"] = next_role
+	old_meta["active_contract"] = next_contract
+	old_meta["contract_failed"] = false
+
+	profile = V2Save.default_profile()
+	profile["meta"] = old_meta
+	profile["collection"] = old_col
+	_ensure_initial_state()
+	_apply_night_loadout(next_role, next_contract)
+	if not _commit(snap):
+		return {"ok": false, "reason": "save_error"}
+	V2Audio.play("handover_chime")
+	return {"ok": true, "earned": earn, "night_index": next_idx}
 
 # --- Optional 777 Machine (strictly in-game tokens, NEVER rubles, NEVER required!) ---
 func use_777_forecast() -> bool:
@@ -829,7 +1059,7 @@ func _process(delta: float) -> void:
 	step_auto_opener(minf(delta, 0.1))
 
 func step_auto_opener(dt: float) -> void:
-	if not has_gear("auto_opener") or is_paused() or not bool(profile.get("auto_enabled", true)):
+	if not has_gear("auto_opener") or is_paused() or not bool(profile.get("auto_enabled", true)) or get_active_contract() == "one_line":
 		return
 	var aa: Dictionary = get_auto_active()
 	if aa.is_empty():
@@ -852,7 +1082,10 @@ func step_auto_opener(dt: float) -> void:
 			state_changed.emit()
 			return
 		rolled["progress"] = 0.0
-		rolled["duration"] = 2.0 if has_gear("auto_speed") else 4.0
+		var base_dur: float = 2.0 if has_gear("auto_speed") else 4.0
+		if has_meta_node("brig_2"):
+			base_dur = 1.5 if has_gear("auto_speed") else 2.5
+		rolled["duration"] = base_dur
 		profile["auto_active"] = rolled
 		state_changed.emit()
 		return
@@ -862,13 +1095,17 @@ func step_auto_opener(dt: float) -> void:
 	if float(aa["progress"]) >= dur:
 		var snap: Dictionary = _snapshot()
 		var eff: float = 0.92 if has_gear("auto_speed") else 0.85
+		if has_meta_node("brig_2"):
+			eff = maxf(eff, 0.94)
+		if get_active_contract() == "hands_free" and String(aa["cat"]) in ["L", "F"]:
+			eff = 1.00
 		var payout: int = maxi(0, int(round(int(aa["base_value"]) * eff)))
 		var net: int = payout - int(aa["cost"])
 		var op_id: String = "auto_" + String(aa["pack_id"])
 		if not (profile["posted_op_ids"] as Dictionary).has(op_id):
 			profile["posted_op_ids"][op_id] = true
 			profile["cash_rub"] = get_cash() + payout
-			_grant_xp(String(aa["cat"]), 7)
+			_grant_xp(String(aa["cat"]), 10 if has_meta_node("brig_2") else 7)
 			profile["last_result"] = {"payout": payout, "net": net, "is_loss": net < 0, "rev": int(profile.get("revision", 0)) + 1}
 		profile["auto_active"] = {}
 		if _commit(snap):

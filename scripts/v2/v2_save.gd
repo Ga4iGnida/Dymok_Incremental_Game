@@ -97,10 +97,27 @@ func _default_story() -> Dictionary:
 		"endings_unlocked": {},
 	}
 
+func _default_meta() -> Dictionary:
+	return {
+		"night_index": 1,
+		"night_id": "night_1",
+		"signatures_total": 0,
+		"signatures_avail": 0,
+		"unlocked_nodes": {},
+		"active_role": "",
+		"active_contract": "",
+		"completed_contracts": {},
+		"handover_ids": {},
+		"notes_unlocked": {},
+		"endings_archive": {},
+		"ordered_item_id": "",
+		"contract_failed": false,
+	}
+
 func default_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
-		"profile_id": "v2_p3",
+		"profile_id": "v2_p4",
 		"revision": 0,
 		"cash_rub": 0,
 		"rng_seed": 20270202,
@@ -127,6 +144,7 @@ func default_profile() -> Dictionary:
 		"krsk_packs_since_dispatch": 0,
 		"krsk_total_dispatched": 0,
 		"story": _default_story(),
+		"meta": _default_meta(),
 	}
 
 func _read_text(path: String) -> Dictionary:
@@ -175,6 +193,26 @@ func sanitize_profile(raw: Dictionary) -> Dictionary:
 		if rst.has("endings_unlocked") and typeof(rst["endings_unlocked"]) == TYPE_DICTIONARY:
 			nst["endings_unlocked"] = (rst["endings_unlocked"] as Dictionary).duplicate(true)
 		out["story"] = nst
+	if raw.has("meta") and typeof(raw["meta"]) == TYPE_DICTIONARY:
+		var rm: Dictionary = raw["meta"]
+		var nm: Dictionary = _default_meta()
+		for mik in ["night_index", "signatures_total", "signatures_avail"]:
+			if rm.has(mik) and (typeof(rm[mik]) == TYPE_INT or typeof(rm[mik]) == TYPE_FLOAT):
+				nm[mik] = maxi(1 if mik == "night_index" else 0, int(rm[mik]))
+		if rm.has("night_id") and typeof(rm["night_id"]) == TYPE_STRING and not String(rm["night_id"]).is_empty():
+			nm["night_id"] = String(rm["night_id"])
+		if rm.has("active_role") and String(rm["active_role"]) in ["", "rev", "brig", "link"]:
+			nm["active_role"] = String(rm["active_role"])
+		if rm.has("active_contract") and String(rm["active_contract"]) in ["", "zero_writeoff", "hands_free", "one_line"]:
+			nm["active_contract"] = String(rm["active_contract"])
+		if rm.has("ordered_item_id") and typeof(rm["ordered_item_id"]) == TYPE_STRING:
+			nm["ordered_item_id"] = String(rm["ordered_item_id"])
+		if rm.has("contract_failed"):
+			nm["contract_failed"] = bool(rm["contract_failed"])
+		for mdk in ["unlocked_nodes", "completed_contracts", "handover_ids", "notes_unlocked", "endings_archive"]:
+			if rm.has(mdk) and typeof(rm[mdk]) == TYPE_DICTIONARY:
+				nm[mdk] = (rm[mdk] as Dictionary).duplicate(true)
+		out["meta"] = nm
 	if raw.has("auto_enabled") and typeof(raw["auto_enabled"]) == TYPE_BOOL:
 		out["auto_enabled"] = bool(raw["auto_enabled"])
 	if raw.has("gear") and typeof(raw["gear"]) == TYPE_DICTIONARY:

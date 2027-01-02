@@ -6,6 +6,8 @@ signal request_close
 var _room_tex: Texture2D
 var _cab_tex: Texture2D
 var _stage: Control
+var _cur_panel: PanelContainer
+var _cur_lbl: Label
 var _panel: PanelContainer
 var _title_lbl: Label
 var _badge_lbl: Label
@@ -47,6 +49,13 @@ func _build() -> void:
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.draw.connect(_draw_stage)
 	add_child(_stage)
+
+	_cur_panel = PanelContainer.new()
+	_cur_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(Color(0.08, 0.06, 0.07, 0.92), V2Palette.AMBER, 8, 1))
+	add_child(_cur_panel)
+	_cur_lbl = Label.new()
+	V2Palette.style_label(_cur_lbl, V2Palette.AMBER, "small", true)
+	_cur_panel.add_child(_cur_lbl)
 
 	_panel = PanelContainer.new()
 	_panel.clip_contents = true
@@ -142,9 +151,17 @@ func _draw_stage() -> void:
 		var rr := Rect2(round((vs.x - dsz.x) * 0.5), round((vs.y - dsz.y) * 0.5), round(dsz.x), round(dsz.y))
 		_stage.draw_texture_rect(_room_tex, rr, false)
 	if _cab_tex != null:
+		# Ground 777 cabinet directly onto the wooden counter surface with contact shadow!
 		var left_w: float = vs.x - _panel.size.x - 36.0
-		var csz: float = clampf(minf(left_w * 0.80, vs.y * 0.68), 220.0, 440.0)
-		var cab_r := Rect2(round(maxf(20.0, left_w * 0.5 - csz * 0.5 + 16.0)), round(vs.y * 0.78 - csz), csz, csz)
+		var csz: float = clampf(minf(left_w * 0.78, vs.y * 0.62), 250.0, 460.0)
+		var counter_y: float = round(vs.y * 0.885)
+		var cx: float = round(maxf(csz * 0.5 + 24.0, left_w * 0.44))
+		# Soft layered contact shadow flat on the wood tabletop
+		_stage.draw_set_transform(Vector2(cx, counter_y - 4.0), 0.0, Vector2(1.0, 0.16))
+		_stage.draw_circle(Vector2.ZERO, csz * 0.49, Color(0.03, 0.02, 0.02, 0.72))
+		_stage.draw_circle(Vector2.ZERO, csz * 0.42, Color(0.02, 0.01, 0.01, 0.88))
+		_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var cab_r := Rect2(round(cx - csz * 0.5), round(counter_y - csz), csz, csz)
 		_stage.draw_texture_rect(_cab_tex, cab_r, false)
 
 		# Exact normalized spans measured from assets/v2/slot_cabinet_v2.png (240x240)
@@ -167,11 +184,13 @@ func _refresh() -> void:
 	if _title_lbl == null:
 		return
 	var tok: int = V2State.get_tokens_777()
+	var sigs: int = int(V2State.get_meta().get("signatures_avail", 0))
 	var ptt: int = int(V2State.profile.get("packs_toward_token", 0))
 	var vf: int = int(V2State.profile.get("voucher_forecast", 0))
 	var vd: int = int(V2State.profile.get("voucher_double", 0))
 	var out_k: String = String(V2State.profile.get("slot_last_outcome", ""))
 
+	_cur_lbl.text = V2Loc.tf("top_bar_cur", [V2Palette.fmt_rub(V2State.get_cash()), tok, sigs])
 	_title_lbl.text = V2Loc.t("slot_title")
 	_badge_lbl.text = V2Loc.t("slot_badge")
 	_bal_lbl.text = V2Loc.tf("slot_balance", [tok])
@@ -218,9 +237,10 @@ func _layout() -> void:
 	var compact: bool = vs.x < 1480.0
 	var pad: float = 16.0 if compact else 28.0
 	var nav_h: float = 82.0
+	_cur_panel.position = Vector2(pad, pad)
+	_cur_panel.size = Vector2(minf(vs.x * 0.52, 540.0), 42.0)
 	var pw: float = clampf(vs.x * (0.48 if compact else 0.42), 420.0, 560.0)
 	var ph: float = maxf(260.0, vs.y - pad * 2.0 - nav_h)
-	_panel.reset_size()
 	_panel.position = Vector2(vs.x - pw - pad, pad)
 	_panel.size = Vector2(pw, ph)
 	_stage.queue_redraw()

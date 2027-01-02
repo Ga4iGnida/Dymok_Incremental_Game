@@ -74,6 +74,11 @@ func _build_banks() -> void:
 	_sfx["camera_click"] = _tone(0.045, 1180.0, 640.0, 0.22)
 	_sfx["latch_pop"] = _tone(0.06, 260.0, 420.0, 0.24)
 	_sfx["shred_crunch"] = _noise(0.22, 0.42, 0.26)
+	_sfx["pack_buy"] = _arp([330.0, 440.0], 0.04, 0.20)
+	_sfx["mistake_buzz"] = _tone(0.16, 155.0, 110.0, 0.24)
+	_sfx["handover_chime"] = _arp([294.0, 370.0, 440.0, 587.0], 0.08, 0.26)
+	_sfx["sig_unlock"] = _arp([440.0, 554.0, 659.0], 0.06, 0.26)
+	_sfx["note_flip"] = _noise(0.055, 0.85, 0.16)
 
 func apply_volumes() -> void:
 	if muted:

@@ -4,7 +4,7 @@ extends Control
 # DYM'OK V2 P2b — Physical Desk Loop (Buy 1/5/10/max -> Stacks -> Manual/Auto -> XP/Levels -> Profit/Loss)
 # Minimal nav: Desk, Gear, Case 39/40, Settings (NO receipt ledger!). ZERO gesture-clone buttons!
 
-var _screen: String = "firstrun" # "firstrun" | "title" | "desk" | "krsk" | "slot777" | "gear" | "case" | "settings" | "ending"
+var _screen: String = "firstrun" # "firstrun" | "title" | "desk" | "krsk" | "slot777" | "meta" | "gear" | "case" | "settings" | "ending"
 var _settings_return: String = "desk"
 var _hint_override: String = ""
 var _phase_lock_key: bool = false
@@ -14,6 +14,7 @@ var _title: V2TitleView
 var _desk_shell: Control
 var _krsk_view: V2KrskView
 var _slot_view: V2Slot777View
+var _meta_view: V2MetaView
 var _ending_view: V2EndingView
 var _gear_view: V2GearView
 var _case_view: V2JournalView
@@ -36,6 +37,7 @@ var _nav_box: HBoxContainer
 var _nav_desk: Button
 var _nav_krsk: Button
 var _nav_777: Button
+var _nav_meta: Button
 var _nav_gear: Button
 var _nav_case: Button
 var _nav_settings: Button
@@ -102,6 +104,11 @@ func _build_all() -> void:
 	_slot_view.request_close.connect(func(): _show_screen("desk"))
 	add_child(_slot_view)
 
+	_meta_view = V2MetaView.new()
+	_meta_view.request_close.connect(func(): _show_screen("desk"))
+	_meta_view.handover_completed.connect(func(_ni: int): _show_screen("desk"))
+	add_child(_meta_view)
+
 	_gear_view = V2GearView.new()
 	_gear_view.request_close.connect(func(): _show_screen("desk"))
 	add_child(_gear_view)
@@ -113,6 +120,7 @@ func _build_all() -> void:
 
 	_ending_view = V2EndingView.new()
 	_ending_view.request_stay.connect(func(): _show_screen("desk"))
+	_ending_view.request_meta.connect(func(): _show_screen("meta"))
 	_ending_view.request_menu.connect(func(): _show_screen("title"))
 	add_child(_ending_view)
 
@@ -212,13 +220,14 @@ func _build_desk_shell() -> void:
 	_nav_desk = _make_nav("Desk", func(): _show_screen("desk"))
 	_nav_krsk = _make_nav("KRSK", func(): _show_screen("krsk"))
 	_nav_777 = _make_nav("777", func(): _show_screen("slot777"))
+	_nav_meta = _make_nav("Meta", func(): _show_screen("meta"))
 	_nav_gear = _make_nav("Gear", func(): _show_screen("gear"))
 	_nav_case = _make_nav("Case", func(): _show_screen("case"))
 	_nav_settings = _make_nav("Settings", func():
 		_settings_return = "desk"
 		_show_screen("settings")
 	)
-	for nb in [_nav_desk, _nav_krsk, _nav_777, _nav_gear, _nav_case, _nav_settings]:
+	for nb in [_nav_desk, _nav_krsk, _nav_777, _nav_meta, _nav_gear, _nav_case, _nav_settings]:
 		_nav_box.add_child(nb)
 
 func _make_nav(nm: String, cb: Callable) -> Button:
@@ -238,7 +247,7 @@ func _show_screen(screen: String) -> void:
 	_screen = screen
 	_first_run.visible = (screen == "firstrun")
 	_title.visible = (screen == "title")
-	_desk_shell.visible = (screen in ["desk", "krsk", "slot777", "gear", "case", "settings"])
+	_desk_shell.visible = (screen in ["desk", "krsk", "slot777", "meta", "gear", "case", "settings"])
 	var show_desk_content: bool = (screen in ["desk", "gear", "case", "settings"])
 	_hdr_panel.visible = show_desk_content
 	_goal_panel.visible = show_desk_content
@@ -246,16 +255,17 @@ func _show_screen(screen: String) -> void:
 	_right_panel.visible = show_desk_content
 	_krsk_view.visible = (screen == "krsk")
 	_slot_view.visible = (screen == "slot777")
+	_meta_view.visible = (screen == "meta")
 	_gear_view.visible = (screen == "gear")
 	_case_view.visible = (screen == "case")
 	_settings_view.visible = (screen == "settings")
 	_ending_view.visible = (screen == "ending")
-	# Keep nav bar visible on top of KRSK & 777
+	# Keep nav bar visible on top of KRSK, 777 & Meta
 	_nav_panel.z_index = 5
 	V2State.in_game = (screen == "desk")
 	if screen == "desk":
 		V2State.pop_pause("settings")
-	elif screen in ["krsk", "slot777", "gear", "case", "settings", "ending"]:
+	elif screen in ["krsk", "slot777", "meta", "gear", "case", "settings", "ending"]:
 		V2State.push_pause("settings")
 	_refresh()
 	_layout()
@@ -264,6 +274,7 @@ func _show_screen(screen: String) -> void:
 		"title": _title._layout(); _title.focus_initial()
 		"krsk": _krsk_view._layout(); _krsk_view.focus_initial()
 		"slot777": _slot_view._layout(); _slot_view.focus_initial()
+		"meta": _meta_view._layout(); _meta_view.focus_initial()
 		"gear": _gear_view._layout(); _gear_view.focus_initial()
 		"case": _case_view._layout(); _case_view.focus_initial()
 		"settings": _settings_view._layout(); _settings_view.focus_initial()
@@ -286,15 +297,18 @@ func _refresh_goal() -> void:
 	if _hint_override != "":
 		_goal_lbl.text = _hint_override
 		return
+	var role_c: String = V2State.get_active_role()
+	var ni: int = int(V2State.get_meta().get("night_index", 1))
+	var pref: String = (V2Loc.tf("desk_badge_role", [ni, V2Loc.t("meta_branch_" + role_c if role_c != "" else "meta_role_std")]) + " · ") if ni > 1 else ""
 	if ap.is_empty():
 		var tut: int = int(V2State.profile.get("tutorial_step", 0))
-		_goal_lbl.text = V2Loc.t("goal_buy_first" if tut == 1 else "goal_pick_stack")
+		_goal_lbl.text = pref + V2Loc.t("goal_buy_first" if tut == 1 else "goal_pick_stack")
 		return
 	if String(ap.get("state", "")) == "EVALUATING":
-		_goal_lbl.text = V2Loc.t("goal_eval")
+		_goal_lbl.text = pref + V2Loc.t("goal_eval")
 		return
 	if bool(ap.get("is_tutorial", false)):
-		_goal_lbl.text = V2Loc.t("goal_005_open")
+		_goal_lbl.text = pref + V2Loc.t("goal_005_open")
 		return
 	match String(ap.get("cat", "L")):
 		"F": _goal_lbl.text = V2Loc.t("goal_open_F")
@@ -306,8 +320,9 @@ func _refresh_goal() -> void:
 
 func _refresh() -> void:
 	var compact: bool = _is_compact()
+	var is_link_role: bool = (V2State.get_active_role() == "link")
 	_hdr_brand.text = V2Loc.t("brand")
-	_hdr_addr.text = V2Loc.t("addr_short" if compact else "addr_full")
+	_hdr_addr.text = V2Loc.t(("addr_krsk_short" if compact else "addr_krsk") if is_link_role else ("addr_short" if compact else "addr_full"))
 	_hdr_case.visible = not compact
 	_hdr_case.text = V2Loc.tf("case_short", [V2State.get_collection_count()])
 	_hdr_cash.text = V2Loc.tf("cash_short" if compact else "cash_label", [V2Palette.fmt_rub(V2State.get_cash())])
@@ -324,18 +339,22 @@ func _refresh() -> void:
 	var st_story: Dictionary = V2State.get_story()
 	var show_krsk: bool = bool(st_story.get("krsk_unlocked", false))
 	var show_777: bool = (V2State.get_tokens_777() > 0 or int(V2State.profile.get("slot_total_used", 0)) > 0 or show_krsk)
-	_nav_box.add_theme_constant_override("separation", 4 if compact else 8)
+	var show_meta: bool = V2State.is_meta_unlocked()
+	_nav_box.add_theme_constant_override("separation", 3 if compact else 6)
 	_nav_krsk.visible = show_krsk
 	_nav_777.visible = show_777
+	_nav_meta.visible = show_meta
 	_nav_desk.text = V2Loc.t("nav_desk")
 	_nav_krsk.text = V2Loc.t("nav_krsk")
 	_nav_777.text = V2Loc.t("nav_777")
+	_nav_meta.text = V2Loc.t("nav_meta")
 	_nav_gear.text = V2Loc.t("nav_gear_short" if compact else "nav_gear")
 	_nav_case.text = V2Loc.t("nav_case_short" if compact else "nav_case")
 	_nav_settings.text = V2Loc.t("nav_more" if compact else "nav_settings")
 	V2Palette.style_button(_nav_desk, "tab_active" if _screen == "desk" else "secondary", "small", _screen == "desk")
 	V2Palette.style_button(_nav_krsk, "tab_active" if _screen == "krsk" else "secondary", "small", _screen == "krsk")
 	V2Palette.style_button(_nav_777, "tab_active" if _screen == "slot777" else "secondary", "small", _screen == "slot777")
+	V2Palette.style_button(_nav_meta, "tab_active" if _screen == "meta" else "secondary", "small", _screen == "meta")
 	V2Palette.style_button(_nav_gear, "tab_active" if _screen == "gear" else "secondary", "small", _screen == "gear")
 	V2Palette.style_button(_nav_case, "tab_active" if _screen == "case" else "secondary", "small", _screen == "case")
 	V2Palette.style_button(_nav_settings, "tab_active" if _screen == "settings" else "secondary", "small", _screen == "settings")
@@ -484,7 +503,7 @@ func _build_supplier_shelf() -> void:
 		var xp: int = int(st["xp"])
 		var xp_need: int = V2Catalog.xp_for_next_level(lv)
 		var bonus_pct: int = int(round((V2Catalog.category_mult(lv) - 1.0) * 100.0))
-		var cost: int = int(def["cost"])
+		var cost: int = V2State.get_pack_cost(cat)
 		var cnt: int = V2State.get_stack_count(cat)
 		var auto_cnt: int = 0
 		for aq_item in auto_q:
@@ -591,7 +610,7 @@ func _build_supplier_shelf() -> void:
 			sl.text = V2Loc.tf("shelf_counts", [cnt, cap, auto_cnt])
 			V2Palette.style_label(sl, V2Palette.CYAN, "small")
 			cv.add_child(sl)
-			if V2State.has_gear("auto_opener") and cnt > 0:
+			if V2State.has_gear("auto_opener") and cnt > 0 and V2State.get_active_contract() != "one_line":
 				var ab_c := Button.new()
 				ab_c.custom_minimum_size = Vector2(0, 34)
 				ab_c.text = V2Loc.tf("shelf_to_auto", [mini(5, cnt)])
@@ -650,7 +669,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_screen(_settings_return)
 		get_viewport().set_input_as_handled()
 		return
-	if _screen in ["krsk", "slot777", "gear", "case"] and k == KEY_ESCAPE:
+	if _screen in ["krsk", "slot777", "meta", "gear", "case"] and k == KEY_ESCAPE:
 		_show_screen("desk")
 		get_viewport().set_input_as_handled()
 		return

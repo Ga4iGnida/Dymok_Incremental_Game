@@ -1,8 +1,8 @@
 {
   "product": "DYM'OK V2: Second Signature",
-  "version": "2.0.0-p3",
-  "status": "UNPUBLISHED_V2_P3_SLICE",
+  "version": "2.0.0-p4",
+  "status": "UNPUBLISHED_V2_P4_SLICE",
   "branch": "v2/second-signature",
   "base_rc7_commit": "68b05c6",
-  "notes": "P3: fixes P2c counts/auto overlap, auto-sizes queue pill, adds pre-click total price readout; adds Carriers K (Equipment Case) & S (NSK-KRSK Link), KRSK cross-city station (017 verify, witness L/T, +35% pack dispatch, hatch 040 sync, crate 001 lift), optional in-game-token-only 777 cabinet, remaining 6 core clue sprites, Ending A & Ending B pixel-art scenes, Case 39/40 story progress & replay. Unpublished CI preview artifact."
+  "notes": "P4: grounds KRSK tank & 777 cabinet with contact shadows + permanent top currency bars + readable category dispatch buttons; 3-step interactive Ending A/B epilogues with optional handover link; Book of Signatures (9 connected nodes, 3 branches, 3 seals), 3 starting contracts & voluntary atomic shift handover; completes all 40 unique harmonized finds (with free 1-slot target order) & 18 notes; responsive Foley; zero-injection natural economy CI route verification. Unpublished CI preview artifact."
 }
