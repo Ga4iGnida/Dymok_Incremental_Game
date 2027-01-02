@@ -235,7 +235,7 @@ const STRINGS := {
 	"meta_role_std": {"ru": "Стандарт (НСК)", "en": "Standard (NSK)"},
 	"meta_contract_title": {"ru": "Добровольный договор", "en": "Optional Contract"},
 	"meta_contract_none": {"ru": "Без договора", "en": "No contract"},
-	"meta_ctr_zero_writeoff": {"ru": "Ноль списаний (+35% / 0 ошибок)", "en": "Zero Write-Offs (+35% / 0 misses)"},
+	"meta_ctr_zero_writeoff": {"ru": "Ноль списаний (+35% / 0 ош.)", "en": "Zero Write-Offs (+35% / 0 miss)"},
 	"meta_ctr_hands_free": {"ru": "Без рук (Авто 100% Л/Ф)", "en": "Hands-Free (Auto 100% L/F)"},
 	"meta_ctr_one_line": {"ru": "Одна линия (−15% / без Авто)", "en": "One Line (−15% / no Auto)"},
 	"meta_handover_btn": {"ru": "Передать смену (+%d подп.)", "en": "Hand Over Shift (+%d sig)"},

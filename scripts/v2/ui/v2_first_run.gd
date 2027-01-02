@@ -157,8 +157,8 @@ func _make_sample_card(mode: String) -> Dictionary:
 func _refresh() -> void:
 	V2Palette.font_mode = _sel_font
 	V2Palette.ui_scale = _sel_scale
-	_title_lbl.text = V2Loc.t("first_title")
-	_sub_lbl.text = V2Loc.t("first_sub")
+	_title_lbl.text = V2Loc.t("fr_title")
+	_sub_lbl.text = V2Loc.t("fr_sub")
 	_btn_lang.text = "RU / EN" if _sel_lang == "ru" else "EN / RU"
 	V2Palette.style_button(_btn_lang, "secondary", "small", true)
 
@@ -183,7 +183,7 @@ func _refresh() -> void:
 		var active: bool = is_equal_approx(float(k), _sel_scale)
 		V2Palette.style_button(b, "tab_active" if active else "secondary", "small", active)
 
-	_btn_start.text = V2Loc.t("first_start")
+	_btn_start.text = V2Loc.t("fr_start")
 	V2Palette.style_button(_btn_start, "primary", "body", true)
 	V2Palette.reapply_fonts_recursive(self)
 

@@ -123,7 +123,7 @@ func _run() -> void:
 	_scene._meta_view._layout()
 	await _capture("v2-p5a-09-meta-confirm-150-en-1280")
 	var cr1280: Rect2 = _scene._meta_view._confirm_panel.get_global_rect()
-	_require(cr1280.position.y >= 8.0 and cr1280.end.y <= 712.0, "Handover modal fits vertically at 1280x720@150% EN (y=%.0f..%.0f)" % [cr1280.position.y, cr1280.end.y])
+	_require(cr1280.position.y >= 8.0 and cr1280.end.y <= 712.0, "Handover modal fits vertically at 1280x720@150%% EN (y=%.0f..%.0f)" % [cr1280.position.y, cr1280.end.y])
 
 	# 10. Book of Signatures compact 1280x720@150% RU — pinned handover CTA visible without scroll!
 	_scene._meta_view.close_confirm()
@@ -131,7 +131,7 @@ func _run() -> void:
 	_scene._meta_view._layout()
 	await _capture("v2-p5a-10-meta-compact-150-ru-1280")
 	var cta_r: Rect2 = _scene._meta_view._btn_open_handover.get_global_rect()
-	_require(cta_r.end.y <= 720.0 and cta_r.position.y >= 0.0, "Pinned handover CTA visible without scroll at 1280@150% RU (y=%.0f..%.0f)" % [cta_r.position.y, cta_r.end.y])
+	_require(cta_r.end.y <= 720.0 and cta_r.position.y >= 0.0, "Pinned handover CTA visible without scroll at 1280@150%% RU (y=%.0f..%.0f)" % [cta_r.position.y, cta_r.end.y])
 
 	# 11 & 12. Gear & Settings modals cleanly above nav bar (1600x934)
 	root.size = Vector2i(1600, 934)
