@@ -10,31 +10,31 @@ config_version=5
 
 [application]
 
-config/name="DYM'OK: Night Intake"
+config/name="DYM'OK V2: Second Signature"
 config/name_localized={
-"en": "DYM'OK: Night Intake",
-"ru": "ДЫМ'ОК: Ночная приёмка"
+"en": "DYM'OK V2: Second Signature",
+"ru": "ДЫМ'ОК V2: Вторая подпись"
 }
-config/description="18+ PC pixel incremental game about mysterious night-shift deliveries at the Dym'Ok vape shop chain in Novosibirsk and Krasnoyarsk."
-config/version="1.2.0-rc7"
+config/description="18+ PC pixel-art intake incremental game — V2 P1 Vertical Slice (Nemirovicha 156, NSK)."
+config/version="2.0.0-p1"
 config/icon="res://assets/icon.png"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/v2_main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 
-SaveManager="*res://scripts/core/save_manager.gd"
-AudioSynth="*res://scripts/core/audio_synth.gd"
-GameState="*res://scripts/core/game_state.gd"
+V2Save="*res://scripts/v2/v2_save.gd"
+V2Audio="*res://scripts/v2/v2_audio.gd"
+V2State="*res://scripts/v2/v2_state.gd"
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=1600
+window/size/viewport_height=934
 window/size/window_width_override=1600
-window/size/window_height_override=900
-window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+window/size/window_height_override=934
+window/stretch/mode="disabled"
+window/stretch/aspect="ignore"
 
 [rendering]
 

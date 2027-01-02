@@ -1,7 +1,8 @@
 {
-  "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc7",
-  "status": "UNPUBLISHED_RC7_OWNER_PREVIEW",
-  "branch": "polish/quality-overhaul",
-  "notes": "Final limited RC7 package per Astra RC6 final audit: (1) P0 inline persistent write-failure recovery in PerkDraftView & EndingView (Retry / Export JSON / Exit to Desk without losing pending choice or ending); (2) P1 unified pending_perk_choices resume across ALL Settings exit paths (Back, Esc, Digit1-5, HUD tab click); (3) P1 scoped reading pause only when Desk card is visible + always-populated KRSK live readouts/condense button; (4) P1 unclipped HUD Pause & RU/EN Sound buttons at 100/125/150% ± CCTV + clipped desk left-rail buttons clear of discovery modal; (5) Z4 unified Ending Esc/Stay audio restoration; (6) Q5 simulation clock/double-payout/minimal-tree/card-vs-clue telemetry fixes without altering economy prices; (7) Q9 unpaused active-shift 120-frame profiling and honest Q2 real-input vs prepared-fixture reporting. Not merged to main, tagged, or published to Pages."
+  "product": "DYM'OK V2: Second Signature",
+  "version": "2.0.0-p1",
+  "status": "UNPUBLISHED_V2_P1_SLICE",
+  "branch": "v2/second-signature",
+  "base_rc7_commit": "68b05c6",
+  "notes": "P1 Vertical Slice: new pixel-art desk (400x225 palette-locked, zero photo slop), dual typography choice (Terminus TTF pixel + Golos smooth with full RU/EN/yo/ruble/No.), isolated V2 save profile (RC7 save_v1.json untouched), Carrier L (005 foil cap + quick/keep-tag 3-pack) and Carrier C (off-story training receipt 017), single-currency ruble ledger with op_id dedup, Clamp/Loupe/Feeder gear with visible desk props and finite-manifest shift-mate, anti-cheese input guard (center clicks, hold E, R, double Enter rejected), responsive 1600x934 and 1280x720@150% layouts. Unpublished CI preview artifact."
 }

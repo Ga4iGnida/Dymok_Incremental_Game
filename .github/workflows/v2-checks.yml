@@ -1,0 +1,185 @@
+name: V2 P1 Checks (Test-Only)
+
+on:
+  push:
+    branches: ["v2/**"]
+    paths-ignore:
+      - "CHECKPOINT.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
+  workflow_dispatch:
+
+jobs:
+  v2-audit:
+    name: V2 Headless Logic & Visual Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import & run V2 P1 headless audit
+        shell: bash
+        run: |
+          godot --version
+          godot --headless --path . --import --quit
+          godot --headless --path . --script res://tests/v2_audit_checks.gd 2>&1 | tee v2_audit.log
+          if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' v2_audit.log; then exit 1; fi
+
+      - name: Run V2 P1 real-scene visual smoke (1600x934 & 1280x720@150%)
+        shell: bash
+        run: |
+          timeout 180 xvfb-run -a -s "-screen 0 1600x934x24" godot --audio-driver Dummy --path . --rendering-method gl_compatibility --resolution 1600x934 --script res://tests/v2_visual_smoke.gd 2>&1 | tee v2_visual.log
+          if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' v2_visual.log; then exit 1; fi
+
+      - name: Upload V2 desktop QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-desktop-qa
+          path: |
+            ci-screens/
+            v2_audit.log
+            v2_visual.log
+
+  v2-web-smoke:
+    name: V2 Web Export & Chromium Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export Web (nothreads)
+        shell: bash
+        run: |
+          mkdir -p build/web web-screens
+          godot --headless --path . --import --quit
+          godot --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.html
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+          (cd build/web && zip -r ../../DYMOK-V2-P1-web-html5.zip .)
+          ls -lh build/web/index.pck build/web/index.wasm DYMOK-V2-P1-web-html5.zip
+
+      - name: Setup Node & Playwright Chromium smoke
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify V2 Web build boots cleanly in Chromium
+        shell: bash
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          npx playwright install-deps chromium
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web > http.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          sleep 2
+          node - <<'EOF'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: [
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-webgl",
+                "--ignore-gpu-blocklist",
+                "--no-sandbox"
+              ]
+            });
+            const ctx = await browser.newContext({ viewport: { width: 1600, height: 934 } });
+            const page = await ctx.newPage();
+            const errs = [];
+            page.on("pageerror", (e) => errs.push(String(e)));
+            page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+            await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+            await page.waitForSelector("canvas", { timeout: 25000 });
+            await page.waitForTimeout(8000);
+            await page.screenshot({ path: "web-screens/v2-web-firstrun.png" });
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(1500);
+            await page.screenshot({ path: "web-screens/v2-web-desk-005.png" });
+            await browser.close();
+            console.log("V2 WEB ERRORS:", errs.length, errs);
+            if (errs.length > 0) throw new Error("V2 Web errors: " + errs.join("; "));
+          })();
+          EOF
+
+      - name: Upload V2 Web QA & build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-web-qa
+          path: |
+            web-screens/
+            DYMOK-V2-P1-web-html5.zip
+            http.log
+
+  v2-builds:
+    name: Export V2 P1 (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            preset: "Windows Desktop"
+            out_dir: build/windows
+            out_file: build/windows/DYMOK-V2-P1.exe
+            zip_name: DYMOK-V2-P1-windows-x86_64.zip
+          - target: linux
+            preset: "Linux"
+            out_dir: build/linux
+            out_file: build/linux/DYMOK-V2-P1.x86_64
+            zip_name: DYMOK-V2-P1-linux-x86_64.zip
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2-stable
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export & verify ${{ matrix.target }}
+        shell: bash
+        run: |
+          mkdir -p "${{ matrix.out_dir }}"
+          godot --headless --path . --import --quit
+          godot --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          test -s "${{ matrix.out_file }}"
+          if [ "${{ matrix.target }}" = "linux" ]; then
+            chmod +x "${{ matrix.out_file }}"
+            mkdir -p /tmp/ci-v2-linux
+            HOME=/tmp/ci-v2-linux xvfb-run -a -s "-screen 0 1280x720x24" "${{ matrix.out_file }}" --audio-driver Dummy --rendering-method gl_compatibility --quit-after 30 2>&1 | tee v2_linux_boot.log
+            if grep -Eq 'SCRIPT ERROR|Invalid access|Parse Error|FATAL' v2_linux_boot.log; then exit 1; fi
+          else
+            file "${{ matrix.out_file }}"
+          fi
+          (cd "${{ matrix.out_dir }}" && zip -r "../../${{ matrix.zip_name }}" .)
+          unzip -t "${{ matrix.zip_name }}" > /dev/null
+          ls -lh "${{ matrix.zip_name }}"
+
+      - name: Upload V2 ${{ matrix.target }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-rc-${{ matrix.target }}
+          path: ${{ matrix.zip_name }}
