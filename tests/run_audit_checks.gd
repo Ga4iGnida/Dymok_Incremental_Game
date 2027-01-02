@@ -140,7 +140,7 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc6", "project.godot config/version aligned to 1.2.0-rc6")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc7", "project.godot config/version aligned to 1.2.0-rc7")
 	# L6: Format-specifier parity across ALL Loc.STRINGS RU vs EN
 	var fmt_re := RegEx.new()
 	fmt_re.compile("%\\+?(?:\\.\\d+)?[dsf]")
@@ -891,8 +891,8 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 		beat_seen[bid] = int(beat_seen.get(bid, 0)) + 1
 	_gs.story_beat_triggered.connect(beat_cb)
 
-	# Build minimal prerequisite closure for tier_2..tier_6 so no_bets_min_tree is genuinely minimal!
-	var min_tree_ids: Dictionary = {"hub_147": true}
+	# Build minimal progression spine (tier_2..tier_6 prerequisites + 5 core markup/dup nodes; 0 bets, 0 helpers, 0 KRSK/shredder/777 nodes!)
+	var min_tree_ids: Dictionary = {"hub_147": true, "d_pow1": true, "d_cash1": true, "a_dup1": true, "a_m3": true, "a_cash2": true}
 	var stack_ids: Array = ["tier_2", "tier_3", "tier_4", "tier_5", "tier_6"]
 	while not stack_ids.is_empty():
 		var cur_id: String = String(stack_ids.pop_back())
@@ -1037,6 +1037,8 @@ func _simulate_progression() -> void:
 			_assert(int(res["beats"][bid]) == 1, "Policy %s: beat %s fired exactly once" % [policy, String(bid)])
 		if policy == "early_automation":
 			_assert(int(res["post_crew_rep_max"]) <= 20, "Policy early_automation: post-crew repeat_streak_max <= 20 (got %d, overall=%d)" % [int(res["post_crew_rep_max"]), int(res["repeat_max"])])
+		if policy == "no_bets_min_tree":
+			_assert(int(res["tree_count"]) <= 18, "Policy no_bets_min_tree: stays genuinely minimal (<=18/48 nodes, got %d)" % int(res["tree_count"]))
 		if policy == "manual_preserve_seals":
 			_assert(int(res["auto_opened"]) == 0, "Policy manual_preserve_seals: 0 auto-belt handoffs")
 

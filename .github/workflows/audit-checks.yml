@@ -384,7 +384,7 @@ jobs:
               opened_count: 50,
               tugriki: 1000000,
               lifetime_tugriki: 45000000,
-              tree: Object.assign({}, base.tree, { hub_147: 1, tier_2: 1, tier_3: 1, tier_4: 1, tier_5: 1, tier_6: 1, unlock_slot: 1, unlock_krsk: 1 }),
+              tree: { hub_147: 1, d_rad1: 1, tier_2: 1, tier_3: 1, tier_4: 1, tier_5: 1, a_luck1: 1, a_note1: 1, a_luck2: 1, tier_6: 1, unlock_slot: 1, unlock_krsk: 1 },
               perks: [],
               pending_perk_choices: ["p_nail", "c_tokens", "c_ash"],
               vault_unlocked: true,
