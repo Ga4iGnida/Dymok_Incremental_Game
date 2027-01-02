@@ -177,8 +177,8 @@ func _build_desk_shell() -> void:
 			V2State.complete_carrier_open(String(ab.get("batch_id", "")), open_mode)
 	)
 	_desk_canvas.batch_selected.connect(func(_bid: String):
-		_phase_lock_key = true
 		_hint_override = ""
+		_desk_canvas.grab_focus()
 	)
 	_desk_shell.add_child(_desk_canvas)
 
@@ -322,11 +322,21 @@ func _show_screen(screen: String) -> void:
 	_refresh()
 	_layout()
 	match screen:
-		"firstrun": _first_run.focus_initial()
-		"title": _title.focus_initial()
-		"gear": _gear_view.focus_initial()
-		"journal": _journal_view.focus_initial()
-		"settings": _settings_view.focus_initial()
+		"firstrun":
+			_first_run._layout()
+			_first_run.focus_initial()
+		"title":
+			_title._layout()
+			_title.focus_initial()
+		"gear":
+			_gear_view._layout()
+			_gear_view.focus_initial()
+		"journal":
+			_journal_view._layout()
+			_journal_view.focus_initial()
+		"settings":
+			_settings_view._layout()
+			_settings_view.focus_initial()
 		"desk":
 			if _rc_primary.visible:
 				_rc_primary.grab_focus()

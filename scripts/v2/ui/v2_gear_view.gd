@@ -166,9 +166,10 @@ func _refresh() -> void:
 	V2Palette.reapply_fonts_recursive(self)
 
 func _layout() -> void:
-	var pad: float = 24.0 if size.x >= 1100.0 else 12.0
+	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var pad: float = 24.0 if vs.x >= 1100.0 else 12.0
 	_panel.position = Vector2(pad, pad)
-	_panel.size = Vector2(size.x - pad * 2.0, size.y - pad * 2.0)
+	_panel.size = Vector2(maxf(320.0, vs.x - pad * 2.0), maxf(260.0, vs.y - pad * 2.0))
 
 func focus_initial() -> void:
 	if _row_btns.has(_selected_id):

@@ -168,9 +168,9 @@ func _rebuild_batch_selector() -> void:
 		row.add_child(card)
 		_batch_cards.append(btn)
 
-	var pw: float = minf(size.x - 32.0, 740.0)
-	var ph: float = minf(size.y - 32.0, 320.0)
-	_sel_panel.position = Vector2(round((size.x - pw) * 0.5), round((size.y - ph) * 0.5))
+	var pw: float = maxf(300.0, minf(size.x - 24.0, 740.0))
+	var ph: float = maxf(220.0, minf(size.y - 24.0, 340.0))
+	_sel_panel.position = Vector2(maxf(8.0, round((size.x - pw) * 0.5)), maxf(8.0, round((size.y - ph) * 0.5)))
 	_sel_panel.size = Vector2(pw, ph)
 
 func get_first_batch_button() -> Button:

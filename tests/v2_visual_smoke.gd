@@ -171,6 +171,8 @@ func _run() -> void:
 	# 5. Real KEYBOARD-ONLY Carrier L (3-unit batch)
 	await _click_btn(_scene._desk_canvas.get_first_batch_button())
 	await process_frame
+	_scene._desk_canvas.grab_focus()
+	await process_frame
 	await _press_key(KEY_ENTER) # grab tab
 	await _press_key(KEY_UP)    # select long seam (+80 ₽)
 	await _press_key(KEY_ENTER) # rip long seam -> EVALUATING
@@ -180,6 +182,8 @@ func _run() -> void:
 
 	# 6. Select training Carrier C (Receipt 017) & capture dual-column receipt UI
 	await _click_btn(_scene._desk_canvas.get_second_batch_button())
+	await process_frame
+	_scene._desk_canvas.grab_focus()
 	await _capture("v2-07-receipt-017-ru-1600")
 	await _press_key(KEY_DOWN) # row 1 (wrong)
 	await _press_key(KEY_ENTER)
