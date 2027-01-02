@@ -440,7 +440,7 @@ func _check_pack2_mechanics_q4() -> void:
 	_reset_fixture()
 	var saw_001 := false
 	for _k in range(120):
-		var o: Dictionary = _gs._pick_object(5)
+		var o: Dictionary = _gs._roll_object_for_tier(5)
 		if String(o.get("id", "")) == "dym_001":
 			saw_001 = true
 			break
