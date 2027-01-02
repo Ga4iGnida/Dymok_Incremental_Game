@@ -98,8 +98,8 @@ const PARCELS := [
 	{
 		"id": "vault_001",
 		"tier": 5,
-		"name_ru": "Короб «ПАРТИЯ №001»",
-		"name_en": "Crate 'BATCH #001'",
+		"name_ru": "Ремкомплект шахты",
+		"name_en": "Shaft Repair Kit",
 		"material": 5,
 		"hp": 4,
 		"open_pct": 0.80,
@@ -109,7 +109,7 @@ const PARCELS := [
 		"weights": {"safe": 0, "euclid": 16, "keter": 34, "thaumiel": 32, "redacted": 18},
 		"note_chance": 0.036,
 		"req_node": "tier_6",
-		"col_dk": "#322C3D", "col_mid": "#564C66", "col_lt": "#867A99",
+		"col_dk": "#223038", "col_mid": "#3E525E", "col_lt": "#6A858E",
 		"seal_col": "#4FD8E8",
 	},
 ]
@@ -339,8 +339,8 @@ const TREE_NODES := [
 		"name_ru":"Золотой сургуч","name_en":"Golden Wax","desc_ru":"+35% бонус за срыв пломбы","desc_en":"+35% seal payout bonus","eff":{"seal_cash":0.35}},
 	{"id":"a_class","branch":"anomaly","x":-56,"y":-188,"req":["a_cash2"],"max_lv":3,"cur":"mist","base":16,"grow":3.0,
 		"name_ru":"Чуйка на запрет","name_en":"Bootleg Nose","desc_ru":"+45% шанс Запрещёнки","desc_en":"+45% Bootleg chance","eff":{"luck":0.45}},
-	{"id":"tier_6","branch":"anomaly","x":0,"y":-192,"req":["a_luck2"],"max_lv":1,"cur":"tugriki","base":3800000,"grow":1.0,
-		"name_ru":"ПАРТИЯ 6: №001","name_en":"BATCH 6: #001","desc_ru":"Открывает короба №001","desc_en":"Unlocks Crate #001","eff":{"unlock_tier":5}},
+	{"id":"tier_6","branch":"anomaly","x":0,"y":-192,"req":["tier_5","a_luck2"],"max_lv":1,"cur":"tugriki","base":3800000,"grow":1.0,
+		"name_ru":"ПАРТИЯ 6: ШАХТА","name_en":"BATCH 6: REPAIR KIT","desc_ru":"Открывает ремкомплекты шахты","desc_en":"Unlocks shaft repair kits","eff":{"unlock_tier":5}},
 	{"id":"a_fine","branch":"anomaly","x":56,"y":-188,"req":["a_seal_c"],"max_lv":3,"cur":"mist","base":28,"grow":2.9,
 		"name_ru":"Отмазка Р.М.","name_en":"R.M. Waiver","desc_ru":"Штрафы на ЧП -50%","desc_en":"Incident fines -50%","eff":{"fine_cut":0.50}},
 	{"id":"a_key","branch":"anomaly","x":0,"y":-240,"req":["a_class","tier_6"],"max_lv":1,"cur":"mist","base":140,"grow":1.0,"keystone":true,
@@ -380,7 +380,7 @@ const TREE_NODES := [
 	{"id":"h_cyclone","branch":"krsk_auto","x":56,"y":92,"req":["h_beetle"],"max_lv":4,"cur":"ash","base":160,"grow":2.9,
 		"name_ru":"Вытяжка ЦИКЛОН","name_en":"CYCLONE-04 Fan","desc_ru":"Охлаждает шредер и гонит дым","desc_en":"Cools shred & clears fog","eff":{"cyclone":1.0}},
 	{"id":"h_b_spd","branch":"krsk_auto","x":-56,"y":140,"req":["h_intern"],"max_lv":4,"cur":"ash","base":280,"grow":2.8,
-		"name_ru":"Кофе помощникам","name_en":"Helper Espresso","desc_ru":"+30% скорость всей смены","desc_en":"+30% crew speed","eff":{"helper_spd":0.30}},
+		"name_ru":"Кофе помощникам","name_en":"Helper Espresso","desc_ru":"+30% скорость помощников","desc_en":"+30% helper speed","eff":{"helper_spd":0.30}},
 	{"id":"unlock_krsk","branch":"krsk_auto","x":0,"y":96,"req":["h_beetle"],"max_lv":1,"cur":"tugriki","base":2400000,"grow":1.0,
 		"name_ru":"КАНАЛ КРСК","name_en":"KRSK CONDUIT","desc_ru":"Пробивает трубу на Красноярск","desc_en":"Opens Krasnoyarsk branch","eff":{"unlock_krsk":1}},
 	{"id":"k_yield1","branch":"krsk_auto","x":0,"y":144,"req":["unlock_krsk"],"max_lv":5,"cur":"tugriki","base":3200000,"grow":2.6,
@@ -392,9 +392,9 @@ const TREE_NODES := [
 	{"id":"k_cross2","branch":"krsk_auto","x":56,"y":188,"req":["k_yield1","k_vent"],"max_lv":4,"cur":"mist","base":26,"grow":2.8,
 		"name_ru":"Холодный конденсат","name_en":"Cold Condense","desc_ru":"+50% Тумана со сброса","desc_en":"+50% manual condense","eff":{"mist_pct":0.50}},
 	{"id":"k_auto_v","branch":"krsk_auto","x":0,"y":192,"req":["k_yield1"],"max_lv":3,"cur":"mist","base":34,"grow":2.9,
-		"name_ru":"Авто-клапан КРСК","name_en":"Auto-Valve KRSK","desc_ru":"Сам стравливает на 88%","desc_en":"Auto-vents at 88% pressure","eff":{"krsk_auto":1.0}},
+		"name_ru":"Авто-клапан КРСК","name_en":"Auto-Valve KRSK","desc_ru":"Автосброс: 88%→82%→76% (+туман)","desc_en":"Auto-vent: 88%→82%→76% (+mist)","eff":{"krsk_auto":1.0}},
 	{"id":"k_key","branch":"krsk_auto","x":0,"y":240,"req":["k_cross1","k_cross2","k_auto_v"],"max_lv":1,"cur":"mist","base":160,"grow":1.0,"keystone":true,
-		"name_ru":"★ ЕДИНАЯ СЕТЬ","name_en":"★ UNIFIED CHAIN","desc_ru":"Все помощники ×2, Туман ×1.75","desc_en":"Crew ×2, Mist ×1.75","eff":{"kp_chain":1.0,"mist_pct":0.75}},
+		"name_ru":"★ ЕДИНАЯ СЕТЬ","name_en":"★ UNIFIED CHAIN","desc_ru":"Помощники ×2, весь Туман ×1.75","desc_en":"Helpers ×2, total Mist ×1.75","eff":{"kp_chain":1.0}},
 ]
 
 # 12 приёмов за пережитое Ночное ЧП
@@ -410,7 +410,7 @@ const PERKS := [
 	{"id":"p_mist","name_ru":"Сибирский мороз","name_en":"Siberian Chill","desc_ru":"+45% добыча Тумана в КРСК","desc_en":"+45% KRSK mist yield","eff":{"mist_pct":0.45}},
 	{"id":"p_seal","name_ru":"Тяжёлая лапа","name_en":"Heavy Paw","desc_ru":"+40% награда за срыв пломбы","desc_en":"+40% seal burst reward","eff":{"seal_cash":0.40}},
 	{"id":"p_m3","name_ru":"Кривой барабан","name_en":"Crooked Foil","desc_ru":"+18% шанс 3-в-ряд на билетах","desc_en":"+18% 3-match chance","eff":{"match3_chance":0.18}},
-	{"id":"p_quiet","name_ru":"Похуизм Артёма","name_en":"Total Apathy","desc_ru":"Штрафы на ЧП -60%, +15% ₮","desc_en":"Incident fines -60%, +15% ₮","eff":{"fine_cut":0.60,"cash_pct":0.15}},
+	{"id":"p_quiet","name_ru":"Метод А.","name_en":"Method A.","desc_ru":"Штрафы на ЧП -60%, +15% ₮","desc_en":"Incident fines -60%, +15% ₮","eff":{"fine_cut":0.60,"cash_pct":0.15}},
 ]
 
 # 4 Ночных ЧП (каждые 3 смены)

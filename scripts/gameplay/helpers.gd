@@ -8,6 +8,7 @@ var mask: MaskCanvas
 var _beetles: Array = [] # {"pos", "target", "cd"}
 var _intern_timer: float = 4.0
 var _intern_flash: float = 0.0
+var _intern_target_pos: Vector2 = Vector2(600, 320)
 var _drone_phase: float = 0.0
 var _anim_t: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -64,14 +65,17 @@ func _process(delta: float) -> void:
 			_intern_timer = 5.5
 			_intern_flash = 0.45
 			if GameState.shred_jam_clicks > 0:
+				_intern_target_pos = Vector2(1080, 350)
 				GameState.slam_unjam()
 			elif not mask.is_open and not mask.seal_broken:
+				_intern_target_pos = mask.position + Vector2(mask.seal_center.x, mask.seal_center.y) * MaskCanvas.CELL_PX
 				mask.break_seal_by_helper()
-				intern_slammed.emit(mask.global_position + Vector2(mask.seal_center.x, mask.seal_center.y) * MaskCanvas.CELL_PX)
+				intern_slammed.emit(_intern_target_pos)
 			elif not mask.is_open:
-				var c := mask.find_uncleared_cell()
+				var c: Vector2 = mask.find_uncleared_cell_outside_seal()
+				_intern_target_pos = mask.position + c * MaskCanvas.CELL_PX
 				mask.scratch_circle(c.x, c.y, 5.2, GameState.get_scratch_power(), true)
-				intern_slammed.emit(mask.global_position + c * MaskCanvas.CELL_PX)
+				intern_slammed.emit(_intern_target_pos)
 	if _intern_flash > 0.0:
 		_intern_flash = maxf(0.0, _intern_flash - dt)
 
@@ -91,14 +95,15 @@ func _draw() -> void:
 		draw_rect(Rect2(p - Vector2(10, -8), Vector2(20, 6)), Color(0, 0, 0, 0.45))
 		draw_texture_rect(beetle_tex, Rect2(p - Vector2(18, 15), Vector2(36, 30)), false)
 
-	# Рука стажёра (вспышка-удар)
+	# Рука стажёра (бьёт точно в фактическую цель: пломба или зажор шредера! A5)
 	if _intern_flash > 0.0:
-		var cx := mask.position.x + mask.size.x * 0.5
-		var cy := mask.position.y + mask.size.y * 0.5
-		var y_off := (1.0 - _intern_flash / 0.45) * 40.0
-		draw_rect(Rect2(cx - 26, cy - 110 + y_off, 52, 68), Palette.RUST_LT)
-		draw_rect(Rect2(cx - 32, cy - 46 + y_off, 64, 24), Palette.PAPER)
-		draw_rect(Rect2(cx - 32, cy - 46 + y_off, 64, 24), Palette.INK, false, 3.0)
+		var y_off: float = (1.0 - _intern_flash / 0.45) * 32.0
+		var hand_tex: Texture2D = PixelArt.get_intern_hand_texture()
+		if hand_tex != null:
+			draw_texture_rect(hand_tex, Rect2(_intern_target_pos.x - 36.0, _intern_target_pos.y - 94.0 + y_off, 72, 96), false)
+		else:
+			draw_rect(Rect2(_intern_target_pos.x - 26, _intern_target_pos.y - 104 + y_off, 52, 68), Palette.RUST_LT)
+			draw_rect(Rect2(_intern_target_pos.x - 32, _intern_target_pos.y - 40 + y_off, 64, 24), Palette.PAPER)
 
 	# Дрон Циклон-04
 	if int(GameState.stats.get("cyclone", 0.0)) > 0:

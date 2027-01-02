@@ -61,6 +61,16 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh_info)
 	GameState.lang_changed.connect(_refresh_info)
+	visibility_changed.connect(func():
+		if is_visible_in_tree():
+			var cur_def: Dictionary = DataRegistry.get_node_def(_selected_id)
+			var cur_maxed: bool = cur_def.is_empty() or int(GameState.data["tree"].get(_selected_id, 0)) >= int(cur_def.get("max_lv", 1))
+			if cur_maxed:
+				var pick_id: String = GameState.get_first_actionable_node()
+				if pick_id != "":
+					focus_node(pick_id)
+			_refresh_info()
+	)
 	_refresh_info()
 
 func _build_ui() -> void:
@@ -220,9 +230,57 @@ func _cur_sym(cur: String) -> String:
 	if cur == "mist": return "≈"
 	return "₮"
 
+func handle_key(k: int) -> bool:
+	if not is_visible_in_tree():
+		return false
+	if k == KEY_ENTER or k == KEY_KP_ENTER:
+		if GameState.can_buy_node(_selected_id):
+			GameState.buy_node(_selected_id)
+			_map.queue_redraw()
+			return true
+		return false
+	var dir := Vector2.ZERO
+	if k == KEY_LEFT or k == KEY_A:
+		dir = Vector2(-1, 0)
+	elif k == KEY_RIGHT or k == KEY_D:
+		dir = Vector2(1, 0)
+	elif k == KEY_UP or k == KEY_W:
+		dir = Vector2(0, -1)
+	elif k == KEY_DOWN or k == KEY_S:
+		dir = Vector2(0, 1)
+	if dir == Vector2.ZERO:
+		return false
+	var cur_def: Dictionary = DataRegistry.get_node_def(_selected_id)
+	if cur_def.is_empty():
+		var first_id: String = GameState.get_first_actionable_node()
+		if first_id != "":
+			focus_node(first_id)
+			return true
+		return false
+	var cur_p := Vector2(float(cur_def["x"]), float(cur_def["y"]))
+	var best_id: String = ""
+	var best_score: float = 1e9
+	for d in DataRegistry.TREE_NODES:
+		var nid := String(d["id"])
+		if nid == _selected_id:
+			continue
+		var delta := Vector2(float(d["x"]), float(d["y"])) - cur_p
+		var proj := delta.dot(dir)
+		if proj <= 8.0:
+			continue
+		var perp := absf(delta.cross(dir))
+		var score := proj + perp * 1.65
+		if score < best_score:
+			best_score = score
+			best_id = nid
+	if best_id != "":
+		focus_node(best_id)
+		return true
+	return false
+
 func _refresh_info() -> void:
 	_title_lbl.text = Loc.t("tree_title")
-	_hint_lbl.text = Loc.t("tree_drag_hint")
+	_hint_lbl.text = Loc.t("tree_keys_hint")
 	_center_btn.text = Loc.t("tree_reset_center")
 	for jk in _jump_btns.keys():
 		(_jump_btns[jk] as Button).text = Loc.t(String(jk))
@@ -237,9 +295,13 @@ func _refresh_info() -> void:
 	_info_branch.text = (Loc.t("tree_keystone") if bool(def.get("keystone", false)) else (Loc.t(bkey) if def["branch"] != "hub" else "HUB"))
 	_info_branch.add_theme_color_override("font_color", bcol)
 	_info_title.text = "%s\n%s" % [Loc.pick(def["name_ru"], def["name_en"]), Loc.tf("tree_lv", [lv, max_lv])]
-	_info_desc.text = Loc.pick(def["desc_ru"], def["desc_en"])
+	var base_desc: String = Loc.pick(def["desc_ru"], def["desc_en"])
+	var prev: String = GameState.get_node_effect_preview(_selected_id)
+	if prev != "":
+		base_desc += "\n\n" + prev
+	_info_desc.text = base_desc
 	if lv >= max_lv:
-		_info_cost.text = Loc.t("tree_maxed")
+		_info_cost.text = Loc.t("tree_cap_reached")
 		_buy_btn.text = Loc.t("tree_maxed")
 		_buy_btn.disabled = true
 	else:
@@ -255,7 +317,7 @@ func _refresh_info() -> void:
 					if not rdef.is_empty():
 						missing_names.append(Loc.pick(rdef["name_ru"], rdef["name_en"]))
 			if not missing_names.is_empty():
-				_info_desc.text = Loc.pick(def["desc_ru"], def["desc_en"]) + "\n\n" + Loc.tf("tree_req_prefix", [", ".join(missing_names)])
+				_info_desc.text = base_desc + "\n\n" + Loc.tf("tree_req_prefix", [", ".join(missing_names)])
 			_buy_btn.text = Loc.t("tree_locked")
 			_buy_btn.disabled = true
 		else:

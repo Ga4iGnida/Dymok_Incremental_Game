@@ -14,6 +14,7 @@ var _tab_btns: Dictionary = {}
 var _btn_lang: Button
 var _btn_mute: Button
 var _btn_pause: Button
+var _cctv_btn: Button
 
 func _ready() -> void:
 	position = Vector2(0, 0)
@@ -43,7 +44,15 @@ func _build() -> void:
 	_lbl_mist = Label.new()
 	_lbl_mist.custom_minimum_size = Vector2(78, 0)
 	Palette.style_label(_lbl_mist, Palette.CYAN, 15)
+	_lbl_mist.visible = false
 	h.add_child(_lbl_mist)
+
+	_cctv_btn = Button.new()
+	_cctv_btn.custom_minimum_size = Vector2(118, 32)
+	_cctv_btn.visible = false
+	Palette.style_button(_cctv_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 11, true)
+	_cctv_btn.pressed.connect(func(): GameState.stamp_action())
+	h.add_child(_cctv_btn)
 
 	_lbl_shift = Label.new()
 	_lbl_shift.custom_minimum_size = Vector2(96, 0)
@@ -115,7 +124,18 @@ func _process(_delta: float) -> void:
 	_lbl_shift.text = "%s · %ds" % [Loc.tf("hud_shift", [s]), rem]
 	_lbl_cash.text = "₮ %s" % Palette.fmt_num(float(GameState.data.get("tugriki", 0.0)))
 	_lbl_ash.text = "♦ %s" % Palette.fmt_num(float(GameState.data.get("ash", 0.0)))
-	_lbl_mist.text = "≈ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0))) if GameState.is_krsk_unlocked() else "≈ --"
+	var krsk_open: bool = GameState.is_krsk_unlocked()
+	_lbl_mist.visible = krsk_open
+	if krsk_open:
+		_lbl_mist.text = "≈ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0)))
+	if _cctv_btn != null:
+		var eye: Dictionary = GameState.active_audit
+		var eye_open: bool = not eye.is_empty() and String(eye.get("kind", "")) == "curator_eye" and bool(eye.get("camera_open", false))
+		_cctv_btn.visible = eye_open
+		if eye_open:
+			_cctv_btn.text = Loc.t("hud_cctv_alert")
+			var blink: bool = int(Time.get_ticks_msec() / 220) % 2 == 0
+			Palette.style_button(_cctv_btn, Palette.RED_LT if blink else Palette.RED_DK, Palette.GOLD, Palette.WHITE, 11, true)
 	var ms: Dictionary = GameState.get_next_goal_info()
 	var pct: float = float(ms["pct"])
 	_goal_bar.value = pct

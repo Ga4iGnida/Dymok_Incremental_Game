@@ -6,6 +6,7 @@ var _filter: String = "all"
 var _btn_objs: Button
 var _btn_notes: Button
 var _btn_all: Button
+var _btn_mark_read: Button
 var _filter_btns: Dictionary = {}
 var _grid: GridContainer
 var _notes_list: VBoxContainer
@@ -65,6 +66,19 @@ func _build() -> void:
 		_refresh()
 	)
 	top.add_child(_btn_notes)
+
+	_btn_mark_read = Button.new()
+	_btn_mark_read.custom_minimum_size = Vector2(180, 36)
+	_btn_mark_read.visible = false
+	Palette.style_button(_btn_mark_read, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 11)
+	_btn_mark_read.pressed.connect(func():
+		for nid in GameState.data.get("notes", []):
+			GameState.mark_note_read(String(nid))
+		_unread_note_ids.clear()
+		_render_key = ""
+		_refresh()
+	)
+	top.add_child(_btn_mark_read)
 
 	for flt in ["all", "safe", "euclid", "keter", "thaumiel", "redacted"]:
 		var fb := Button.new()
@@ -163,6 +177,9 @@ func _refresh() -> void:
 	_render_key = key
 	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
 	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
+	if _btn_mark_read != null:
+		_btn_mark_read.visible = (_mode == "notes" and GameState.unread_notes > 0)
+		_btn_mark_read.text = Loc.pick("Прочитать все (%d)" % GameState.unread_notes, "Mark all read (%d)" % GameState.unread_notes)
 	if _btn_all != null:
 		_btn_all.visible = _mode == "objects"
 		_btn_all.text = Loc.t("cat_all")
@@ -204,7 +221,7 @@ func _refresh() -> void:
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ic.texture = PixelArt.get_object_icon(String(obj["icon"]), String(obj["rarity"])) if found else PixelArt.get_silhouette(String(obj["icon"]), String(obj["rarity"]))
+			ic.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), String(obj["rarity"]))
 			cell.add_child(ic)
 			var lb := Label.new()
 			lb.position = Vector2(4, 62)
@@ -260,14 +277,17 @@ func _refresh() -> void:
 			_notes_list.add_child(p)
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
-		_detail_meta.text = "ДЫМ'ОК // 156"
+		_detail_meta.text = Loc.tf("cat_crates_summary", [
+			int(GameState.data.get("manual_opened_count", 0)),
+			int(GameState.data.get("auto_opened_count", 0)),
+		])
 		_detail_desc.text = Loc.pick("18 оборванных записок и накладных о шахте между Немировича, 156 и Красноярском.", "18 torn slips and notes tracing the duct between Nemirovicha 156 and Krasnoyarsk.")
 
 func _show_object(obj: Dictionary, found: bool) -> void:
 	_selected_id = String(obj["id"])
 	var r := String(obj["rarity"])
 	var rcol: Color = Palette.RARITY_COLOR.get(r, Palette.TOXIC)
-	_detail_icon.texture = PixelArt.get_object_icon(String(obj["icon"]), r) if found else PixelArt.get_silhouette(String(obj["icon"]), r)
+	_detail_icon.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), r)
 	if found:
 		var cnt := int(GameState.data["catalog"].get(obj["id"], 0))
 		_detail_title.text = "%s\n%s" % [String(obj["code"]), Loc.pick(obj["name_ru"], obj["name_en"])]

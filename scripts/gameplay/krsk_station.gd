@@ -4,8 +4,12 @@ extends Control
 signal request_open_tree(node_id: String)
 
 const KRSK_ROOM_PATH := "res://assets/art/krsk_room.png"
+const KRSK_TANK_PATH := "res://assets/art/krsk_tank.png"
+const KRSK_GAUGE_PATH := "res://assets/art/krsk_gauge.png"
 
 var _room_tex: Texture2D = null
+var _tank_tex: Texture2D = null
+var _gauge_tex: Texture2D = null
 var _lock_panel: PanelContainer
 var _lock_lbl: Label
 var _lock_why: Label
@@ -14,7 +18,7 @@ var _lock_prog_lbl: Label
 var _lock_tree_btn: Button
 var _rate_lbl: Label
 var _mult_lbl: Label
-var _pres_bar: ProgressBar
+var _pres_lbl: Label
 var _btn_vent: Button
 var _btn_condense: Button
 var _btn_comp: Button
@@ -31,12 +35,16 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if ResourceLoader.exists(KRSK_ROOM_PATH):
 		_room_tex = load(KRSK_ROOM_PATH) as Texture2D
-	for _i in range(22):
+	if ResourceLoader.exists(KRSK_TANK_PATH):
+		_tank_tex = load(KRSK_TANK_PATH) as Texture2D
+	if ResourceLoader.exists(KRSK_GAUGE_PATH):
+		_gauge_tex = load(KRSK_GAUGE_PATH) as Texture2D
+	for _i in range(20):
 		_bubbles.append({
-			"x": _rng.randf_range(160.0, 440.0),
-			"y": _rng.randf_range(170.0, 520.0),
-			"spd": _rng.randf_range(24.0, 62.0),
-			"sz": _rng.randf_range(6.0, 14.0),
+			"x": _rng.randf_range(176.0, 424.0),
+			"y": _rng.randf_range(210.0, 500.0),
+			"spd": _rng.randf_range(24.0, 58.0),
+			"sz": _rng.randf_range(6.0, 13.0),
 		})
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
@@ -46,7 +54,7 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var title := Label.new()
 	title.name = "Title"
-	title.position = Vector2(0, 74)
+	title.position = Vector2(0, 68)
 	title.size = Vector2(1280, 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(title, Palette.CYAN, 20, true)
@@ -104,44 +112,34 @@ func _build_ui() -> void:
 	lv.add_child(_lock_tree_btn)
 
 	_rate_lbl = Label.new()
-	_rate_lbl.position = Vector2(560, 152)
-	_rate_lbl.size = Vector2(620, 30)
+	_rate_lbl.position = Vector2(720, 148)
+	_rate_lbl.size = Vector2(450, 32)
 	Palette.style_label(_rate_lbl, Palette.CYAN, 18, true)
 	add_child(_rate_lbl)
 
 	_mult_lbl = Label.new()
-	_mult_lbl.position = Vector2(560, 190)
-	_mult_lbl.size = Vector2(640, 28)
-	Palette.style_label(_mult_lbl, Palette.TOXIC, 16)
+	_mult_lbl.position = Vector2(720, 188)
+	_mult_lbl.size = Vector2(450, 28)
+	Palette.style_label(_mult_lbl, Palette.TOXIC, 15)
 	add_child(_mult_lbl)
 
-	_pres_bar = ProgressBar.new()
-	_pres_bar.position = Vector2(560, 240)
-	_pres_bar.size = Vector2(580, 26)
-	_pres_bar.min_value = 0.0
-	_pres_bar.max_value = 100.0
-	_pres_bar.show_percentage = true
-	var pbg := StyleBoxFlat.new()
-	pbg.bg_color = Palette.BG_DEEP
-	pbg.border_color = Palette.STEEL_LT
-	pbg.set_border_width_all(2)
-	var pfg := StyleBoxFlat.new()
-	pfg.bg_color = Palette.BURN
-	_pres_bar.add_theme_stylebox_override("background", pbg)
-	_pres_bar.add_theme_stylebox_override("fill", pfg)
-	add_child(_pres_bar)
+	_pres_lbl = Label.new()
+	_pres_lbl.position = Vector2(720, 224)
+	_pres_lbl.size = Vector2(450, 28)
+	Palette.style_label(_pres_lbl, Palette.AMBER, 15)
+	add_child(_pres_lbl)
 
 	_btn_vent = Button.new()
-	_btn_vent.position = Vector2(560, 286)
+	_btn_vent.position = Vector2(560, 290)
 	_btn_vent.size = Vector2(280, 48)
-	Palette.style_button(_btn_vent, Palette.MAT, Palette.CYAN, Palette.WHITE, 14)
+	Palette.style_button(_btn_vent, Palette.MAT, Palette.CYAN, Palette.WHITE, 13)
 	_btn_vent.pressed.connect(func(): GameState.krsk_vent())
 	add_child(_btn_vent)
 
 	_btn_condense = Button.new()
-	_btn_condense.position = Vector2(860, 286)
+	_btn_condense.position = Vector2(860, 290)
 	_btn_condense.size = Vector2(280, 48)
-	Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 14)
+	Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13)
 	_btn_condense.pressed.connect(func(): GameState.krsk_condense())
 	add_child(_btn_condense)
 
@@ -167,42 +165,65 @@ func _build_ui() -> void:
 	add_child(_btn_sync)
 
 	_lore_lbl = Label.new()
-	_lore_lbl.position = Vector2(560, 540)
+	_lore_lbl.position = Vector2(560, 538)
 	_lore_lbl.size = Vector2(580, 96)
 	_lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_lore_lbl, Palette.MUTED, 15)
+	Palette.style_label(_lore_lbl, Palette.PAPER_LT, 14)
 	add_child(_lore_lbl)
 
+func handle_key(keycode: int) -> bool:
+	if not visible or not GameState.is_krsk_unlocked() or GameState.is_paused():
+		return false
+	if keycode == KEY_V:
+		GameState.krsk_vent()
+		return true
+	if keycode == KEY_C:
+		GameState.krsk_condense()
+		return true
+	return false
+
 func _process(delta: float) -> void:
-	var dt := minf(delta, 0.05)
+	var dt: float = minf(delta, 0.05)
 	if GameState.is_paused():
 		queue_redraw()
 		return
 	_pipe_t += dt
 	for b in _bubbles:
 		b["y"] = float(b["y"]) - float(b["spd"]) * dt
-		if float(b["y"]) < 168.0:
-			b["y"] = 516.0
-			b["x"] = _rng.randf_range(160.0, 440.0)
+		if float(b["y"]) < 210.0:
+			b["y"] = 500.0
+			b["x"] = _rng.randf_range(176.0, 424.0)
 	if GameState.is_krsk_unlocked():
 		var p: float = float(GameState.data["krsk_pressure"])
-		_pres_bar.value = p
+		var prev: Dictionary = GameState.get_krsk_condense_preview()
 		_rate_lbl.text = Loc.tf("krsk_mist_rate", [GameState.get_krsk_mist_rate()])
-		var redline: bool = p >= 75.0
-		var est: float = round((2.5 + p * 0.16) * (1.0 + int(GameState.data["krsk_comp_lv"]) * 0.45) * float(GameState.stats["mist_mult"]) * (1.25 if redline else 1.0))
-		if redline:
-			_btn_condense.text = Loc.tf("krsk_surge_ready", [Palette.fmt_num(est)])
-			Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
+		if bool(prev["in_danger"]):
+			_pres_lbl.text = Loc.t("krsk_danger_zone")
+			_pres_lbl.add_theme_color_override("font_color", Palette.RED_LT)
+		elif bool(prev["in_redline"]):
+			_pres_lbl.text = "%d%% · OVERDRIVE ×1.25" % int(p)
+			_pres_lbl.add_theme_color_override("font_color", Palette.AMBER)
 		else:
-			_btn_condense.text = Loc.tf("krsk_condense", [Palette.fmt_num(est)])
-			Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
+			_pres_lbl.text = "%s: %d%%" % [Loc.t("krsk_pressure"), int(p)]
+			_pres_lbl.add_theme_color_override("font_color", Palette.CYAN)
+		if not bool(prev["can_condense"]):
+			_btn_condense.text = Loc.tf("krsk_need_more", [int(prev["need_more"])])
+			_btn_condense.disabled = true
+		else:
+			_btn_condense.disabled = false
+			if bool(prev["in_redline"]):
+				_btn_condense.text = Loc.tf("krsk_surge_key", [Palette.fmt_num(float(prev["est_mist"]))])
+				Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
+			else:
+				_btn_condense.text = Loc.tf("krsk_condense_key", [Palette.fmt_num(float(prev["est_mist"]))])
+				Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
 	queue_redraw()
 
 func _refresh() -> void:
 	var title := get_node_or_null("Title") as Label
 	if title != null:
 		title.text = Loc.t("krsk_title")
-	var unlocked := GameState.is_krsk_unlocked()
+	var unlocked: bool = GameState.is_krsk_unlocked()
 	_lock_panel.visible = not unlocked
 	_lock_lbl.text = Loc.t("krsk_locked_msg")
 	_lock_why.text = Loc.t("krsk_why")
@@ -210,16 +231,16 @@ func _refresh() -> void:
 	var lt_cash: float = float(GameState.data.get("lifetime_tugriki", 0.0))
 	_lock_bar.value = clampf(lt_cash / DataRegistry.KRSK_UNLOCK_COST * 100.0, 0.0, 100.0)
 	_lock_prog_lbl.text = Loc.tf("lock_progress", [Palette.fmt_num(lt_cash), Palette.fmt_num(DataRegistry.KRSK_UNLOCK_COST)])
-	for c in [_rate_lbl, _mult_lbl, _pres_bar, _btn_vent, _btn_condense, _btn_comp, _btn_valve, _btn_sync, _lore_lbl]:
+	for c in [_rate_lbl, _mult_lbl, _pres_lbl, _btn_vent, _btn_condense, _btn_comp, _btn_valve, _btn_sync, _lore_lbl]:
 		c.visible = unlocked
 	if unlocked:
-		var syn := GameState.get_krsk_synergy()
+		var syn: Dictionary = GameState.get_krsk_synergy()
 		_mult_lbl.text = Loc.tf("krsk_mult_info", [float(syn["cash"]), float(syn["ash"]), float(syn["slot"])])
-		_btn_vent.text = Loc.t("krsk_vent")
-		_lore_lbl.text = Loc.t("krsk_lore")
-		var c1 := GameState.krsk_upgrade_cost("comp")
-		var c2 := GameState.krsk_upgrade_cost("valve")
-		var c3 := GameState.krsk_upgrade_cost("sync")
+		_btn_vent.text = Loc.t("krsk_vent_pts")
+		_lore_lbl.text = Loc.t("krsk_protocol_ready") if bool(GameState.data.get("vault_ready_for_protocol", false)) else Loc.t("krsk_lore")
+		var c1: float = GameState.krsk_upgrade_cost("comp")
+		var c2: float = GameState.krsk_upgrade_cost("valve")
+		var c3: float = GameState.krsk_upgrade_cost("sync")
 		_btn_comp.text = Loc.tf("krsk_upg_tank", [int(GameState.data["krsk_comp_lv"]), Palette.fmt_num(c1)])
 		_btn_comp.disabled = float(GameState.data["tugriki"]) < c1
 		_btn_valve.text = Loc.tf("krsk_upg_valve", [int(GameState.data["krsk_valve_lv"]), Palette.fmt_num(c2)])
@@ -233,80 +254,60 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
 	if _room_tex != null:
 		draw_texture_rect(_room_tex, Rect2(0, 44, w, h - 44.0), false)
-		# Subtle dark scrim on right control panel side for crisp UI readability
-		draw_rect(Rect2(532, 128, 636, 520), Color(0.03, 0.05, 0.08, 0.62))
-	else:
-		draw_rect(Rect2(0, 52, w, 480), Palette.CONCRETE_DK)
-		for sx in range(0, int(w) + 160, 160):
-			draw_rect(Rect2(sx, 52, 2, 480), Palette.BG_ROOM)
-		draw_rect(Rect2(0, 290, w, 2), Palette.BG_ROOM)
-		draw_rect(Rect2(0, 532, w, h - 532.0), Palette.BG_ROOM)
-		draw_rect(Rect2(0, 532, w, 6), Palette.STEEL_DK)
+		draw_rect(Rect2(532, 128, 636, 520), Color(0.03, 0.05, 0.08, 0.72))
 	if not GameState.is_krsk_unlocked():
 		return
-	# 2.5D Дымовой Контейнер Красноярска + трубы на НСК!
-	draw_rect(Rect2(0, 320, 140, 28), Palette.STEEL)
-	draw_rect(Rect2(0, 320, 140, 28), Palette.INK, false, 3.0)
-	draw_rect(Rect2(126, 314, 14, 40), Palette.STEEL_LT)
-	draw_rect(Rect2(126, 314, 14, 40), Palette.INK, false, 2.0)
-	draw_rect(Rect2(470, 380, 90, 24), Palette.STEEL_DK)
-	draw_rect(Rect2(470, 380, 90, 24), Palette.INK, false, 3.0)
-	# Импульсы тумана в трубе НСК—КРСК
-	if int(GameState.data.get("krsk_sync_lv", 0)) > 0 or GameState.active_buffs.has("krsk_surge"):
-		var pulse_col := Palette.AMBER if GameState.active_buffs.has("krsk_surge") else Palette.CYAN
-		for pi in range(3):
-			var px := 112.0 - fmod(_pipe_t * 68.0 + float(pi) * 40.0, 112.0)
-			draw_rect(Rect2(px, 328, 12, 12), pulse_col)
 
-	var tx := 140.0
-	var ty := 144.0
-	var tw := 330.0
-	var th := 406.0
-	# Предупреждающий подиум под баком (чёрно-жёлтые полосы)
-	draw_rect(Rect2(tx - 12, ty + th, tw + 24, 24), Palette.INK)
-	for hi in range(0, int(tw + 16), 28):
-		draw_rect(Rect2(tx - 8 + hi, ty + th + 4, 14, 16), Palette.GOLD_DK)
-	draw_rect(Rect2(tx + 16, ty + 16, tw, th), Color(0, 0, 0, 0.72))
-	draw_rect(Rect2(tx, ty, tw, th), Palette.STEEL_DK)
-	draw_rect(Rect2(tx + 16, ty + 20, tw - 32, th - 40), Palette.BG_DEEP)
-	# Заклёпки корпуса бака
-	for rpt in [Vector2(tx + 6, ty + 6), Vector2(tx + tw - 12, ty + 6), Vector2(tx + 6, ty + th - 12), Vector2(tx + tw - 12, ty + th - 12)]:
-		draw_rect(Rect2(rpt, Vector2(6, 6)), Palette.STEEL_LT)
-	# Иней на крышке бака (-36°C) и маховик вентиля сверху
-	for fi in range(6):
-		draw_rect(Rect2(tx + 18.0 + fi * 52.0, ty - 4.0, 22, 6), Palette.CYAN.lightened(0.55))
-	draw_rect(Rect2(tx + tw * 0.5 - 8.0, ty - 22.0, 16, 20), Palette.STEEL)
-	draw_rect(Rect2(tx + tw * 0.5 - 30.0, ty - 26.0, 60, 8), Palette.RED_DK)
-	draw_rect(Rect2(tx + tw * 0.5 - 30.0, ty - 26.0, 60, 8), Palette.INK, false, 2.0)
-	# Мерные риски 25% / 50% / 75% слева на стекле
-	for ti in [0.25, 0.50, 0.75]:
-		var tick_y: float = ty + th - 22.0 - (60.0 + float(ti) * (th - 104.0))
-		draw_rect(Rect2(tx + 16, tick_y, 16, 2), Color(0.85, 0.92, 0.98, 0.55))
-	# Уровень давления и тумана внутри стеклянного бака
-	var p := clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
-	var fill_h := 60.0 + p * (th - 104.0)
-	var fog_col := Palette.RED if p > 0.85 else (Palette.MAGENTA if p > 0.6 else Palette.CYAN)
-	draw_rect(Rect2(tx + 18, ty + th - 22 - fill_h, tw - 36, fill_h), fog_col.darkened(0.45))
-	draw_rect(Rect2(tx + 18, ty + th - 22 - fill_h, tw - 36, 6), fog_col)
-	# Пузырьки тумана
+	# Pipe flow pulses NSK <-> KRSK
+	if int(GameState.data.get("krsk_sync_lv", 0)) > 0 or GameState.active_buffs.has("krsk_surge"):
+		var pulse_col: Color = Palette.AMBER if GameState.active_buffs.has("krsk_surge") else Palette.CYAN
+		for pi in range(3):
+			var px: float = 112.0 - fmod(_pipe_t * 68.0 + float(pi) * 40.0, 112.0)
+			draw_rect(Rect2(px, 326, 12, 12), pulse_col)
+
+	# 1. Mist fill & rising bubbles INSIDE sight glass cutout
+	var tx: float = 116.0
+	var ty: float = 132.0
+	var p: float = clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
+	var glass_x: float = tx + 54.0
+	var glass_y: float = ty + 62.0
+	var glass_w: float = 272.0
+	var glass_h: float = 310.0
+	draw_rect(Rect2(glass_x, glass_y, glass_w, glass_h), Color(0.03, 0.05, 0.08, 0.92))
+	var fill_h: float = 28.0 + p * (glass_h - 36.0)
+	var fog_col: Color = Palette.RED if p >= 0.95 else (Palette.AMBER if p >= 0.75 else Palette.CYAN)
+	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, fill_h), fog_col.darkened(0.45))
+	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, 6), fog_col)
 	for b in _bubbles:
-		var bx := float(b["x"])
-		var by := float(b["y"])
-		if by > ty + th - 22 - fill_h:
-			var sz := float(b["sz"])
-			draw_rect(Rect2(bx, by, sz, sz), fog_col.lightened(0.25))
-	# Решётка стекла, LED разгона и болты
-	draw_rect(Rect2(tx, ty, tw, th), Palette.INK, false, 4.0)
-	draw_rect(Rect2(tx + 16, ty + 20, tw - 32, th - 40), Palette.STEEL_LT, false, 3.0)
-	var rl_on: bool = p >= 0.75 and (int(Time.get_ticks_msec() / 160) % 2 == 0)
-	draw_rect(Rect2(tx + 28, ty + 32, 16, 16), Palette.AMBER if rl_on else Palette.STEEL_DK)
-	draw_rect(Rect2(tx + 28, ty + 32, 16, 16), Palette.INK, false, 2.0)
-	draw_string(Palette.get_title_font(), Vector2(tx + 82, ty + 52), "KRSK-01", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Palette.PAPER_LT)
-	# Скобки зоны разгона 75–94% на шкале давления
-	var rz_x0: float = _pres_bar.position.x + _pres_bar.size.x * 0.75
-	var rz_x1: float = _pres_bar.position.x + _pres_bar.size.x * 0.94
-	var rz_y: float = _pres_bar.position.y - 4.0
-	draw_rect(Rect2(rz_x0, rz_y, rz_x1 - rz_x0, 3.0), Palette.AMBER)
-	draw_rect(Rect2(rz_x0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
-	draw_rect(Rect2(rz_x1 - 2.0, rz_y, 2.0, _pres_bar.size.y + 8.0), Palette.AMBER)
-	draw_string(Palette.get_ui_font(), Vector2(_pres_bar.position.x, _pres_bar.position.y - 10.0), Loc.t("krsk_redline_hint"), HORIZONTAL_ALIGNMENT_LEFT, 580, 13, Palette.AMBER if p >= 0.75 else Palette.MUTED)
+		var bx: float = float(b["x"])
+		var by: float = float(b["y"])
+		if by > glass_y + glass_h - fill_h and by < glass_y + glass_h - 10.0:
+			var sz: float = float(b["sz"])
+			draw_rect(Rect2(bx, by, sz, sz), fog_col.lightened(0.28))
+
+	# 2. Illustrated frosted steel tank shell OVER fluid!
+	if _tank_tex != null:
+		draw_texture_rect(_tank_tex, Rect2(tx, ty, 380, 440), false)
+
+	# 3. Graduation ticks drawn IN FRONT of fluid on front glass (A6!)
+	for ti in [0.25, 0.50, 0.75, 0.95]:
+		var tick_y: float = glass_y + glass_h - (28.0 + float(ti) * (glass_h - 36.0))
+		var tcol: Color = Palette.RED_LT if ti >= 0.95 else (Palette.AMBER if ti >= 0.75 else Color(0.90, 0.96, 1.0, 0.75))
+		draw_rect(Rect2(glass_x + 6, tick_y, 24, 3), tcol)
+	draw_string(Palette.get_title_font(), Vector2(glass_x + 60, glass_y + 34), "KRSK-01", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.PAPER_LT)
+
+	# 4. Physical brass analog pressure gauge with trembling needle! (A6!)
+	var gx: float = 556.0
+	var gy: float = 136.0
+	if _gauge_tex != null:
+		draw_texture_rect(_gauge_tex, Rect2(gx, gy, 140, 140), false)
+	var gc := Vector2(gx + 70.0, gy + 70.0)
+	var jitter: float = 0.0
+	if p >= 0.75 and not GameState.is_reduced_motion():
+		jitter = sin(_pipe_t * 28.0) * (0.04 if p < 0.95 else 0.11)
+	var ang: float = deg_to_rad(135.0 + p * 270.0) + jitter
+	var tip: Vector2 = gc + Vector2(cos(ang), sin(ang)) * 46.0
+	draw_line(gc, tip, Palette.INK, 6.0)
+	draw_line(gc, tip, Palette.RED if p >= 0.75 else Palette.INK, 3.0)
+	draw_circle(gc, 7.0, Palette.INK)
+	draw_circle(gc, 4.0, Palette.GOLD)

@@ -189,13 +189,17 @@ func _draw() -> void:
 
 	var jammed: bool = GameState.shred_jam_clicks > 0
 	var heat: float = float(GameState.data.get("shred_heat", 0.0))
-	var hz: String = " ×1.5!" if (heat >= 55.0 and heat < 99.0 and not jammed) else ""
-	draw_rect(Rect2(20, 281, 152, 18), Color(0.04, 0.05, 0.08, 0.80))
-	draw_string(Palette.get_ui_font(), Vector2(26, 295), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Palette.TOXIC if hz != "" else Palette.PAPER_LT)
+	var sprev: Dictionary = GameState.get_shred_preview()
+	var hz: String = " ×1.5!" if bool(sprev["in_hot_zone"]) else (" !" if bool(sprev["overheat_warn"]) else "")
+	var h_col: Color = Palette.RED_LT if bool(sprev["overheat_warn"]) else (Palette.TOXIC if bool(sprev["in_hot_zone"]) else Palette.PAPER_LT)
+	draw_rect(Rect2(20, 281, 240, 18), Color(0.04, 0.05, 0.08, 0.84))
+	draw_string(Palette.get_ui_font(), Vector2(26, 295), Loc.t("shred_heat") + ": %d%%%s" % [int(heat), hz], HORIZONTAL_ALIGNMENT_LEFT, 120, 11, h_col)
+	if int(GameState.data.get("shred_queue", 0)) > 0 and not jammed:
+		draw_string(Palette.get_ui_font(), Vector2(146, 295), "→%d%% +%s♦" % [int(sprev["next_heat"]), Palette.fmt_num(float(sprev["est_ash"]))], HORIZONTAL_ALIGNMENT_RIGHT, 108, 10, Palette.MUTED)
 
-	# Hot zone bracket 55–89% on Heat bar
+	# Hot zone bracket [55, 90) matching GameState exact threshold! (G3)
 	var hz_x0: float = _heat_bar.position.x + _heat_bar.size.x * 0.55
-	var hz_x1: float = _heat_bar.position.x + _heat_bar.size.x * 0.89
+	var hz_x1: float = _heat_bar.position.x + _heat_bar.size.x * 0.90
 	var hz_y: float = _heat_bar.position.y - 3.0
 	draw_rect(Rect2(hz_x0, hz_y, hz_x1 - hz_x0, 2.0), Palette.TOXIC)
 	draw_rect(Rect2(hz_x0, hz_y, 2.0, _heat_bar.size.y + 6.0), Palette.TOXIC)

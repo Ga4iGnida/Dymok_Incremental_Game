@@ -614,6 +614,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
 			_desk.dismiss_result_if_open()
 		return
+	# Station-local keyboard shortcuts (U2)
+	if not GameState.is_paused():
+		if _cur_tab == "777" and _slot.handle_key(k):
+			return
+		elif _cur_tab == "krsk" and _krsk.handle_key(k):
+			return
+	if _cur_tab == "tree" and _tree.handle_key(k):
+		return
 	match k:
 		KEY_P:
 			if _return_to_pause and _settings.visible:

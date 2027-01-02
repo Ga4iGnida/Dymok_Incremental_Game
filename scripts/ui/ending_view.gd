@@ -171,6 +171,11 @@ func open_ending() -> void:
 		GameState.data.get("catalog", {}).size(),
 		GameState.data.get("notes", []).size(),
 	])
+	var already_chosen: String = String(GameState.data.get("cycle_ending_chosen", ""))
+	if already_chosen in ["a", "b"]:
+		_show_post(already_chosen)
+		visible = true
+		return
 	_body.text = Loc.t("end_intro")
 	_btn_a.text = Loc.t("end_choice_a")
 	_btn_b.text = Loc.t("end_choice_b")
@@ -188,13 +193,16 @@ func can_close_post() -> bool:
 
 func _pick(ending_id: String) -> void:
 	GameState.choose_ending(ending_id)
+	_show_post(ending_id)
+
+func _show_post(ending_id: String) -> void:
 	var next_mult: float = 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
 	_pending_next_mult = next_mult
 	var bonus_pct: int = int(round((next_mult - 1.0) * 100.0))
 	_body.text = Loc.tf("end_a_text" if ending_id == "a" else "end_b_text", [bonus_pct])
 	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
 	var e_str: String = ", ".join(unlocked_e).to_upper() if not unlocked_e.is_empty() else Loc.t("end_none")
-	_post_info.text = Loc.tf("end_kept_line", [e_str, next_mult]) + "\n" + Loc.t("end_reset_line")
+	_post_info.text = Loc.tf("end_kept_line", [e_str, next_mult]) + "\n" + Loc.t("end_cycle_locked") + "\n" + Loc.t("end_reset_line")
 	_post_info.visible = true
 	_choice_box.visible = false
 	_pres_confirm_box.visible = false

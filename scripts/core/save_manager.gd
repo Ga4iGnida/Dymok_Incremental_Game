@@ -93,7 +93,10 @@ func default_data() -> Dictionary:
 		"prestige": 0,
 		"selected_tier": 0,
 		"opened_count": 0,
+		"manual_opened_count": 0,
+		"auto_opened_count": 0,
 		"shred_queue": 0,
+		"shred_batches": {},
 		"shred_heat": 0.0,
 		"shred_auto": true,
 		"shred_jam_clicks": 0,
@@ -106,14 +109,18 @@ func default_data() -> Dictionary:
 		"krsk_comp_lv": 0,
 		"krsk_valve_lv": 0,
 		"krsk_sync_lv": 0,
+		"krsk_synced_once": false,
+		"helper_mode": "auto_dups",
 		"tree": {"hub_147": 1},
 		"perks": [],
 		"catalog": {},
 		"notes": [],
 		"read_notes": [],
 		"ending_seen": "",
+		"cycle_ending_chosen": "",
 		"endings_unlocked": [],
 		"vault_unlocked": false,
+		"vault_ready_for_protocol": false,
 		"active_buffs": {},
 		"active_audit": {},
 		"pending_perk_choices": [],
@@ -317,6 +324,8 @@ func sanitize(raw: Dictionary) -> Dictionary:
 						"dur": dur,
 						"curator_open": bool(raw_au.get("curator_open", false)),
 						"curator_cd": clampf(float(raw_au.get("curator_cd", 4.0)), 0.0, 20.0),
+						"fines": maxi(0, int(raw_au.get("fines", 0))),
+						"ok_actions": maxi(0, int(raw_au.get("ok_actions", 0))),
 					}
 				break
 	out["active_audit"] = clean_audit
@@ -356,6 +365,19 @@ func sanitize(raw: Dictionary) -> Dictionary:
 				"seal_y": clampi(int(raw_p.get("seal_y", 26)), 14, 38),
 			}
 	out["current_parcel"] = clean_parcel
+
+	var clean_sb: Dictionary = {}
+	var raw_sb: Dictionary = out.get("shred_batches", {})
+	for k in raw_sb.keys():
+		var tk: int = clampi(int(String(k)), 0, 5)
+		var cv: int = clampi(int(raw_sb[k]), 0, 999)
+		if cv > 0:
+			clean_sb[str(tk)] = int(clean_sb.get(str(tk), 0)) + cv
+	out["shred_batches"] = clean_sb
+	var hm: String = String(out.get("helper_mode", "auto_dups"))
+	out["helper_mode"] = hm if (hm in ["auto_dups", "preserve_seals"]) else "auto_dups"
+	var ce: String = String(out.get("cycle_ending_chosen", ""))
+	out["cycle_ending_chosen"] = ce if (ce in ["", "a", "b"]) else ""
 
 	out["sfx_volume"] = clampf(float(out["sfx_volume"]), 0.0, 1.0)
 	out["selected_tier"] = clampi(int(out["selected_tier"]), 0, 5)

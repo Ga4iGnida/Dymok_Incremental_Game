@@ -4,23 +4,28 @@ extends Control
 signal request_open_tree(node_id: String)
 
 const SLOT_ROOM_PATH := "res://assets/art/slot_room.png"
+const SLOT_CAB_PATH := "res://assets/art/slot_cabinet.png"
 
 var _room_tex: Texture2D = null
+var _cab_tex: Texture2D = null
+var _sym_tex: Array[Texture2D] = []
 var _reels: Array = [0, 1, 5]
 var _target_reels: Array = [0, 1, 5]
 var _pending_msg: String = ""
 var _spinning: bool = false
+var _use_token: bool = true
+var _high_roller: bool = false
 var _reel_timers: Array = [0.0, 0.0, 0.0]
 var _tick_cd: float = 0.0
 var _lever_anim: float = 0.0
 var _msg_lbl: Label
 var _stats_lbl: Label
 var _buffs_lbl: Label
-var _btn_tok: Button
-var _btn_cash: Button
-var _btn_hi_tok: Button
-var _btn_hi_cash: Button
-var _high_hint: Label
+var _keys_hint: Label
+var _btn_spin: Button
+var _btn_cur: Button
+var _btn_stake: Button
+var _btn_tok: Button # Alias for legacy smoke test compatibility
 var _lock_panel: PanelContainer
 var _lock_lbl: Label
 var _lock_why: Label
@@ -33,6 +38,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if ResourceLoader.exists(SLOT_ROOM_PATH):
 		_room_tex = load(SLOT_ROOM_PATH) as Texture2D
+	if ResourceLoader.exists(SLOT_CAB_PATH):
+		_cab_tex = load(SLOT_CAB_PATH) as Texture2D
+	for i in range(6):
+		var sp: String = "res://assets/art/slot_syms/sym_%d.png" % i
+		_sym_tex.append(load(sp) as Texture2D if ResourceLoader.exists(sp) else null)
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
@@ -42,7 +52,7 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var title := Label.new()
 	title.name = "Title"
-	title.position = Vector2(0, 74)
+	title.position = Vector2(0, 68)
 	title.size = Vector2(1280, 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Palette.style_label(title, Palette.GOLD, 22, true)
@@ -100,60 +110,63 @@ func _build_ui() -> void:
 	lv.add_child(_lock_tree_btn)
 
 	_msg_lbl = Label.new()
-	_msg_lbl.position = Vector2(220, 444)
-	_msg_lbl.size = Vector2(840, 34)
+	_msg_lbl.position = Vector2(200, 466)
+	_msg_lbl.size = Vector2(880, 32)
 	_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_msg_lbl, Palette.WHITE, 18)
+	Palette.style_label(_msg_lbl, Palette.GOLD, 16)
 	add_child(_msg_lbl)
 
-	_btn_tok = Button.new()
-	_btn_tok.position = Vector2(290, 488)
-	_btn_tok.size = Vector2(340, 44)
-	Palette.style_button(_btn_tok, Palette.TOXIC_DK, Palette.TOXIC, Palette.WHITE, 13)
-	_btn_tok.pressed.connect(func(): _start_spin(true, false))
-	add_child(_btn_tok)
+	# ONE prominent Spin / Pull Lever CTA + 2 clean toggles (U9)
+	_btn_cur = Button.new()
+	_btn_cur.position = Vector2(250, 506)
+	_btn_cur.size = Vector2(220, 46)
+	Palette.style_button(_btn_cur, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 12)
+	_btn_cur.pressed.connect(func():
+		_use_token = not _use_token
+		AudioSynth.play("tab", 1.0, -10.0)
+		_refresh()
+	)
+	add_child(_btn_cur)
 
-	_btn_cash = Button.new()
-	_btn_cash.position = Vector2(650, 488)
-	_btn_cash.size = Vector2(340, 44)
-	Palette.style_button(_btn_cash, Palette.RUST, Palette.GOLD, Palette.WHITE, 13)
-	_btn_cash.pressed.connect(func(): _start_spin(false, false))
-	add_child(_btn_cash)
+	_btn_spin = Button.new()
+	_btn_spin.position = Vector2(486, 502)
+	_btn_spin.size = Vector2(308, 54)
+	Palette.style_button(_btn_spin, Palette.RUST, Palette.GOLD, Palette.WHITE, 13, true)
+	_btn_spin.pressed.connect(func(): _start_spin(_use_token, _high_roller))
+	add_child(_btn_spin)
+	_btn_tok = _btn_spin
 
-	_btn_hi_tok = Button.new()
-	_btn_hi_tok.position = Vector2(290, 538)
-	_btn_hi_tok.size = Vector2(340, 36)
-	Palette.style_button(_btn_hi_tok, Palette.MAGENTA_DK, Palette.MAGENTA, Palette.WHITE, 12)
-	_btn_hi_tok.pressed.connect(func(): _start_spin(true, true))
-	add_child(_btn_hi_tok)
+	_btn_stake = Button.new()
+	_btn_stake.position = Vector2(810, 506)
+	_btn_stake.size = Vector2(220, 46)
+	Palette.style_button(_btn_stake, Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12)
+	_btn_stake.pressed.connect(func():
+		_high_roller = not _high_roller
+		AudioSynth.play("tab", 1.08, -10.0)
+		_refresh()
+	)
+	add_child(_btn_stake)
 
-	_btn_hi_cash = Button.new()
-	_btn_hi_cash.position = Vector2(650, 538)
-	_btn_hi_cash.size = Vector2(340, 36)
-	Palette.style_button(_btn_hi_cash, Palette.RED_DK, Palette.AMBER, Palette.WHITE, 12)
-	_btn_hi_cash.pressed.connect(func(): _start_spin(false, true))
-	add_child(_btn_hi_cash)
-
-	_high_hint = Label.new()
-	_high_hint.position = Vector2(200, 580)
-	_high_hint.size = Vector2(880, 22)
-	_high_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_high_hint, Palette.NICOTINE, 13)
-	add_child(_high_hint)
+	_keys_hint = Label.new()
+	_keys_hint.position = Vector2(200, 566)
+	_keys_hint.size = Vector2(880, 22)
+	_keys_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_keys_hint, Palette.NICOTINE_LT, 12)
+	add_child(_keys_hint)
 
 	_buffs_lbl = Label.new()
-	_buffs_lbl.position = Vector2(200, 608)
-	_buffs_lbl.size = Vector2(880, 38)
+	_buffs_lbl.position = Vector2(200, 594)
+	_buffs_lbl.size = Vector2(880, 36)
 	_buffs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style_label(_buffs_lbl, Palette.CYAN, 15)
+	Palette.style_label(_buffs_lbl, Palette.CYAN, 14)
 	add_child(_buffs_lbl)
 
 	_stats_lbl = Label.new()
-	_stats_lbl.position = Vector2(200, 654)
+	_stats_lbl.position = Vector2(200, 640)
 	_stats_lbl.size = Vector2(880, 26)
 	_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Palette.style_label(_stats_lbl, Palette.MUTED, 14)
+	Palette.style_label(_stats_lbl, Palette.MUTED, 13)
 	add_child(_stats_lbl)
 
 func _reset_run_view() -> void:
@@ -165,10 +178,25 @@ func _reset_run_view() -> void:
 	_refresh()
 	queue_redraw()
 
+func handle_key(keycode: int) -> bool:
+	if not visible or not GameState.is_slot_unlocked() or GameState.is_paused():
+		return false
+	if keycode == KEY_Q:
+		_use_token = not _use_token
+		_refresh()
+		return true
+	if keycode == KEY_W:
+		_high_roller = not _high_roller
+		_refresh()
+		return true
+	if keycode == KEY_ENTER or keycode == KEY_KP_ENTER:
+		_start_spin(_use_token, _high_roller)
+		return true
+	return false
+
 func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	if _spinning or not GameState.is_slot_unlocked() or GameState.is_paused():
 		return
-	# Atomic server/state transaction BEFORE animating reels (S3)
 	var commit: Dictionary = GameState.commit_slot_spin(use_token, high_roller)
 	if not bool(commit.get("ok", false)):
 		return
@@ -176,7 +204,7 @@ func _start_spin(use_token: bool, high_roller: bool = false) -> void:
 	_pending_msg = String(commit["msg"])
 	_spinning = true
 	_lever_anim = 1.0
-	_reel_timers = [0.65, 1.10, 1.60]
+	_reel_timers = [0.60, 1.05, 1.50]
 	_msg_lbl.text = Loc.t("slot_spinning")
 	AudioSynth.play("stamp", 1.1, -5.0)
 	_refresh()
@@ -247,26 +275,18 @@ func _refresh() -> void:
 	var lt_cash: float = float(GameState.data.get("lifetime_tugriki", 0.0))
 	_lock_bar.value = clampf(lt_cash / DataRegistry.SLOT_UNLOCK_COST * 100.0, 0.0, 100.0)
 	_lock_prog_lbl.text = Loc.tf("lock_progress", [Palette.fmt_num(lt_cash), Palette.fmt_num(DataRegistry.SLOT_UNLOCK_COST)])
-	_msg_lbl.visible = unlocked
-	_btn_tok.visible = unlocked
-	_btn_cash.visible = unlocked
-	_btn_hi_tok.visible = unlocked
-	_btn_hi_cash.visible = unlocked
-	_high_hint.visible = unlocked
-	_buffs_lbl.visible = unlocked
-	_stats_lbl.visible = unlocked
+	for c in [_msg_lbl, _btn_cur, _btn_spin, _btn_stake, _keys_hint, _buffs_lbl, _stats_lbl]:
+		c.visible = unlocked
 	if unlocked:
+		var info: Dictionary = GameState.get_slot_payout_info(_high_roller)
 		var tok: int = int(GameState.data.get("tokens_777", 0))
-		_btn_tok.text = Loc.tf("slot_spin_token", [tok])
-		_btn_tok.disabled = _spinning or tok <= 0
-		var cost: float = GameState.spin_slot_cost()
-		_btn_cash.text = Loc.tf("slot_spin_cash", [Palette.fmt_num(cost)])
-		_btn_cash.disabled = _spinning or float(GameState.data.get("tugriki", 0.0)) < cost
-		_btn_hi_tok.text = Loc.t("slot_high_tok")
-		_btn_hi_tok.disabled = _spinning or tok < 2
-		_btn_hi_cash.text = Loc.tf("slot_high_cash", [Palette.fmt_num(cost * 3.0)])
-		_btn_hi_cash.disabled = _spinning or float(GameState.data.get("tugriki", 0.0)) < cost * 3.0
-		_high_hint.text = Loc.t("slot_high_hint")
+		_btn_cur.text = Loc.tf("slot_cur_tok", [tok]) if _use_token else Loc.t("slot_cur_cash")
+		_btn_stake.text = Loc.t("slot_stake_3x") if _high_roller else Loc.t("slot_stake_1x")
+		var cost_lbl: String = ("%d TOK" % int(info["cost_tok"])) if _use_token else ("%s₮" % Palette.fmt_num(float(info["cost_cash"])))
+		_btn_spin.text = Loc.tf("slot_pull_lever", [cost_lbl])
+		var can_afford: bool = (tok >= int(info["cost_tok"])) if _use_token else (float(GameState.data.get("tugriki", 0.0)) >= float(info["cost_cash"]))
+		_btn_spin.disabled = _spinning or not can_afford
+		_keys_hint.text = Loc.t("slot_keys_hint")
 		_stats_lbl.text = Loc.tf("slot_stats", [int(GameState.data["slot_spins"]), int(GameState.data["slot_jackpots"])])
 		_update_buffs_text()
 	queue_redraw()
@@ -277,75 +297,64 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
 	if _room_tex != null:
 		draw_texture_rect(_room_tex, Rect2(0, 44, w, h - 44.0), false)
-	else:
-		draw_rect(Rect2(0, 52, w, 404), Palette.SMOKE_DK.darkened(0.32))
-		for sx in range(0, int(w) + 160, 160):
-			draw_rect(Rect2(sx, 52, 2, 404), Palette.BG_ROOM)
-		for sy in range(132, 452, 96):
-			draw_rect(Rect2(0, sy, w, 2), Palette.BG_ROOM)
-		draw_rect(Rect2(300, 96, 620, 356), Color(1.0, 0.56, 0.18, 0.08))
-		draw_rect(Rect2(0, 456, w, 264), Palette.DESK_DK)
-		draw_rect(Rect2(0, 456, w, 8), Palette.DESK_LT)
 	if not GameState.is_slot_unlocked():
 		return
-	var cx: float = 330.0
-	var cy: float = 124.0
-	var cw: float = 560.0
-	var ch: float = 304.0
-	draw_rect(Rect2(cx + 18, cy + 18, cw, ch), Color(0, 0, 0, 0.72))
-	draw_rect(Rect2(cx + cw, cy + 12, 24, ch - 12), Palette.RED_DK.darkened(0.35))
-	draw_rect(Rect2(cx + cw + 20, cy + 12, 4, ch - 12), Palette.INK)
-	draw_rect(Rect2(cx, cy, cw, ch), Palette.RED_DK)
-	draw_rect(Rect2(cx + 12, cy + 12, cw - 24, ch - 24), Palette.CONCRETE_DK)
-	draw_rect(Rect2(cx, cy, cw, ch), Palette.INK, false, 4.0)
 
+	# Illustrated vintage burgundy-steel 2.5D cabinet (A6!)
+	var cx: float = 320.0
+	var cy: float = 104.0
+	if _cab_tex != null:
+		draw_texture_rect(_cab_tex, Rect2(cx, cy, 640, 360), false)
+	else:
+		draw_rect(Rect2(cx + 18, cy + 18, 560, 314), Palette.RED_DK)
+
+	# Marquee bulbs
 	var reduced: bool = GameState.is_reduced_motion()
-	var phase: int = 0 if reduced else int(Time.get_ticks_msec() / 160)
-	for i in range(11):
-		var lx: float = cx + 26.0 + i * 50.0
+	var phase: int = 0 if reduced else int(Time.get_ticks_msec() / 180)
+	for i in range(9):
+		var lx: float = cx + 66.0 + i * 58.0
 		var lit: bool = true if reduced else ((i + phase) % 2 == 0)
-		draw_rect(Rect2(lx, cy + 18, 12, 12), Palette.GOLD if lit else Palette.GOLD_DK)
-		draw_rect(Rect2(lx, cy + ch - 30, 12, 12), Palette.GOLD if (reduced or not lit) else Palette.GOLD_DK)
+		draw_circle(Vector2(lx, cy + 67.0), 5.0, Palette.GOLD if lit else Palette.GOLD_DK)
 
-	var f: Font = Palette.get_title_font()
+	# 3 reel symbols rendered cleanly inside the recessed glass bays!
 	for i in range(3):
-		var rx: float = cx + 48.0 + i * 164.0
-		var ry: float = cy + 72.0
-		draw_rect(Rect2(rx - 4, ry - 4, 144, 168), Palette.INK)
-		draw_rect(Rect2(rx, ry, 136, 160), Palette.BG_ROOM)
-		draw_rect(Rect2(rx, ry, 136, 160), Palette.STEEL_LT, false, 3.0)
-		var sym: Dictionary = DataRegistry.SLOT_SYMBOLS[int(_reels[i])]
-		var scol := Color(String(sym["col"]))
-		draw_string(f, Vector2(rx + 42, ry + 104), String(sym["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 56, scol)
-		draw_rect(Rect2(rx, ry + 79, 136, 2), Color(1, 0.82, 0.3, 0.28))
+		var bx: float = cx + 62.0 + i * 162.0
+		var by: float = cy + 96.0
+		var s_idx: int = clampi(int(_reels[i]), 0, 5)
+		if _sym_tex.size() > s_idx and _sym_tex[s_idx] != null:
+			draw_texture_rect(_sym_tex[s_idx], Rect2(bx + 24.0, by + 33.0, 96, 96), false)
+		draw_rect(Rect2(bx, by + 80.0, 144.0, 2.0), Color(1.0, 0.85, 0.35, 0.25))
 
-	var lx0: float = cx + cw + 14.0
+	# Dynamic brass & crimson lever handle attached to cabinet boss
+	var lx0: float = cx + 596.0
 	var ly_pivot: float = cy + 210.0
-	var ly_knob: float = cy + 92.0 + _lever_anim * 130.0
-	draw_rect(Rect2(lx0, minf(ly_knob, ly_pivot), 12, absf(ly_pivot - ly_knob) + 12), Palette.STEEL_LT)
-	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.RED)
-	draw_rect(Rect2(lx0 - 12, ly_knob - 18, 36, 36), Palette.INK, false, 3.0)
-	draw_rect(Rect2(lx0 - 4, ly_knob - 12, 10, 10), Palette.RED_LT)
+	var ly_knob: float = cy + 96.0 + _lever_anim * 130.0
+	draw_line(Vector2(lx0, ly_pivot), Vector2(lx0, ly_knob), Palette.INK, 14.0)
+	draw_line(Vector2(lx0, ly_pivot), Vector2(lx0, ly_knob), Palette.STEEL_LT, 8.0)
+	draw_circle(Vector2(lx0, ly_knob), 20.0, Palette.INK)
+	draw_circle(Vector2(lx0, ly_knob), 16.0, Palette.RED)
+	draw_circle(Vector2(lx0 - 5.0, ly_knob - 5.0), 5.0, Palette.RED_LT)
 
-	var ui_f: Font = Palette.get_ui_font()
-	var cord_x: float = cx + cw + 24.0
-	var cord_y: float = cy + ch - 46.0
-	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.INK, 7.0)
-	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.INK, 7.0)
-	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 24.0), Palette.STEEL_LT, 3.0)
-	draw_line(Vector2(cord_x + 48.0, cord_y + 24.0), Vector2(cord_x + 76.0, cord_y + 62.0), Palette.STEEL_LT, 3.0)
-	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.STEEL_LT)
-	draw_rect(Rect2(cord_x + 68.0, cord_y + 60.0, 22, 18), Palette.INK, false, 2.0)
-	draw_rect(Rect2(cord_x + 72.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
-	draw_rect(Rect2(cord_x + 82.0, cord_y + 78.0, 4, 9), Palette.PAPER_LT)
-	draw_string(ui_f, Vector2(cord_x + 16.0, cord_y + 104.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 160, 13, Palette.AMBER)
+	# Unplugged cord resting on the counter (narrative callback to note #09)
+	var cord_x: float = cx + 576.0
+	var cord_y: float = cy + 312.0
+	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 22.0), Palette.INK, 7.0)
+	draw_line(Vector2(cord_x + 48.0, cord_y + 22.0), Vector2(cord_x + 76.0, cord_y + 44.0), Palette.INK, 7.0)
+	draw_line(Vector2(cord_x, cord_y), Vector2(cord_x + 48.0, cord_y + 22.0), Palette.STEEL_LT, 3.0)
+	draw_line(Vector2(cord_x + 48.0, cord_y + 22.0), Vector2(cord_x + 76.0, cord_y + 44.0), Palette.STEEL_LT, 3.0)
+	draw_rect(Rect2(cord_x + 68.0, cord_y + 42.0, 22, 18), Palette.STEEL_LT)
+	draw_rect(Rect2(cord_x + 68.0, cord_y + 42.0, 22, 18), Palette.INK, false, 2.0)
+	draw_string(Palette.get_ui_font(), Vector2(cord_x + 14.0, cord_y + 76.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Palette.AMBER)
 
-	var leg_r := Rect2(34, 152, 268, 224)
-	draw_rect(leg_r, Palette.BG_ROOM)
+	# Dynamic current-level paytable card on left
+	var info: Dictionary = GameState.get_slot_payout_info(_high_roller)
+	var leg_r := Rect2(28, 128, 270, 232)
+	draw_rect(leg_r, Color(0.05, 0.06, 0.10, 0.88))
 	draw_rect(leg_r, Palette.GOLD_DK, false, 2.0)
-	draw_string(Palette.get_title_font(), Vector2(48, 180), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.GOLD)
-	draw_string(ui_f, Vector2(48, 214), Loc.t("slot_leg_777"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.MAGENTA)
-	draw_string(ui_f, Vector2(48, 246), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.GOLD)
-	draw_string(ui_f, Vector2(48, 278), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.TOXIC)
-	draw_string(ui_f, Vector2(48, 310), Loc.t("slot_leg_buff"), HORIZONTAL_ALIGNMENT_LEFT, 244, 14, Palette.CYAN)
-	draw_string(ui_f, Vector2(48, 348), "DYM'OK · 777", HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.MUTED)
+	var ui_f: Font = Palette.get_ui_font()
+	draw_string(Palette.get_title_font(), Vector2(44, 158), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 240, 13, Palette.GOLD)
+	draw_string(ui_f, Vector2(44, 192), "7-7-7 → ×18₮ + VEIL %ds" % int(info["veil_s"]), HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.MAGENTA)
+	draw_string(ui_f, Vector2(44, 224), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.GOLD)
+	draw_string(ui_f, Vector2(44, 256), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.TOXIC)
+	draw_string(ui_f, Vector2(44, 288), "▲▲▲ → %ds / ▲▲ → %ds" % [int(info["triple_hot_s"]), int(info["pair_hot_s"])], HORIZONTAL_ALIGNMENT_LEFT, 244, 13, Palette.CYAN)
+	draw_string(ui_f, Vector2(44, 330), "DYM'OK · 777 · ×%d" % (3 if _high_roller else 1), HORIZONTAL_ALIGNMENT_LEFT, 244, 12, Palette.MUTED)

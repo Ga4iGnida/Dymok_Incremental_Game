@@ -192,6 +192,12 @@ func _run() -> void:
 	_require(_scene._desk.mask.tier == 5, "Imported parcel tier matches live mask")
 	await _tab("desk", "09-desk-late-ru")
 
+	# Capture all 6 distinct parcel materials (p1..p5; p0 already captured in 02-desk-ru)
+	for tier_idx in range(1, 6):
+		_scene._desk.mask.spawn_parcel(tier_idx)
+		await _capture("02d-parcel-p%d" % tier_idx)
+	_scene._desk.mask.spawn_parcel(5)
+
 	var img_777: Image = await _tab("777", "10-777-ru")
 	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
 	_scene._slot._btn_tok.pressed.emit()
@@ -227,15 +233,18 @@ func _run() -> void:
 	_scene._ending._btn_a.pressed.emit()
 	await _capture("17-ending-a-ru")
 	_require(_gs.has_ending("a"), "Ending A recorded via button")
-	_scene._ending._btn_keep.pressed.emit()
-	_scene._desk._vault_btn.pressed.emit()
-	_scene._ending._btn_b.pressed.emit()
-	await _capture("18-ending-b-ru")
-	_require(_gs.has_ending("b"), "Ending B recorded via button")
 	_scene._ending._btn_pres.pressed.emit()
 	_require(_scene._ending._pres_confirm_box.visible, "S5 Prestige requires 2-step confirmation")
 	_scene._ending._btn_pres_yes.pressed.emit()
 	_require(int(_gs.data["prestige"]) == 1 and _scene._desk.mask.tier == 0, "Prestige resets live scene after confirm")
+	# Capture Ending B cleanly on Cycle 2 (N1 mutually exclusive per cycle!)
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+	_gs.trigger_joint_protocol()
+	_scene._desk._vault_btn.pressed.emit()
+	_scene._ending._btn_b.pressed.emit()
+	await _capture("18-ending-b-ru")
+	_require(_gs.has_ending("b"), "Ending B recorded via button on Cycle 2")
+	_scene._ending._btn_keep.pressed.emit()
 
 	# Smaller desktop, second language, same real UI.
 	root.size = Vector2i(1600, 900)

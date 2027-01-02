@@ -8,6 +8,36 @@ extends RefCounted
 
 static var _cache: Dictionary = {}
 
+static func get_object_art(obj: Dictionary) -> Texture2D:
+	if obj.is_empty():
+		return get_object_icon("coal", "safe")
+	var oid: String = String(obj.get("id", ""))
+	var key: String = "art_" + oid
+	if _cache.has(key):
+		return _cache[key]
+	if oid != "":
+		var path: String = "res://assets/art/items/" + oid + ".png"
+		if ResourceLoader.exists(path):
+			var tex := load(path) as Texture2D
+			if tex != null:
+				_cache[key] = tex
+				return tex
+	var fb: Texture2D = get_object_icon(String(obj.get("icon", "coal")), String(obj.get("rarity", "safe")))
+	_cache[key] = fb
+	return fb
+
+static func get_intern_hand_texture() -> Texture2D:
+	var key: String = "helper_intern_hand"
+	if _cache.has(key):
+		return _cache[key]
+	var p: String = "res://assets/art/helpers/intern_hand.png"
+	if ResourceLoader.exists(p):
+		var tex := load(p) as Texture2D
+		if tex != null:
+			_cache[key] = tex
+			return tex
+	return null
+
 static func get_object_icon(icon_id: String, rarity: String) -> ImageTexture:
 	var key := "obj_%s_%s" % [icon_id, rarity]
 	if _cache.has(key):
@@ -208,10 +238,17 @@ static func get_silhouette(icon_id: String, rarity: String) -> ImageTexture:
 	_cache[key] = tex
 	return tex
 
-static func get_beetle_frame(frame: int) -> ImageTexture:
-	var key := "beetle_%d" % frame
+static func get_beetle_frame(frame: int) -> Texture2D:
+	var fidx: int = clampi(frame, 0, 1)
+	var key: String = "beetle_tex_%d" % fidx
 	if _cache.has(key):
 		return _cache[key]
+	var p: String = "res://assets/art/helpers/beetle_%d.png" % fidx
+	if ResourceLoader.exists(p):
+		var t := load(p) as Texture2D
+		if t != null:
+			_cache[key] = t
+			return t
 	var img := Image.create_empty(12, 10, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	_fill_rect(img, 3, 3, 6, 4, Palette.CONCRETE_LT)
@@ -226,10 +263,17 @@ static func get_beetle_frame(frame: int) -> ImageTexture:
 	_cache[key] = tex
 	return tex
 
-static func get_drone_frame(frame: int) -> ImageTexture:
-	var key := "drone_%d" % frame
+static func get_drone_frame(frame: int) -> Texture2D:
+	var fidx: int = clampi(frame, 0, 1)
+	var key: String = "drone_tex_%d" % fidx
 	if _cache.has(key):
 		return _cache[key]
+	var p: String = "res://assets/art/helpers/drone_%d.png" % fidx
+	if ResourceLoader.exists(p):
+		var t := load(p) as Texture2D
+		if t != null:
+			_cache[key] = t
+			return t
 	var img := Image.create_empty(14, 12, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	_fill_rect(img, 3, 4, 8, 5, Palette.MAT_LT)

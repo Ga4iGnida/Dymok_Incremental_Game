@@ -1,35 +1,35 @@
 class_name MaskCanvas
 extends Control
 
-signal mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool)
+signal mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool, safe_cashout_mult: float)
 signal debris_emitted(global_pos: Vector2, col: Color, count: int)
 signal seal_popped(global_pos: Vector2)
 signal progress_changed(pct: float)
+signal scratcher_choice_ready
+signal latch_released(side: String)
 
 const GRID_W := 80
 const GRID_H := 52
 const CELL_PX := 6 # 80*6 = 480, 52*6 = 312
-
-const HERO_ITEM_ART := {
-	"coal": "res://assets/art/items/coal.png",
-	"receipt": "res://assets/art/items/receipt.png",
-	"pod": "res://assets/art/items/pod.png",
-	"crate001": "res://assets/art/items/crate001.png",
-}
+const TEX_W := GRID_W * CELL_PX
+const TEX_H := GRID_H * CELL_PX
 
 var tier: int = 0
 var hp: PackedByteArray = PackedByteArray()
 var max_hp: PackedByteArray = PackedByteArray()
-var base_cols: PackedColorArray = PackedColorArray()
 var total_cells: int = GRID_W * GRID_H
 var cleared_cells: int = 0
 var seal_center: Vector2i = Vector2i(GRID_W / 2, GRID_H / 2)
 var seal_radius: int = 7
 var seal_hp: int = 2
+var seal_max_hp: int = 2
 var seal_broken: bool = false
 var is_golden: bool = false
 var match3_row: Array = []
 var is_match3_win: bool = false
+var scratcher_choice_emitted: bool = false
+var latch_left_open: bool = false
+var latch_right_open: bool = false
 var is_open: bool = false
 var open_anim: float = 0.0
 var preview_obj: Dictionary = {}
@@ -39,39 +39,66 @@ var _is_scratching: bool = false
 var _last_grid: Vector2 = Vector2(-1, -1)
 var _key_peel_angle: float = 0.0
 var _key_peel_cd: float = 0.0
-var _mask_img: Image
-var _mask_tex: ImageTexture
+var _wrap_base_img: Image = null
+var _wrap_img: Image = null
+var _wrap_tex: ImageTexture = null
+var _inner_tex: Texture2D = null
 var _dirty: bool = false
 var _rng := RandomNumberGenerator.new()
 var _hit_cooldown: PackedFloat32Array = PackedFloat32Array()
-static var _hero_tex_cache: Dictionary = {}
+
+static var _wrap_img_cache: Dictionary = {}
+static var _inner_tex_cache: Dictionary = {}
+static var _sym_tex_cache: Dictionary = {}
 
 func _ready() -> void:
 	_rng.randomize()
-	custom_minimum_size = Vector2(GRID_W * CELL_PX, GRID_H * CELL_PX)
+	custom_minimum_size = Vector2(TEX_W, TEX_H)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_mask_img = Image.create_empty(GRID_W, GRID_H, false, Image.FORMAT_RGBA8)
-	_mask_tex = ImageTexture.create_from_image(_mask_img)
 	_hit_cooldown.resize(total_cells)
 	spawn_parcel(0)
 
-static func _load_preview_texture(obj: Dictionary) -> Texture2D:
-	if obj.is_empty():
-		return null
-	var icon_id: String = String(obj.get("icon", "coal"))
-	var oid: String = String(obj.get("id", ""))
-	var hero_key: String = "crate001" if oid == "dym_001" else icon_id
-	if HERO_ITEM_ART.has(hero_key):
-		if not _hero_tex_cache.has(hero_key):
-			var p: String = String(HERO_ITEM_ART[hero_key])
-			if ResourceLoader.exists(p):
-				_hero_tex_cache[hero_key] = load(p) as Texture2D
-		if _hero_tex_cache.has(hero_key) and _hero_tex_cache[hero_key] != null:
-			return _hero_tex_cache[hero_key]
-	return PixelArt.get_object_icon(icon_id, String(obj.get("rarity", "safe")))
+static func _get_wrap_image(t: int) -> Image:
+	if _wrap_img_cache.has(t):
+		return _wrap_img_cache[t]
+	var p: String = "res://assets/art/parcels/p%d_wrap.png" % t
+	if ResourceLoader.exists(p):
+		var tex := load(p) as Texture2D
+		if tex != null:
+			var img: Image = tex.get_image()
+			if img != null and not img.is_empty():
+				img.convert(Image.FORMAT_RGBA8)
+				_wrap_img_cache[t] = img
+				return img
+	var fallback := Image.create_empty(TEX_W, TEX_H, false, Image.FORMAT_RGBA8)
+	fallback.fill(Color("#C9BC9E"))
+	_wrap_img_cache[t] = fallback
+	return fallback
+
+static func _get_inner_tex(t: int) -> Texture2D:
+	if _inner_tex_cache.has(t):
+		return _inner_tex_cache[t]
+	var p: String = "res://assets/art/parcels/p%d_inner.png" % t
+	if ResourceLoader.exists(p):
+		var tex := load(p) as Texture2D
+		if tex != null:
+			_inner_tex_cache[t] = tex
+			return tex
+	return null
+
+static func _get_sym_tex(idx: int) -> Texture2D:
+	if _sym_tex_cache.has(idx):
+		return _sym_tex_cache[idx]
+	var p: String = "res://assets/art/slot_syms/sym_%d.png" % idx
+	if ResourceLoader.exists(p):
+		var tex := load(p) as Texture2D
+		if tex != null:
+			_sym_tex_cache[idx] = tex
+			return tex
+	return null
 
 func get_open_threshold() -> float:
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
@@ -89,94 +116,54 @@ func spawn_parcel(new_tier: int) -> void:
 	_key_peel_angle = 0.0
 	_key_peel_cd = 0.0
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
-	# Pre-roll parcel identity so the REAL object sits under the scratch mask (A3 + S4)
 	var pre: Dictionary = GameState.ensure_current_parcel(tier)
 	preview_obj = DataRegistry.get_object_def(String(pre.get("obj_id", "")))
-	preview_tex = _load_preview_texture(preview_obj)
+	preview_tex = PixelArt.get_object_art(preview_obj)
 	is_golden = bool(pre.get("is_golden", false))
 	match3_row = (pre.get("match3_row", []) as Array).duplicate()
 	is_match3_win = bool(pre.get("is_match3_win", false))
+	scratcher_choice_emitted = false
+	latch_left_open = false
+	latch_right_open = false
 
 	hp.resize(total_cells)
 	max_hp.resize(total_cells)
-	base_cols.resize(total_cells)
 	_hit_cooldown.fill(0.0)
 	cleared_cells = 0
 	is_open = false
 	open_anim = 0.0
 	seal_broken = false
 	seal_radius = int(pdef.get("seal_radius", 7))
-	seal_hp = maxi(1, int(pdef["hp"]))
+	seal_max_hp = maxi(1, int(pdef["hp"]) * 2 if tier == 2 else int(pdef["hp"]))
+	seal_hp = seal_max_hp
 	seal_center = Vector2i(
 		clampi(int(pre.get("seal_x", 40)), 22, GRID_W - 22),
-		clampi(int(pre.get("seal_y", 26)), 16, GRID_H - 16)
+		clampi(int(pre.get("seal_y", 23 if tier == 0 else 26)), 16, GRID_H - 16)
 	)
-	var c_dk := Color(String(pdef["col_dk"]))
-	var c_mid := Color(String(pdef["col_mid"]))
-	var c_lt := Color(String(pdef["col_lt"]))
-	var c_seal: Color = Palette.GOLD if is_golden else Color(String(pdef["seal_col"]))
 	var base_h: int = int(pdef["hp"])
+	hp.fill(base_h)
+	max_hp.fill(base_h)
 
-	for y in range(GRID_H):
-		for x in range(GRID_W):
-			var idx: int = y * GRID_W + x
-			var h: int = base_h
-			var col: Color = c_mid
-			if tier == 0:
-				if y == int(abs(x - GRID_W * 0.5) * 0.45) + 4 or y == int(abs(x - GRID_W * 0.5) * 0.45) + 5:
-					col = c_dk
-				elif y >= 24 and y <= 27:
-					col = Palette.NICOTINE
-				elif (x + y) % 11 == 0:
-					col = c_lt
-			elif tier == 1:
-				if ((x + y) / 4) % 3 == 0:
-					col = c_lt
-				elif ((x + y) / 4) % 3 == 2:
-					col = c_dk
-			elif tier == 2:
-				if abs(x - GRID_W / 2) <= 1 or abs(y - GRID_H / 2) <= 1:
-					col = Palette.NICOTINE_LT
-					h = base_h + 1
-				elif x % 8 == 0 or y % 8 == 0:
-					col = c_dk
-				elif (x + y) % 9 == 0:
-					col = c_lt
-			elif tier == 3:
-				if y % 6 == 0 or y % 6 == 1:
-					col = c_dk
-				elif y % 6 == 2:
-					col = c_lt
-				if x < 4 or x >= GRID_W - 4:
-					col = Palette.STEEL_LT
-					h = base_h + 1
-			elif tier == 4:
-				if (y >= 8 and y <= 14) or (y >= 21 and y <= 27) or (y >= 34 and y <= 40):
-					col = Palette.INK
-					h = base_h + 1
-				elif (x + y * 2) % 7 == 0:
-					col = c_lt
-			else:
-				if x % 16 == 0 or y % 13 == 0:
-					col = Palette.CYAN_DK
-					h = base_h + 1
-				elif (x < 6 or x >= GRID_W - 6) and (y < 6 or y >= GRID_H - 6):
-					col = Palette.GOLD_DK
-					h = base_h + 1
-				elif (x + y) % 10 == 0:
-					col = c_lt
-			var dist: float = Vector2(x - seal_center.x, y - seal_center.y).length()
-			if dist <= seal_radius:
-				col = c_seal.darkened(0.28) if dist > seal_radius - 2.0 else c_seal
-				if dist < 2.2:
-					col = Palette.WHITE
-			if x == 0 or y == 0 or x == GRID_W - 1 or y == GRID_H - 1:
-				col = Palette.INK
-			hp[idx] = h
-			max_hp[idx] = h
-			base_cols[idx] = col
-	_rebuild_image()
+	_wrap_base_img = _get_wrap_image(tier)
+	_wrap_img = _wrap_base_img.duplicate() as Image
+	if _wrap_tex == null:
+		_wrap_tex = ImageTexture.create_from_image(_wrap_img)
+	else:
+		_wrap_tex.update(_wrap_img)
+	_inner_tex = _get_inner_tex(tier)
 	progress_changed.emit(0.0)
+	queue_redraw()
+
+func cashout_scratcher_safe() -> void:
+	if tier != 1 or is_open:
+		return
+	is_open = true
+	cleared_cells = total_cells
+	hp.fill(0)
+	_wrap_img.fill(Color(0, 0, 0, 0))
+	_wrap_tex.update(_wrap_img)
+	progress_changed.emit(1.0)
+	mask_opened.emit(tier, seal_broken, false, is_golden, 1.35)
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -191,11 +178,10 @@ func _process(delta: float) -> void:
 		open_anim = minf(1.0, open_anim + delta * 3.2)
 		queue_redraw()
 	elif _dirty:
-		_rebuild_image()
+		_wrap_tex.update(_wrap_img)
 		_dirty = false
 		queue_redraw()
 
-# Accessible keyboard / one-button peel (U2) — exact same power, threshold & reward as mouse drag
 func keyboard_scratch_step(dt: float) -> void:
 	if is_open or not GameState.in_game or GameState.is_paused():
 		return
@@ -239,7 +225,6 @@ func _gui_input(event: InputEvent) -> void:
 			_is_scratching = true
 			var gp: Vector2 = _to_grid(mm.position)
 			if _last_grid.x < 0.0:
-				# Clean re-entry after leaving parcel: start new stroke without slashing across (U3)
 				_last_grid = gp
 			_scratch_line(_last_grid, gp, GameState.get_scratch_radius() / CELL_PX * 1.45, GameState.get_scratch_power())
 			_last_grid = gp
@@ -251,7 +236,6 @@ func _gui_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		_hover_pos = Vector2(-100, -100)
-		# Only break the stroke segment, not the hold state (U3)
 		_last_grid = Vector2(-1, -1)
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_is_scratching = false
@@ -267,6 +251,31 @@ func _scratch_line(a: Vector2, b: Vector2, r_cells: float, power: int) -> void:
 		var p: Vector2 = a.lerp(b, float(i) / float(steps))
 		scratch_circle(p.x, p.y, r_cells, power)
 
+func _carve_cell(gx: int, gy: int, cleared: bool) -> void:
+	var px0: int = gx * CELL_PX
+	var py0: int = gy * CELL_PX
+	var edge_lip: Color = Color(0.92, 0.86, 0.74, 0.92) if tier in [0, 2] else Color(0.76, 0.84, 0.88, 0.92)
+	for dy in range(CELL_PX):
+		for dx in range(CELL_PX):
+			var px: int = px0 + dx
+			var py: int = py0 + dy
+			if px < 0 or py < 0 or px >= TEX_W or py >= TEX_H:
+				continue
+			if cleared:
+				# Crisp paper/foil tear lip at cell boundary
+				var is_border: bool = (dx == 0 and gx > 0 and hp[gy * GRID_W + (gx - 1)] > 0) \
+					or (dx == CELL_PX - 1 and gx < GRID_W - 1 and hp[gy * GRID_W + (gx + 1)] > 0) \
+					or (dy == 0 and gy > 0 and hp[(gy - 1) * GRID_W + gx] > 0) \
+					or (dy == CELL_PX - 1 and gy < GRID_H - 1 and hp[(gy + 1) * GRID_W + gx] > 0)
+				_wrap_img.set_pixel(px, py, edge_lip if is_border else Color(0, 0, 0, 0))
+			else:
+				# Damaged fiber streak
+				var c: Color = _wrap_base_img.get_pixel(px, py)
+				if (dx + dy) % 2 == 0:
+					_wrap_img.set_pixel(px, py, c.darkened(0.28))
+				else:
+					_wrap_img.set_pixel(px, py, c.lightened(0.14))
+
 func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helper: bool = false) -> int:
 	if is_open:
 		return 0
@@ -277,7 +286,6 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 	var dmg: int = 0
 	var hit_seal: bool = false
 	var r2: float = r_cells * r_cells
-	var sample_col: Color = Palette.PAPER
 	for y in range(min_y, max_y + 1):
 		for x in range(min_x, max_x + 1):
 			var dx: float = float(x) - gx
@@ -292,29 +300,51 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 			_hit_cooldown[idx] = 0.075
 			var new_hp: int = maxi(0, int(hp[idx]) - power)
 			hp[idx] = new_hp
-			sample_col = base_cols[idx]
 			dmg += 1
 			if not seal_broken and Vector2(x - seal_center.x, y - seal_center.y).length() <= seal_radius:
 				hit_seal = true
 			if new_hp == 0:
 				cleared_cells += 1
+				_carve_cell(x, y, true)
+			else:
+				_carve_cell(x, y, false)
 	if dmg > 0:
 		_dirty = true
 		var pdef: Dictionary = DataRegistry.get_parcel(tier)
 		var gpos: Vector2 = global_position + Vector2(gx * CELL_PX, gy * CELL_PX)
-		debris_emitted.emit(gpos, sample_col, clampi(dmg / 3 + 1, 1, 6))
+		debris_emitted.emit(gpos, Color(String(pdef["col_lt"])), clampi(dmg / 4 + 1, 1, 5))
 		if not from_helper:
-			GameState.bump_combo(0.008 * minf(dmg, 8))
+			# G2: Normalize combo bump so fast mouse polling doesn't explode combo
+			GameState.bump_combo(0.015 * minf(float(dmg) / 6.0, 1.5))
 			AudioSynth.play_scratch(int(pdef["material"]), GameState.combo)
 		if hit_seal and not seal_broken:
-			seal_hp -= 1
+			# G1: Seal damage scales with actual scratch power!
+			seal_hp -= maxi(1, power)
 			if seal_hp <= 0:
 				_break_seal()
+		# P6 dual brass latches release KRSK pressure (-12 pts each!)
+		if tier == 5:
+			if not latch_left_open and gx >= 14 and gx <= 24 and gy >= 20 and gy <= 32:
+				latch_left_open = true
+				_trigger_latch("left")
+			if not latch_right_open and gx >= 56 and gx <= 66 and gy >= 20 and gy <= 32:
+				latch_right_open = true
+				_trigger_latch("right")
+		# P2 scratcher: once ~45% peeled, offer Safe Cashout vs Risk 3rd Window
 		var eff_pct: float = get_effective_progress()
+		if tier == 1 and not scratcher_choice_emitted and eff_pct >= 0.45 and eff_pct < 0.96:
+			scratcher_choice_emitted = true
+			scratcher_choice_ready.emit()
 		progress_changed.emit(eff_pct)
 		if eff_pct >= 1.0:
 			force_open()
 	return dmg
+
+func _trigger_latch(side: String) -> void:
+	if GameState.is_krsk_unlocked():
+		GameState.data["krsk_pressure"] = maxf(0.0, float(GameState.data["krsk_pressure"]) - 12.0)
+	AudioSynth.play("stamp", 1.25, -4.0)
+	latch_released.emit(side)
 
 func break_seal_by_helper() -> void:
 	if not is_open and not seal_broken:
@@ -338,10 +368,11 @@ func _break_seal() -> void:
 				if hp[idx] > 0:
 					hp[idx] = 0
 					cleared_cells += 1
+					_carve_cell(x, y, true)
 	_dirty = true
 	var gpos: Vector2 = global_position + Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
-	debris_emitted.emit(gpos, Color(String(pdef["seal_col"])), 18)
+	debris_emitted.emit(gpos, Color(String(pdef["seal_col"])), 16)
 	seal_popped.emit(gpos)
 	GameState.bump_combo(0.28)
 	GameState.screen_fx.emit(4.5, Color(String(pdef["seal_col"])))
@@ -362,7 +393,6 @@ func find_uncleared_cell() -> Vector2:
 				return Vector2(x, y)
 	return Vector2(GRID_W * 0.5, GRID_H * 0.5)
 
-# Keep helper beetles out of the central seal/gesture target zone (A5)
 func find_uncleared_cell_outside_seal() -> Vector2:
 	var excl_r: float = float(seal_radius) + 7.0
 	for _attempt in range(28):
@@ -379,104 +409,97 @@ func force_open() -> void:
 	is_open = true
 	cleared_cells = total_cells
 	hp.fill(0)
-	_rebuild_image()
+	_wrap_img.fill(Color(0, 0, 0, 0))
+	_wrap_tex.update(_wrap_img)
 	progress_changed.emit(1.0)
-	mask_opened.emit(tier, seal_broken, is_match3_win, is_golden)
+	mask_opened.emit(tier, seal_broken, is_match3_win, is_golden, 0.0)
 	queue_redraw()
 
-func _rebuild_image() -> void:
-	for y in range(GRID_H):
-		for x in range(GRID_W):
-			var idx: int = y * GRID_W + x
-			var h: int = int(hp[idx])
-			if h == 0:
-				_mask_img.set_pixel(x, y, Color(0, 0, 0, 0))
-				continue
-			var col: Color = base_cols[idx]
-			var mh: int = maxi(1, int(max_hp[idx]))
-			if h < mh:
-				# Visible fiber/tear scratches rather than flat uniform darkening (U3)
-				var streak: bool = ((x + y * 2) % 3 == 0) or ((x * 3 - y) % 5 == 0)
-				col = col.lightened(0.18) if streak else col.darkened(0.32)
-			var edge: bool = false
-			if (x > 0 and hp[idx - 1] == 0) or (x < GRID_W - 1 and hp[idx + 1] == 0) \
-				or (y > 0 and hp[idx - GRID_W] == 0) or (y < GRID_H - 1 and hp[idx + GRID_W] == 0):
-				edge = true
-			if edge:
-				col = Palette.INK
-			_mask_img.set_pixel(x, y, col)
-	_mask_tex.update(_mask_img)
-
 func _draw() -> void:
-	var w: float = float(GRID_W * CELL_PX)
-	var h: float = float(GRID_H * CELL_PX)
+	var w: float = float(TEX_W)
+	var h: float = float(TEX_H)
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
-	var thickness: float = 10.0 + float(tier) * 2.5
+	var thickness: float = 8.0 + float(tier) * 2.0
 
-	# 2.5D grounded shadow & cardboard/metal thickness
-	draw_rect(Rect2(14, 14 + thickness * 0.6, w, h), Color(0.01, 0.02, 0.03, 0.68))
-	draw_rect(Rect2(0, h, w, thickness), Color(String(pdef["col_dk"])).darkened(0.35))
+	# Grounded contact shadow & 2.5D side bevel thickness
+	draw_rect(Rect2(12, 12 + thickness * 0.5, w, h), Color(0.01, 0.02, 0.03, 0.62))
+	draw_rect(Rect2(0, h, w, thickness), Color(String(pdef["col_dk"])).darkened(0.38))
 	draw_rect(Rect2(0, h + thickness - 2, w, 2), Palette.INK)
-	draw_rect(Rect2(w - 2, h, 2, thickness), Palette.INK)
-	draw_rect(Rect2(0, h, 2, thickness), Palette.INK)
-	draw_rect(Rect2(w, 6, 8, h + thickness - 6), Color(String(pdef["col_dk"])).darkened(0.45))
+	draw_rect(Rect2(w, 6, 8, h + thickness - 6), Color(String(pdef["col_dk"])).darkened(0.48))
 	draw_rect(Rect2(w + 6, 6, 2, h + thickness - 6), Palette.INK)
 
-	# --- Real object reveal layer underneath the scratch mask (A3) ---
+	# --- Cohesive inner liner + REAL pre-rolled object art (A3) ---
 	var r_str: String = String(preview_obj.get("rarity", "safe"))
 	var r_col: Color = Palette.RARITY_COLOR.get(r_str, Palette.TOXIC)
-	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
-	draw_rect(Rect2(8, 8, w - 16, h - 16), Color("#151C25"))
-	draw_rect(Rect2(8, 8, w - 16, h - 16), r_col.darkened(0.25), false, 3.0)
-	# Subtle packing foam grid
-	for i in range(6):
-		draw_rect(Rect2(20, 26.0 + i * 44.0, w - 40, 1), Color(0.35, 0.42, 0.50, 0.16))
+	if _inner_tex != null:
+		draw_texture_rect(_inner_tex, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
 
 	if not match3_row.is_empty():
-		var syms: Array = ["₮", "♦", "7"]
-		var scols: Array = [Palette.GOLD, Palette.TOXIC, Palette.CYAN]
-		var font: Font = Palette.get_title_font()
 		for i in range(3):
-			var bx: float = 72.0 + i * 116.0
-			var by: float = 98.0
+			var bx: float = 68.0 + i * 128.0
+			var by: float = 92.0
 			var s_idx: int = int(match3_row[i])
-			draw_rect(Rect2(bx, by, 96, 108), Palette.INK)
-			draw_rect(Rect2(bx + 3, by + 3, 90, 102), scols[s_idx].darkened(0.65))
-			draw_rect(Rect2(bx + 3, by + 3, 90, 102), scols[s_idx], false, 3.0)
-			draw_string(font, Vector2(bx + 24, by + 72), String(syms[s_idx]), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, scols[s_idx])
+			draw_rect(Rect2(bx, by, 104, 138), Color(0.06, 0.08, 0.12, 0.92))
+			draw_rect(Rect2(bx, by, 104, 138), Palette.GOLD, false, 2.0)
+			var st: Texture2D = _get_sym_tex(s_idx)
+			if st != null:
+				draw_texture_rect(st, Rect2(bx + 8, by + 24, 88, 88), false)
 	else:
-		# Large centered real item artwork emerging right as the player tears the wrap!
 		var font_t: Font = Palette.get_title_font()
 		var ui_f: Font = Palette.get_ui_font()
 		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
 		draw_string(font_t, Vector2(24, 38), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, r_col)
 		if preview_tex != null:
-			var box_sz: float = 196.0
+			var box_sz: float = 188.0
 			var bx: float = (w - box_sz) * 0.5
 			var by: float = (h - box_sz) * 0.5 - 4.0
-			draw_rect(Rect2(bx - 6, by - 6, box_sz + 12, box_sz + 12), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(bx - 6, by - 6, box_sz + 12, box_sz + 12), Color(0, 0, 0, 0.52))
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)
 			draw_rect(Rect2(bx - 2, by - 2, box_sz + 4, box_sz + 4), r_col, false, 2.0)
 		var name_txt: String = Loc.pick(String(preview_obj.get("name_ru", "")), String(preview_obj.get("name_en", "")))
 		draw_string(ui_f, Vector2(24, h - 22), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 48, 16, Palette.WHITE)
 
-	# Tearable pixel mask over the real object
-	draw_texture_rect(_mask_tex, Rect2(0, 0, w, h), false)
+	# --- High-resolution illustrated wrap layer with alpha holes (A3) ---
+	if _wrap_tex != null:
+		draw_texture_rect(_wrap_tex, Rect2(0, 0, w, h), false)
 
-	# Crisp seal glyph & gesture cue ring on first parcel
-	if not seal_broken and not is_open:
+	# Wax seal emblem & crack stages (P0/P2/P3/P4/P5)
+	if not seal_broken and not is_open and tier != 1:
 		var sp: Vector2 = Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
-		var f: Font = Palette.get_ui_font()
+		var s_col: Color = Palette.GOLD if is_golden else Color(String(pdef["seal_col"]))
+		var sr: float = float(seal_radius) * CELL_PX * 0.78
 		if int(GameState.data.get("opened_count", 0)) == 0 and not GameState.is_reduced_motion():
 			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-			draw_arc(sp, seal_radius * CELL_PX + 10.0 + pulse * 8.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.72), 3.0)
-		draw_string(f, sp + Vector2(-24, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
+			draw_arc(sp, sr + 10.0 + pulse * 8.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.75), 3.0)
+		# Crisp wax badge drawn over seal center
+		draw_circle(sp + Vector2(2, 3), sr, Color(0.05, 0.03, 0.03, 0.45))
+		draw_circle(sp, sr, s_col.darkened(0.32))
+		draw_circle(sp, sr - 3.0, s_col)
+		draw_arc(sp, sr - 6.0, 0.0, TAU, 20, s_col.lightened(0.28), 2.0)
+		# Crack overlay proportional to seal damage (G1!)
+		if seal_hp < seal_max_hp:
+			draw_line(sp + Vector2(-sr * 0.5, -sr * 0.4), sp + Vector2(sr * 0.4, sr * 0.5), Palette.INK, 3.0)
+			draw_line(sp + Vector2(0, -sr * 0.5), sp + Vector2(-sr * 0.3, sr * 0.4), Palette.INK, 2.0)
+		draw_string(Palette.get_ui_font(), sp + Vector2(-20, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_CENTER, 40, 13, Palette.INK)
 
-	draw_rect(Rect2(0, 0, w, h), Palette.GOLD if is_golden else Palette.INK, false, 4.0 if is_golden else 3.0)
+	# P6 dual brass latch indicators
+	if tier == 5 and not is_open:
+		var l_col: Color = Palette.TOXIC if latch_left_open else Palette.GOLD
+		var r_col2: Color = Palette.TOXIC if latch_right_open else Palette.GOLD
+		draw_rect(Rect2(94, 128, 32, 56), l_col, false, 3.0)
+		draw_rect(Rect2(354, 128, 32, 56), r_col2, false, 3.0)
+
+	# Distinct golden parcel corner brackets (clearly different from red-striped dangerous gold receipt, G1!)
+	if is_golden:
+		draw_rect(Rect2(0, 0, w, h), Palette.GOLD, false, 4.0)
+		for pt in [Vector2(4, 4), Vector2(w - 20, 4), Vector2(4, h - 20), Vector2(w - 20, h - 20)]:
+			draw_rect(Rect2(pt, Vector2(16, 16)), Palette.GOLD)
 
 	if is_open and open_anim < 0.35 and not GameState.is_reduced_motion():
 		var a: float = (0.35 - open_anim) / 0.35
-		draw_rect(Rect2(0, 0, w, h), Color(1, 1, 1, a * 0.75))
+		draw_rect(Rect2(0, 0, w, h), Color(1, 1, 1, a * 0.65))
 
 	if not is_open and _hover_pos.x >= 0.0 and _hover_pos.y >= 0.0:
 		var r_px: float = GameState.get_scratch_radius() * 1.45

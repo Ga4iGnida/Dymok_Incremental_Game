@@ -17,7 +17,7 @@ var _particles: Array = []
 var _popups: Array = []
 var _smoke_puffs: Array = []
 var _dust: Array = []
-var _receipts: Array = [] # Last 3 duplicate receipts (non-blocking strip, U4)
+var _receipts: Array = []
 var _receipt_lbl: Label
 var _parallax: Vector2 = Vector2.ZERO
 var _result_panel: PanelContainer
@@ -36,13 +36,20 @@ var _tier_next: Button
 var _pct_bar: ProgressBar
 var _pct_lbl: Label
 var _combo_lbl: Label
+var _combo_bar: ProgressBar
 var _peel_btn: Button
 var _stamp_btn: Button
+var _crew_btn: Button
+var _protocol_btn: Button
 var _vault_btn: Button
+var _loto_bar: HBoxContainer
+var _loto_cashout_btn: Button
+var _loto_risk_btn: Button
 var _hint_lbl: Label
 var _audit_lbl: Label
 var _directive_lbl: Label
 var _directive_bg: ColorRect
+var _sel_panel: PanelContainer
 var _last_mouse: Vector2 = Vector2.ZERO
 var _t: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -66,16 +73,16 @@ func _ready() -> void:
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
 	GameState.parcel_opened.connect(_on_parcel_opened)
+	GameState.auto_dup_logged.connect(_push_receipt_line)
 	GameState.audit_started.connect(_on_audit_started)
 	GameState.run_replaced.connect(_reset_run_view)
 	_refresh()
 
 func _build_scene() -> void:
-	# Subtle dark backing behind directive band for legibility over the brass lamp
 	_directive_bg = ColorRect.new()
 	_directive_bg.position = Vector2(310, 62)
 	_directive_bg.size = Vector2(580, 32)
-	_directive_bg.color = Color(0.03, 0.04, 0.07, 0.78)
+	_directive_bg.color = Color(0.03, 0.04, 0.07, 0.80)
 	_directive_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_directive_bg)
 
@@ -96,10 +103,9 @@ func _build_scene() -> void:
 	Palette.style_label(_audit_lbl, Palette.RED_LT, 13, true)
 	add_child(_audit_lbl)
 
-	# Calibrated progress bar (0% -> 100% of actual open threshold, U3)
 	_pct_bar = ProgressBar.new()
 	_pct_bar.position = Vector2(360, 166)
-	_pct_bar.size = Vector2(366, 16)
+	_pct_bar.size = Vector2(308, 16)
 	_pct_bar.min_value = 0.0
 	_pct_bar.max_value = 100.0
 	_pct_bar.show_percentage = false
@@ -114,20 +120,35 @@ func _build_scene() -> void:
 	add_child(_pct_bar)
 
 	_pct_lbl = Label.new()
-	_pct_lbl.position = Vector2(732, 162)
-	_pct_lbl.size = Vector2(50, 22)
+	_pct_lbl.position = Vector2(674, 162)
+	_pct_lbl.size = Vector2(46, 22)
 	Palette.style_label(_pct_lbl, Palette.TOXIC, 13, false)
 	_pct_lbl.text = "0%"
 	add_child(_pct_lbl)
 
 	_combo_lbl = Label.new()
-	_combo_lbl.position = Vector2(782, 162)
-	_combo_lbl.size = Vector2(58, 22)
+	_combo_lbl.position = Vector2(722, 162)
+	_combo_lbl.size = Vector2(56, 22)
 	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	Palette.style_label(_combo_lbl, Palette.GOLD, 14, true)
+	Palette.style_label(_combo_lbl, Palette.GOLD, 13, true)
 	add_child(_combo_lbl)
 
-	# Parcel centered cleanly over the illustrated cutting mat
+	# Combo decay timer bar (G2!)
+	_combo_bar = ProgressBar.new()
+	_combo_bar.position = Vector2(782, 168)
+	_combo_bar.size = Vector2(58, 10)
+	_combo_bar.min_value = 0.0
+	_combo_bar.max_value = 100.0
+	_combo_bar.show_percentage = false
+	var cbg := StyleBoxFlat.new()
+	cbg.bg_color = Palette.BG_DEEP
+	var cfg := StyleBoxFlat.new()
+	cfg.bg_color = Palette.GOLD
+	_combo_bar.add_theme_stylebox_override("background", cbg)
+	_combo_bar.add_theme_stylebox_override("fill", cfg)
+	_combo_bar.visible = false
+	add_child(_combo_bar)
+
 	mask = MaskCanvas.new()
 	mask.position = Vector2(360, 198)
 	mask.mask_opened.connect(_handle_mask_opened)
@@ -141,9 +162,15 @@ func _build_scene() -> void:
 		if _pct_lbl != null:
 			_pct_lbl.text = "%d%%" % int(round(pct * 100.0))
 	)
+	mask.scratcher_choice_ready.connect(func():
+		if _loto_bar != null and mask.tier == 1:
+			_loto_bar.visible = true
+	)
+	mask.latch_released.connect(func(_side):
+		_add_popup(Vector2(600, 196), Loc.t("desk_latch_released"), Palette.CYAN)
+	)
 	add_child(mask)
 
-	# Shredder resting cleanly below the vape bottle shelf on the right counter
 	shredder = ShredderStation.new()
 	shredder.position = Vector2(952, 206)
 	shredder.ash_popped.connect(func(gp, amt):
@@ -151,7 +178,6 @@ func _build_scene() -> void:
 	)
 	add_child(shredder)
 
-	# Helpers (beetles excluded from central seal zone)
 	helpers = DeskHelpers.new()
 	helpers.mask = mask
 	helpers.helper_chomped.connect(func(gp, col): _spawn_debris(gp, col, 2))
@@ -161,7 +187,30 @@ func _build_scene() -> void:
 	)
 	add_child(helpers)
 
-	# Accessible one-button / keyboard Peel button below parcel (U2)
+	# P2 Scratcher safe cashout vs risk 3rd window choice (G1)
+	_loto_bar = HBoxContainer.new()
+	_loto_bar.position = Vector2(390, 520)
+	_loto_bar.size = Vector2(420, 34)
+	_loto_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_loto_bar.add_theme_constant_override("separation", 12)
+	_loto_bar.visible = false
+	add_child(_loto_bar)
+
+	_loto_cashout_btn = Button.new()
+	_loto_cashout_btn.custom_minimum_size = Vector2(190, 34)
+	Palette.style_button(_loto_cashout_btn, Palette.TOXIC_DK, Palette.GOLD, Palette.WHITE, 12)
+	_loto_cashout_btn.pressed.connect(func():
+		_loto_bar.visible = false
+		mask.cashout_scratcher_safe()
+	)
+	_loto_bar.add_child(_loto_cashout_btn)
+
+	_loto_risk_btn = Button.new()
+	_loto_risk_btn.custom_minimum_size = Vector2(190, 34)
+	Palette.style_button(_loto_risk_btn, Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12)
+	_loto_risk_btn.pressed.connect(func(): _loto_bar.visible = false)
+	_loto_bar.add_child(_loto_risk_btn)
+
 	_peel_btn = Button.new()
 	_peel_btn.position = Vector2(468, 528)
 	_peel_btn.size = Vector2(264, 34)
@@ -175,26 +224,24 @@ func _build_scene() -> void:
 	Palette.style_label(_hint_lbl, Palette.PAPER_LT, 13)
 	add_child(_hint_lbl)
 
-	# Non-blocking duplicate receipt strip (last 3 lines, U4)
 	_receipt_lbl = Label.new()
-	_receipt_lbl.position = Vector2(320, 602)
-	_receipt_lbl.size = Vector2(560, 74)
+	_receipt_lbl.position = Vector2(320, 600)
+	_receipt_lbl.size = Vector2(560, 72)
 	_receipt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_receipt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_receipt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Palette.style_label(_receipt_lbl, Palette.NICOTINE_LT, 12)
 	add_child(_receipt_lbl)
 
-	# Left column: compact batch selector + stamp + Crate #001
-	var sel_panel := PanelContainer.new()
-	sel_panel.position = Vector2(36, 174)
-	sel_panel.size = Vector2(280, 96)
-	sel_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.06, 0.08, 0.12, 0.88), Palette.STEEL_LT, 8, 4))
-	add_child(sel_panel)
+	_sel_panel = PanelContainer.new()
+	_sel_panel.position = Vector2(36, 174)
+	_sel_panel.size = Vector2(280, 96)
+	_sel_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.06, 0.08, 0.12, 0.88), Palette.STEEL_LT, 8, 4))
+	add_child(_sel_panel)
 
 	var sel_v := VBoxContainer.new()
 	sel_v.add_theme_constant_override("separation", 4)
-	sel_panel.add_child(sel_v)
+	_sel_panel.add_child(sel_v)
 
 	var sel_row := HBoxContainer.new()
 	sel_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -238,22 +285,36 @@ func _build_scene() -> void:
 	)
 	add_child(_stamp_btn)
 
+	_crew_btn = Button.new()
+	_crew_btn.position = Vector2(36, 336)
+	_crew_btn.size = Vector2(280, 34)
+	_crew_btn.visible = false
+	Palette.style_button(_crew_btn, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 11)
+	_crew_btn.pressed.connect(func(): GameState.toggle_helper_mode())
+	add_child(_crew_btn)
+
+	_protocol_btn = Button.new()
+	_protocol_btn.position = Vector2(36, 380)
+	_protocol_btn.size = Vector2(280, 42)
+	_protocol_btn.visible = false
+	Palette.style_button(_protocol_btn, Palette.RUST, Palette.CYAN, Palette.WHITE, 11, true)
+	_protocol_btn.pressed.connect(func(): GameState.trigger_joint_protocol())
+	add_child(_protocol_btn)
+
 	_vault_btn = Button.new()
-	_vault_btn.position = Vector2(36, 336)
+	_vault_btn.position = Vector2(36, 380)
 	_vault_btn.size = Vector2(280, 44)
 	_vault_btn.visible = false
 	Palette.style_button(_vault_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 12, true)
 	_vault_btn.pressed.connect(func(): request_ending.emit())
 	add_child(_vault_btn)
 
-	# Dedicated foreground FX overlay layer ABOVE mask, shredder, and helpers (A5!)
 	_fx_layer = Control.new()
 	_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fx_layer)
 	_fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fx_layer.draw.connect(_draw_fx_overlay)
 
-	# First-discovery Result Card (stays open until player dismisses; pauses combo! U4)
 	_result_panel = PanelContainer.new()
 	_result_panel.position = Vector2(380, 206)
 	_result_panel.size = Vector2(440, 286)
@@ -316,6 +377,7 @@ func _reset_run_view() -> void:
 	_popups.clear()
 	_receipts.clear()
 	_receipt_lbl.text = ""
+	_loto_bar.visible = false
 	_dup_next_timer = 0.0
 	_dismiss_result(true)
 
@@ -336,12 +398,21 @@ func _change_tier(dir: int) -> void:
 		GameState.data["selected_tier"] = nxt
 		GameState.current_parcel = {}
 		GameState.data["current_parcel"] = {}
+		_loto_bar.visible = false
 		AudioSynth.play("coin", 0.9 + nxt * 0.08, -7.0)
 		_dismiss_result(true)
 		_refresh()
 
-func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool) -> void:
-	GameState.open_parcel(tier, seal_broken, match3, is_golden)
+func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool, safe_cashout_mult: float = 0.0) -> void:
+	_loto_bar.visible = false
+	GameState.open_parcel(tier, seal_broken, match3, is_golden, safe_cashout_mult)
+
+func _push_receipt_line(line: String) -> void:
+	_receipts.push_front(line)
+	if _receipts.size() > 3:
+		_receipts.resize(3)
+	if _receipt_lbl != null:
+		_receipt_lbl.text = "\n".join(_receipts)
 
 func _on_parcel_opened(res: Dictionary) -> void:
 	var obj: Dictionary = res["obj"]
@@ -355,10 +426,9 @@ func _on_parcel_opened(res: Dictionary) -> void:
 	_add_popup(Vector2(560, 190), "+%s₮" % Palette.fmt_num(float(res["cash"])), Palette.GOLD)
 
 	if show_card:
-		# First-time discovery or story note: stay open & pause combo until player advances (U4)
 		_result_pending_new = true
 		GameState.combo_paused = true
-		_result_icon.texture = MaskCanvas._load_preview_texture(obj)
+		_result_icon.texture = PixelArt.get_object_art(obj)
 		var badge: String = Loc.t("class_" + rarity)
 		if is_new:
 			badge += " · " + Loc.t("new_entry")
@@ -382,22 +452,19 @@ func _on_parcel_opened(res: Dictionary) -> void:
 		_result_panel.visible = true
 		_result_next_btn.grab_focus()
 	else:
-		# Duplicate: crisp non-blocking 1-line receipt strip, no modal flow interruption (U4)
 		var line: String = Loc.tf("desk_receipt_dup", [
 			Loc.pick(obj["name_ru"], obj["name_en"]),
 			Palette.fmt_num(float(res["cash"])),
 			Palette.fmt_num(float(res["ash"])),
 		])
-		_receipts.push_front(line)
-		if _receipts.size() > 3:
-			_receipts.resize(3)
-		_receipt_lbl.text = "\n".join(_receipts)
+		_push_receipt_line(line)
 		_dup_next_timer = 0.35
 
 func _dismiss_result(force_spawn: bool = false) -> void:
 	if _result_panel.visible or force_spawn:
 		_result_panel.visible = false
 		_result_pending_new = false
+		_loto_bar.visible = false
 		GameState.combo_paused = false
 		_dup_next_timer = 0.0
 		mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
@@ -449,7 +516,6 @@ func _process(delta: float) -> void:
 			_fx_layer.queue_redraw()
 		return
 	_t += dt
-	# Gentle 2.5D parallax (disabled in reduced-motion mode, U14)
 	if GameState.is_reduced_motion():
 		_parallax = Vector2.ZERO
 	else:
@@ -458,7 +524,6 @@ func _process(delta: float) -> void:
 		var target_px := Vector2(clampf((mp.x / maxf(1.0, vp.x) - 0.5) * 2.0, -1.0, 1.0), clampf((mp.y / maxf(1.0, vp.y) - 0.5) * 2.0, -1.0, 1.0))
 		_parallax = _parallax.lerp(target_px, dt * 4.0)
 
-	# Keyboard / accessible button peel [Hold E] (U2)
 	if not is_result_open() and GameState.in_game and visible and mask != null and not mask.is_open:
 		var peel_held: bool = Input.is_key_pressed(KEY_E) or (_peel_btn != null and _peel_btn.button_pressed)
 		if peel_held:
@@ -469,7 +534,6 @@ func _process(delta: float) -> void:
 		if _dup_next_timer <= 0.0 and not _result_panel.visible:
 			mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
 
-	# Dust motes in warm lamp beam
 	if not GameState.is_reduced_motion():
 		for d in _dust:
 			var dp: Vector2 = d["pos"]
@@ -480,7 +544,6 @@ func _process(delta: float) -> void:
 				dp.x = _rng.randf_range(260, 960)
 			d["pos"] = dp
 
-	# Debris particles
 	var p_keep: Array = []
 	for p in _particles:
 		p["life"] = float(p["life"]) - dt
@@ -497,7 +560,6 @@ func _process(delta: float) -> void:
 			p_keep.append(p)
 	_particles = p_keep
 
-	# Popups
 	var pop_keep: Array = []
 	for po in _popups:
 		po["life"] = float(po["life"]) - dt
@@ -506,7 +568,6 @@ func _process(delta: float) -> void:
 			pop_keep.append(po)
 	_popups = pop_keep
 
-	# Smoke Leak incident
 	if not GameState.active_audit.is_empty() and GameState.active_audit["id"] == "smoke_leak":
 		if _smoke_puffs.size() < 12 and _rng.randf() < 0.03:
 			_smoke_puffs.append({
@@ -529,7 +590,14 @@ func _process(delta: float) -> void:
 	else:
 		_smoke_puffs.clear()
 
-	_combo_lbl.text = (Loc.tf("hud_combo", [GameState.combo]) if GameState.combo > 1.05 else "")
+	# Combo readout + decay arc bar (G2)
+	var show_combo: bool = GameState.combo > 1.05
+	_combo_lbl.text = (Loc.tf("hud_combo", [GameState.combo]) if show_combo else "")
+	_combo_bar.visible = show_combo
+	if show_combo:
+		var keep_max: float = maxf(0.1, float(GameState.stats.get("combo_keep", 2.4)))
+		_combo_bar.value = clampf(GameState.combo_timer / keep_max * 100.0, 0.0, 100.0)
+
 	if not GameState.active_audit.is_empty():
 		var au: Dictionary = GameState.active_audit
 		_audit_lbl.visible = true
@@ -547,7 +615,6 @@ func _process(delta: float) -> void:
 	if _fx_layer != null:
 		_fx_layer.queue_redraw()
 
-# Unified single honest goal shared with GameHUD (U5)
 func _get_directive_text() -> String:
 	var opened_n: int = int(GameState.data.get("opened_count", 0))
 	if bool(GameState.data.get("vault_unlocked", false)):
@@ -592,11 +659,28 @@ func _get_late_blend() -> float:
 func _refresh() -> void:
 	var cur: int = int(GameState.data.get("selected_tier", 0))
 	var max_t: int = int(GameState.stats.get("max_tier", 0))
+	var opened_n: int = int(GameState.data.get("opened_count", 0))
 	var pdef: Dictionary = DataRegistry.get_parcel(cur)
 	_tier_lbl.text = "%s\n%s" % [Loc.tf("tier_label", [cur + 1]), Loc.pick(pdef["name_ru"], pdef["name_en"])]
 	_tier_prev.disabled = cur <= 0
 	_tier_next.disabled = cur >= max_t
 	_peel_btn.text = Loc.t("desk_peel_btn")
+	_loto_cashout_btn.text = Loc.t("desk_cashout_loto")
+	_loto_risk_btn.text = Loc.t("desk_risk_loto")
+
+	# Progressive contextual reveal: clean focused desk at 0 opened!
+	var show_shred: bool = (opened_n >= 1) or int(GameState.data.get("shred_queue", 0)) > 0
+	shredder.visible = show_shred
+	_sel_panel.visible = (opened_n >= 1) or (max_t > 0)
+	_pct_bar.visible = (opened_n >= 1) or (mask != null and mask.cleared_cells > 0)
+	_pct_lbl.visible = _pct_bar.visible
+	var emergency: bool = (not GameState.active_audit.is_empty()) or (GameState.pending_gold_receipts > 0) or (GameState.shred_jam_clicks > 0)
+	_stamp_btn.visible = (opened_n >= 3) or emergency
+
+	var has_crew: bool = int(GameState.stats.get("beetle", 0.0)) > 0 or int(GameState.stats.get("intern", 0.0)) > 0
+	_crew_btn.visible = has_crew
+	_crew_btn.text = Loc.t("desk_crew_auto") if GameState.get_helper_mode() == "auto_dups" else Loc.t("desk_crew_seals")
+
 	var next_tier_nodes: Array = ["", "tier_2", "tier_3", "tier_4", "tier_5", "tier_6"]
 	if max_t >= 5:
 		_tier_hint_lbl.text = Loc.t("tier_maxed_lbl")
@@ -611,6 +695,7 @@ func _refresh() -> void:
 			var ncost: float = float(ndef.get("base", 0.0))
 			_tier_hint_lbl.text = Loc.tf("tier_locked_cost", [Palette.fmt_num(ncost)])
 			_tier_hint_lbl.add_theme_color_override("font_color", Palette.MUTED)
+
 	var cam_open: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "curator_eye" and bool(GameState.active_audit["curator_open"])
 	var has_rcpt: bool = GameState.pending_gold_receipts > 0
 	var is_jam: bool = GameState.shred_jam_clicks > 0
@@ -626,10 +711,13 @@ func _refresh() -> void:
 	else:
 		_stamp_btn.text = Loc.t("stamp_idle")
 		Palette.style_button(_stamp_btn, Palette.CONCRETE_DK, Palette.STEEL, Palette.MUTED, 11, true)
+
+	# N1: Joint NSK/KRSK Protocol button before Crate #001 rises
+	var need_protocol: bool = bool(GameState.data.get("vault_ready_for_protocol", false)) and not bool(GameState.data.get("vault_unlocked", false))
+	_protocol_btn.visible = need_protocol
+	_protocol_btn.text = Loc.t("desk_protocol_btn")
 	_vault_btn.visible = bool(GameState.data.get("vault_unlocked", false))
 	_vault_btn.text = Loc.t("desk_open_vault")
-	var opened_n: int = int(GameState.data.get("opened_count", 0))
-	# Quiet first-90s clutter reduction: show progress bar after first touch or always crisp
 	_directive_lbl.text = _get_directive_text()
 	_update_hint_text()
 	if opened_n == 0 and _result_panel.visible:
@@ -641,40 +729,32 @@ func _draw() -> void:
 	var px_off: Vector2 = _parallax * -6.0
 	var bg_rect := Rect2(-8.0 + px_off.x, 42.0 + px_off.y * 0.4, w + 16.0, h - 34.0)
 	draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
-
-	# 1. Layered illustrated 2.5D backroom (early -> late transition!)
 	if _room_early_tex != null:
 		draw_texture_rect(_room_early_tex, bg_rect, false)
 	var late_t: float = _get_late_blend()
 	if _room_late_tex != null and late_t > 0.01:
 		draw_texture_rect(_room_late_tex, bg_rect, false, Color(1.0, 1.0, 1.0, late_t))
-
-	# 2. Dust motes catching the warm desk lamp
 	if not GameState.is_reduced_motion():
 		for d in _dust:
 			var sz: float = float(d["sz"])
 			draw_rect(Rect2(d["pos"], Vector2(sz, sz)), Color(1.0, 0.92, 0.72, 0.28))
 
-# Drawn in foreground _fx_layer ABOVE mask, shredder, and helpers (A5!)
 func _draw_fx_overlay() -> void:
 	if not GameState.active_audit.is_empty() and GameState.active_audit["id"] == "curator_eye":
 		var open_amt: float = 1.0 if bool(GameState.active_audit["curator_open"]) else 0.1
 		var eye_tex: Texture2D = PixelArt.get_eye_sprite(open_amt)
 		_fx_layer.draw_texture_rect(eye_tex, Rect2(576, 98, 128, 72), false)
-
 	for pf in _smoke_puffs:
 		var r: float = float(pf["r"])
 		var a: float = float(pf["alpha"])
 		var p: Vector2 = pf["pos"]
 		_fx_layer.draw_rect(Rect2(p - Vector2(r, r * 0.65), Vector2(r * 2.0, r * 1.3)), Color(0.28, 0.24, 0.36, a))
 		_fx_layer.draw_rect(Rect2(p - Vector2(r * 0.6, r * 0.8), Vector2(r * 1.2, r * 0.9)), Color(0.45, 0.40, 0.56, a * 0.8))
-
 	for p in _particles:
 		var a: float = clampf(float(p["life"]) / float(p["max"]), 0.0, 1.0)
 		var sz: float = float(p["size"])
 		var col: Color = p["col"]
 		_fx_layer.draw_rect(Rect2((p["pos"] as Vector2) - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(col.r, col.g, col.b, a))
-
 	var f: Font = Palette.get_title_font()
 	for po in _popups:
 		var a: float = clampf(float(po["life"]) / float(po["max"]), 0.0, 1.0)
@@ -682,7 +762,6 @@ func _draw_fx_overlay() -> void:
 		var pp: Vector2 = po["pos"]
 		_fx_layer.draw_string(f, pp + Vector2(2, 2), String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, a))
 		_fx_layer.draw_string(f, pp, String(po["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(c.r, c.g, c.b, a))
-
 	if not GameState.active_buffs.is_empty():
 		var bx: float = 952.0
 		var by: float = 132.0

@@ -14,12 +14,13 @@ signal pause_changed(is_paused: bool)
 signal run_replaced
 signal recovery_needed(info: Dictionary)
 signal save_status_changed(ok: bool, msg: String)
+signal auto_dup_logged(line: String)
 
 var data: Dictionary = {}
 var settings: Dictionary = {}
 var stats: Dictionary = {}
 var active_buffs: Dictionary = {} # "surge" | "hot" | "magnet" | "veil" | "krsk_surge" -> seconds left
-var active_audit: Dictionary = {} # {"id", "name_ru", "name_en", "left", "dur", "curator_open", "curator_cd"}
+var active_audit: Dictionary = {} # {"id", "name_ru", "name_en", "left", "dur", "curator_open", "curator_cd", "fines", "ok_actions"}
 var current_parcel: Dictionary = {} # Pre-rolled parcel identity (A3 + S4)
 var combo: float = 1.0
 var combo_timer: float = 0.0
@@ -39,6 +40,8 @@ var recovery_raw: String = ""
 var recovery_error: String = ""
 var last_save_ok: bool = true
 var _autosave_cd: float = 15.0
+var _auto_dup_cd: float = 4.2
+var _last_mist_notify_bucket: int = -1
 var _spin_receipt_seq: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -56,7 +59,6 @@ func _ready() -> void:
 		data["muted"] = bool(settings.get("muted", false))
 		data["sfx_volume"] = float(settings.get("sfx_volume", 0.75))
 	else:
-		# Keep separate settings file in sync with existing save if settings file wasn't written yet
 		if not FileAccess.file_exists(SaveManager.SETTINGS_PATH):
 			settings["lang"] = String(data.get("lang", "ru"))
 			settings["muted"] = bool(data.get("muted", false))
@@ -171,29 +173,32 @@ func set_sfx_volume(v: float) -> void:
 func has_ending(which: String) -> bool:
 	return (data.get("endings_unlocked", []) as Array).has(which)
 
+func get_helper_mode() -> String:
+	return String(data.get("helper_mode", "auto_dups"))
+
+func toggle_helper_mode() -> void:
+	data["helper_mode"] = "preserve_seals" if get_helper_mode() == "auto_dups" else "auto_dups"
+	state_changed.emit()
+
 func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if not in_game or is_paused():
 		return
 	data["total_playtime"] = float(data["total_playtime"]) + dt
 	data["cycle_playtime"] = float(data.get("cycle_playtime", 0.0)) + dt
-	# Combo (pauses while player reads a first-time discovery card, U4)
 	if not combo_paused and combo_timer > 0.0:
 		combo_timer = maxf(0.0, combo_timer - dt)
 		if combo_timer == 0.0:
 			combo = 1.0
-	# Buffs 777
 	var buff_dirty: bool = false
 	for k in active_buffs.keys().duplicate():
 		active_buffs[k] = maxf(0.0, float(active_buffs[k]) - dt)
 		if float(active_buffs[k]) <= 0.0:
 			active_buffs.erase(k)
 			buff_dirty = true
-	# Shift timer
 	data["shift_time"] = float(data["shift_time"]) + dt
 	if float(data["shift_time"]) >= DataRegistry.SHIFT_DURATION:
 		_complete_shift()
-	# Active night incident
 	if not active_audit.is_empty():
 		active_audit["left"] = float(active_audit["left"]) - dt
 		if active_audit["id"] == "curator_eye":
@@ -211,16 +216,100 @@ func _process(delta: float) -> void:
 					toast_posted.emit(Loc.t("audit_curator_open"), Palette.RED_LT)
 		if float(active_audit["left"]) <= 0.0:
 			_finish_audit()
-	# KRSK passive duct
+	# KRSK passive duct (G8: notify UI when affordable threshold crossed!)
 	if is_krsk_unlocked():
 		_step_krsk(dt)
-	# Autosave
+		var mist_b: int = int(floor(float(data.get("mist", 0.0))))
+		if mist_b != _last_mist_notify_bucket:
+			_last_mist_notify_bucket = mist_b
+			if float(data["mist"]) >= krsk_upgrade_cost("sync"):
+				buff_dirty = true
+	# Anti-grind helper auto-batching for routine duplicates (G1, G9, G10)
+	var has_crew: bool = int(stats.get("beetle", 0.0)) > 0 or int(stats.get("intern", 0.0)) > 0
+	if has_crew and get_helper_mode() == "auto_dups":
+		_auto_dup_cd -= dt * float(stats.get("helper_spd", 1.0))
+		if _auto_dup_cd <= 0.0:
+			_auto_dup_cd = 4.6
+			_process_auto_dup()
 	_autosave_cd -= dt
 	if _autosave_cd <= 0.0:
 		_autosave_cd = 15.0
 		save_now()
 	if buff_dirty:
 		state_changed.emit()
+
+func _process_auto_dup() -> void:
+	# Never silently eat a new discovery or story note — auto-batch ONLY already-seen duplicates!
+	var t: int = int(data.get("selected_tier", 0))
+	var pdef: Dictionary = DataRegistry.get_parcel(t)
+	var cat: Dictionary = data.get("catalog", {})
+	var seen_pool: Array = []
+	for o in DataRegistry.OBJECTS:
+		var oid: String = String(o["id"])
+		if oid != "dym_001" and cat.has(oid) and String(o["rarity"]) in ["safe", "euclid"]:
+			seen_pool.append(o)
+	if seen_pool.is_empty():
+		return
+	var obj: Dictionary = seen_pool[_rng.randi_range(0, seen_pool.size() - 1)]
+	var syn: Dictionary = get_krsk_synergy()
+	var cash: float = round(float(pdef["base_cash"]) * pow(maxf(1.0, float(obj["val"])), 0.45) * float(stats["cash_mult"]) * float(syn["cash"]) * (1.0 + float(stats["dup_pct"])))
+	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * 0.30 * float(stats["ash_mult"]) * float(syn["ash"]))
+	add_tugriki(cash)
+	add_ash(ash_gain)
+	cat[obj["id"]] = int(cat.get(obj["id"], 0)) + 1
+	data["opened_count"] = int(data["opened_count"]) + 1
+	data["auto_opened_count"] = int(data.get("auto_opened_count", 0)) + 1
+	_enqueue_scrap(t, 1)
+	var line: String = Loc.tf("desk_auto_dup_line", [Loc.pick(obj["name_ru"], obj["name_en"]), Palette.fmt_num(cash), Palette.fmt_num(ash_gain)])
+	auto_dup_logged.emit(line)
+	state_changed.emit()
+
+func _enqueue_scrap(tier: int, count: int) -> void:
+	if count <= 0:
+		return
+	var t_clamped: int = clampi(tier, 0, 5)
+	var batches: Dictionary = data.get("shred_batches", {})
+	var key: String = str(t_clamped)
+	batches[key] = mini(999, int(batches.get(key, 0)) + count)
+	data["shred_batches"] = batches
+	var total: int = 0
+	for k in batches.keys():
+		total += int(batches[k])
+	data["shred_queue"] = mini(999, total)
+
+func _dequeue_scrap(max_count: int) -> Dictionary:
+	var batches: Dictionary = data.get("shred_batches", {})
+	var taken: int = 0
+	var tier_sum: float = 0.0
+	var keys: Array = batches.keys()
+	keys.sort()
+	# Pull oldest/lowest tier first so switching selected tier never inflates old scrap (G4)!
+	for k in keys:
+		if taken >= max_count:
+			break
+		var avail: int = int(batches[k])
+		if avail <= 0:
+			batches.erase(k)
+			continue
+		var take_now: int = mini(avail, max_count - taken)
+		batches[k] = avail - take_now
+		if int(batches[k]) <= 0:
+			batches.erase(k)
+		taken += take_now
+		tier_sum += float(int(String(k))) * float(take_now)
+	# Fallback for legacy saves that had shred_queue without shred_batches
+	if taken == 0 and int(data.get("shred_queue", 0)) > 0:
+		var q_old: int = int(data["shred_queue"])
+		taken = mini(q_old, max_count)
+		data["shred_queue"] = q_old - taken
+		tier_sum = float(int(data.get("selected_tier", 0))) * float(taken)
+		return {"count": taken, "avg_tier": tier_sum / maxf(1.0, float(taken))}
+	data["shred_batches"] = batches
+	var rem: int = 0
+	for k in batches.keys():
+		rem += int(batches[k])
+	data["shred_queue"] = rem
+	return {"count": taken, "avg_tier": tier_sum / maxf(1.0, float(taken))}
 
 func _complete_shift() -> void:
 	data["shift_time"] = 0.0
@@ -233,7 +322,6 @@ func _complete_shift() -> void:
 		add_tugriki(shift_cash)
 		add_ash(shift_ash)
 	data["shift"] = int(data["shift"]) + 1
-	# Spawn audit BEFORE saving so mid-shift state is persisted cleanly (S4)
 	var s: int = int(data["shift"])
 	if s % 3 == 0 and active_audit.is_empty() and pending_perk_choices.is_empty():
 		var idx: int = ((s / 3) - 1) % DataRegistry.AUDITS.size()
@@ -246,6 +334,8 @@ func _complete_shift() -> void:
 			"dur": float(def["dur"]),
 			"curator_open": false,
 			"curator_cd": 4.0,
+			"fines": 0,
+			"ok_actions": 0,
 		}
 		if def["id"] == "kkt_audit":
 			pending_gold_receipts = maxi(1, pending_gold_receipts + 1)
@@ -262,16 +352,33 @@ func _complete_shift() -> void:
 	state_changed.emit()
 
 func _finish_audit() -> void:
+	var fines_hit: int = int(active_audit.get("fines", 0))
+	var survived: bool = (fines_hit == 0)
 	active_audit = {}
+	if not survived:
+		# Honest failure outcome: NO fake congratulations for taking fines (G11)!
+		toast_posted.emit(Loc.tf("audit_failed", [fines_hit]), Palette.RED_LT)
+		save_now()
+		audit_finished.emit(false, [])
+		state_changed.emit()
+		return
 	var pool: Array = []
 	var owned: Array = data["perks"]
 	for p in DataRegistry.PERKS:
 		if not owned.has(p["id"]):
 			pool.append(p)
-	if pool.is_empty():
-		pool = DataRegistry.PERKS.duplicate()
 	pool.shuffle()
 	var choices: Array = pool.slice(0, mini(3, pool.size()))
+	# Always fill remaining slots with genuinely useful immediate shift rewards (G11)!
+	var consumables: Array = [
+		{"id": "c_tokens", "name_ru": Loc.STRINGS["perk_tok_name"]["ru"], "name_en": Loc.STRINGS["perk_tok_name"]["en"], "desc_ru": Loc.STRINGS["perk_tok_desc"]["ru"], "desc_en": Loc.STRINGS["perk_tok_desc"]["en"], "consumable": true},
+		{"id": "c_ash", "name_ru": Loc.STRINGS["perk_ash_name"]["ru"], "name_en": Loc.STRINGS["perk_ash_name"]["en"], "desc_ru": Loc.STRINGS["perk_ash_desc"]["ru"], "desc_en": Loc.STRINGS["perk_ash_desc"]["en"], "consumable": true},
+		{"id": "c_surge", "name_ru": Loc.STRINGS["perk_surge_name"]["ru"], "name_en": Loc.STRINGS["perk_surge_name"]["en"], "desc_ru": Loc.STRINGS["perk_surge_desc"]["ru"], "desc_en": Loc.STRINGS["perk_surge_desc"]["en"], "consumable": true},
+	]
+	for c in consumables:
+		if choices.size() >= 3:
+			break
+		choices.append(c)
 	pending_perk_choices = choices
 	save_now()
 	AudioSynth.play("open_thaumiel", 1.0, -3.0)
@@ -279,14 +386,36 @@ func _finish_audit() -> void:
 	state_changed.emit()
 
 func pick_perk(perk_id: String) -> void:
-	var owned: Array = data["perks"]
-	if not owned.has(perk_id):
-		owned.append(perk_id)
+	if perk_id == "c_tokens":
+		data["tokens_777"] = int(data.get("tokens_777", 0)) + 2
+		toast_posted.emit("+2 777!", Palette.GOLD)
+	elif perk_id == "c_ash":
+		var burst: float = round((120.0 + float(int(data.get("selected_tier", 0))) * 180.0) * float(stats.get("ash_mult", 1.0)))
+		add_ash(burst)
+		toast_posted.emit("+%s♦!" % Palette.fmt_num(burst), Palette.TOXIC)
+	elif perk_id == "c_surge":
+		active_buffs["surge"] = maxf(float(active_buffs.get("surge", 0.0)), 35.0)
+		active_buffs["hot"] = maxf(float(active_buffs.get("hot", 0.0)), 35.0)
+		toast_posted.emit("OVERDRIVE 35s!", Palette.CYAN)
+	else:
+		var owned: Array = data["perks"]
+		if not owned.has(perk_id):
+			owned.append(perk_id)
 	pending_perk_choices = []
 	AudioSynth.play("buy", 1.15, -3.0)
 	recalc_stats()
 	save_now()
 	state_changed.emit()
+
+func _get_krsk_auto_threshold() -> float:
+	var lv: int = int(data["tree"].get("k_auto_v", 0))
+	if lv <= 0:
+		return 999.0
+	if lv == 1:
+		return 88.0
+	if lv == 2:
+		return 82.0
+	return 76.0
 
 func _step_krsk(dt: float) -> void:
 	var p: float = float(data["krsk_pressure"])
@@ -294,8 +423,11 @@ func _step_krsk(dt: float) -> void:
 	var valve: int = int(data["krsk_valve_lv"])
 	var p_rate: float = (1.9 + comp * 0.35) * maxf(0.25, 1.0 - float(stats["krsk_slow"]) - valve * 0.12)
 	p = clampf(p + p_rate * dt, 0.0, 100.0)
-	if p >= 88.0 and float(stats["krsk_auto"]) > 0.0:
+	var auto_thr: float = _get_krsk_auto_threshold()
+	if p >= auto_thr:
 		p = maxf(0.0, p - 45.0)
+		var auto_bonus_mist: float = float(int(data["tree"].get("k_auto_v", 0))) * 2.5 * float(stats["mist_mult"])
+		add_mist(auto_bonus_mist)
 		AudioSynth.play("vent", 1.0, -11.0)
 	if p >= 100.0:
 		data["mist"] = float(data["mist"]) * 0.8
@@ -315,8 +447,9 @@ func get_krsk_mist_rate() -> float:
 	var comp: int = int(data["krsk_comp_lv"])
 	var base: float = 0.50 + comp * 0.60
 	var p: float = float(data["krsk_pressure"])
-	var pressure_bonus: float = 1.0 + (p / 100.0) * 0.85 + (0.35 if p >= 75.0 else 0.0)
-	return base * pressure_bonus * float(stats["mist_mult"])
+	var pressure_bonus: float = 1.0 + (p / 100.0) * 0.85 + (0.35 if (p >= 75.0 and p < 95.0) else 0.0)
+	var chain_m: float = 1.75 if float(stats.get("kp_chain", 0.0)) > 0.0 else 1.0
+	return base * pressure_bonus * float(stats["mist_mult"]) * chain_m
 
 func get_krsk_synergy() -> Dictionary:
 	if not is_krsk_unlocked():
@@ -328,6 +461,21 @@ func get_krsk_synergy() -> Dictionary:
 	var mult_a: float = 1.0 + log_m * (0.18 + sync * 0.10)
 	var mult_s: float = 1.0 + sync * 0.08
 	return {"cash": mult_c, "ash": mult_a, "slot": mult_s}
+
+func get_krsk_condense_preview() -> Dictionary:
+	var p: float = float(data.get("krsk_pressure", 0.0))
+	var can_c: bool = is_krsk_unlocked() and p >= 15.0
+	var in_red: bool = (p >= 75.0 and p < 95.0)
+	var in_danger: bool = (p >= 95.0)
+	var chain_m: float = 1.75 if float(stats.get("kp_chain", 0.0)) > 0.0 else 1.0
+	var est: float = round((2.5 + p * 0.16) * (1.0 + int(data.get("krsk_comp_lv", 0)) * 0.45) * float(stats.get("mist_mult", 1.0)) * chain_m * (1.25 if in_red else 1.0))
+	return {
+		"can_condense": can_c,
+		"est_mist": est if can_c else 0.0,
+		"in_redline": in_red,
+		"in_danger": in_danger,
+		"need_more": maxi(0, int(ceil(15.0 - p))),
+	}
 
 func recalc_stats() -> void:
 	var s: Dictionary = {
@@ -412,6 +560,34 @@ func recalc_stats() -> void:
 	stats = s
 	data["selected_tier"] = clampi(int(data.get("selected_tier", 0)), 0, int(s["max_tier"]))
 
+func get_node_effect_preview(node_id: String) -> String:
+	var def: Dictionary = DataRegistry.get_node_def(node_id)
+	if def.is_empty():
+		return ""
+	var lv: int = int(data["tree"].get(node_id, 0))
+	if lv >= int(def["max_lv"]):
+		return Loc.t("tree_maxed")
+	var eff: Dictionary = def["eff"]
+	if eff.has("radius"):
+		return Loc.tf("tree_preview_fmt", ["%.1f" % float(stats["radius"]), "%.1f" % (float(stats["radius"]) + float(eff["radius"]))])
+	if eff.has("power"):
+		return Loc.tf("tree_preview_fmt", ["%d HP" % int(stats["power"]), "%d HP" % int(float(stats["power"]) + float(eff["power"]))])
+	if eff.has("shred_cool"):
+		if float(stats["shred_cool"]) >= 0.78:
+			return Loc.t("tree_cap_reached")
+		return Loc.tf("tree_preview_fmt", ["%d%%" % int(float(stats["shred_cool"]) * 100.0), "%d%%" % int(minf(0.78, float(stats["shred_cool"]) + float(eff["shred_cool"])) * 100.0)])
+	if eff.has("fine_cut"):
+		if float(stats["fine_cut"]) >= 0.85:
+			return Loc.t("tree_cap_reached")
+		return Loc.tf("tree_preview_fmt", ["%d%%" % int(float(stats["fine_cut"]) * 100.0), "%d%%" % int(minf(0.85, float(stats["fine_cut"]) + float(eff["fine_cut"])) * 100.0)])
+	if eff.has("dup_pct"):
+		return Loc.tf("tree_preview_fmt", ["+%d%%" % int(float(stats["dup_pct"]) * 100.0), "+%d%%" % int((float(stats["dup_pct"]) + float(eff["dup_pct"])) * 100.0)])
+	if eff.has("krsk_auto"):
+		var cur_t: String = "OFF" if lv == 0 else ("%d%%" % int(_get_krsk_auto_threshold()))
+		var nxt_t: String = "88%" if lv == 0 else ("82%" if lv == 1 else "76%")
+		return Loc.tf("tree_preview_fmt", [cur_t, nxt_t])
+	return ""
+
 func get_prestige_mult() -> float:
 	return 1.0 + float(int(data.get("prestige", 0))) * 0.65
 
@@ -438,27 +614,47 @@ func is_slot_unlocked() -> bool:
 func is_krsk_unlocked() -> bool:
 	return int(data["tree"].get("unlock_krsk", 0)) > 0 or float(data["lifetime_tugriki"]) >= DataRegistry.KRSK_UNLOCK_COST
 
-func add_tugriki(amount: float) -> void:
+func add_tugriki(amount: float, count_turnover: bool = true) -> void:
 	if amount <= 0.0:
 		return
 	var was_slot: bool = is_slot_unlocked()
 	var was_krsk: bool = is_krsk_unlocked()
 	data["tugriki"] = float(data["tugriki"]) + amount
-	data["lifetime_tugriki"] = float(data["lifetime_tugriki"]) + amount
+	if count_turnover:
+		data["lifetime_tugriki"] = float(data["lifetime_tugriki"]) + amount
+	# B2: Auto-mark unlock nodes FREE when turnover threshold is crossed so no double-paying!
 	if not was_slot and is_slot_unlocked():
+		data["tree"]["unlock_slot"] = 1
 		toast_posted.emit(Loc.t("toast_slot_unlocked"), Palette.GOLD)
 		_grant_story_note("n09")
 	if not was_krsk and is_krsk_unlocked():
+		data["tree"]["unlock_krsk"] = 1
 		toast_posted.emit(Loc.t("toast_krsk_unlocked"), Palette.CYAN)
 		_grant_story_note("n13")
 	if not (data["notes"] as Array).has("n17") and float(data["lifetime_tugriki"]) >= 20000000.0:
 		_grant_story_note("n17")
-	if not bool(data["vault_unlocked"]) and float(data["lifetime_tugriki"]) >= DataRegistry.GOAL_CLEARANCE:
-		data["vault_unlocked"] = true
-		_grant_story_note("n17")
-		AudioSynth.play("ending", 1.0, -2.0)
-		toast_posted.emit(Loc.t("desk_vault_ready"), Palette.CYAN)
-		vault_ready.emit()
+	if float(data["lifetime_tugriki"]) >= DataRegistry.GOAL_CLEARANCE:
+		if not bool(data.get("vault_ready_for_protocol", false)):
+			data["vault_ready_for_protocol"] = true
+			_grant_story_note("n17")
+		if bool(data.get("krsk_synced_once", false)) and not bool(data["vault_unlocked"]):
+			_unlock_vault_001()
+
+func trigger_joint_protocol() -> bool:
+	if not bool(data.get("vault_ready_for_protocol", false)) and float(data["lifetime_tugriki"]) < DataRegistry.GOAL_CLEARANCE:
+		return false
+	data["krsk_synced_once"] = true
+	if not bool(data["vault_unlocked"]):
+		_unlock_vault_001()
+	save_now()
+	state_changed.emit()
+	return true
+
+func _unlock_vault_001() -> void:
+	data["vault_unlocked"] = true
+	AudioSynth.play("ending", 1.0, -2.0)
+	toast_posted.emit(Loc.t("desk_vault_ready"), Palette.CYAN)
+	vault_ready.emit()
 
 # --- Note Read Set (U8) ---
 func is_note_read(note_id: String) -> bool:
@@ -619,6 +815,8 @@ func apply_fine(pct: float) -> void:
 	var real_pct: float = pct * (1.0 - float(stats.get("fine_cut", 0.0)))
 	var loss: float = floor(float(data["tugriki"]) * real_pct)
 	data["tugriki"] = maxf(0.0, float(data["tugriki"]) - loss)
+	if not active_audit.is_empty():
+		active_audit["fines"] = int(active_audit.get("fines", 0)) + 1
 	combo = 1.0
 	combo_timer = 0.0
 	AudioSynth.play("error", 0.9, -4.0)
@@ -651,6 +849,17 @@ func is_node_reachable(id: String) -> bool:
 		if int(tree.get(String(req_id), 0)) <= 0:
 			return false
 	return true
+
+func get_first_actionable_node() -> String:
+	for n in DataRegistry.TREE_NODES:
+		var nid: String = String(n["id"])
+		if can_buy_node(nid):
+			return nid
+	for n in DataRegistry.TREE_NODES:
+		var nid: String = String(n["id"])
+		if nid != "hub_147" and int(data["tree"].get(nid, 0)) < int(n["max_lv"]) and is_node_reachable(nid):
+			return nid
+	return "d_rad1"
 
 func buy_node(id: String) -> bool:
 	if not can_buy_node(id):
@@ -687,7 +896,7 @@ func buy_node(id: String) -> bool:
 	state_changed.emit()
 	return true
 
-# --- Pre-rolled Parcel Identity (A3 + S4) ---
+# --- Pre-rolled Parcel Identity (A3 + S4 + N1: dym_001 never random!) ---
 func _roll_object_for_tier(tier: int) -> Dictionary:
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
 	var luck_mult: float = 1.0 + float(stats.get("luck", 0.0))
@@ -713,7 +922,8 @@ func _roll_object_for_tier(tier: int) -> Dictionary:
 			break
 	var pool: Array = []
 	for o in DataRegistry.OBJECTS:
-		if String(o["rarity"]) == picked_rarity and (String(o["id"]) != "dym_001" or bool(data["vault_unlocked"])):
+		# N1: Crate #001 (dym_001) is strictly a climax event, NEVER a random parcel drop!
+		if String(o["rarity"]) == picked_rarity and String(o["id"]) != "dym_001":
 			pool.append(o)
 	if pool.is_empty():
 		pool = [DataRegistry.OBJECTS[0]]
@@ -740,6 +950,9 @@ func ensure_current_parcel(tier: int) -> Dictionary:
 			m3_row = [_rng.randi_range(0, 2), _rng.randi_range(0, 2), _rng.randi_range(0, 2)]
 			if int(m3_row[0]) == int(m3_row[1]) and int(m3_row[1]) == int(m3_row[2]):
 				m3_row[2] = (int(m3_row[2]) + 1) % 3
+	# Seal location tailored to material geometry (G1)
+	var sx: int = 40
+	var sy: int = 23 if clamped_t == 0 else 26
 	current_parcel = {
 		"tier": clamped_t,
 		"obj_id": String(obj["id"]),
@@ -747,13 +960,13 @@ func ensure_current_parcel(tier: int) -> Dictionary:
 		"is_golden": is_gold,
 		"match3_row": m3_row,
 		"is_match3_win": m3_win,
-		"seal_x": _rng.randi_range(22, 58),
-		"seal_y": _rng.randi_range(16, 36),
+		"seal_x": sx,
+		"seal_y": sy,
 	}
 	data["current_parcel"] = current_parcel.duplicate(true)
 	return current_parcel
 
-func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = false) -> Dictionary:
+func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = false, safe_cashout_mult: float = 0.0) -> Dictionary:
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
 	var obj: Dictionary = {}
 	var picked_rarity: String = "safe"
@@ -785,8 +998,10 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	elif active_buffs.has("surge"):
 		cash_mult *= 1.4
 	if seal_broken:
-		cash_mult *= 1.18 + float(stats["seal_cash"]) * 0.45
-	if final_match3:
+		cash_mult *= 1.18 + float(stats["seal_cash"])
+	if safe_cashout_mult > 0.0:
+		cash_mult *= safe_cashout_mult
+	elif final_match3:
 		cash_mult *= 2.25
 	if final_golden:
 		cash_mult *= 1.75
@@ -795,19 +1010,21 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	var rarity_val: float = pow(maxf(1.0, float(obj["val"])), 0.45)
 	var cash: float = round(float(pdef["base_cash"]) * rarity_val * cash_mult)
 	if not is_new:
-		cash = round(cash * (1.0 + float(stats["dup_pct"]) * 0.20))
+		# B4: Honest direct dup_pct bonus (no hidden 0.20x haircut!)
+		cash = round(cash * (1.0 + float(stats["dup_pct"])))
 	var ash_surge: float = 1.25 if active_buffs.has("krsk_surge") else 1.0
 	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * (0.65 if final_golden else 0.35) * float(stats["ash_mult"]) * float(syn["ash"]) * ash_surge)
 
 	add_tugriki(cash)
 	add_ash(ash_gain)
 	data["opened_count"] = int(data["opened_count"]) + 1
+	data["manual_opened_count"] = int(data.get("manual_opened_count", 0)) + 1
 	data["shift_opened"] = int(data.get("shift_opened", 0)) + 1
 	var queue_add: int = 1 if is_new else 2
 	if not active_audit.is_empty() and active_audit["id"] == "kkt_audit" and _rng.randf() < 0.25:
 		pending_gold_receipts += 1
 		toast_posted.emit(Loc.t("gold_receipt_warn"), Palette.GOLD)
-	data["shred_queue"] = mini(999, int(data["shred_queue"]) + queue_add)
+	_enqueue_scrap(tier, queue_add)
 	if is_krsk_unlocked() and picked_rarity in ["keter", "thaumiel", "redacted"]:
 		data["krsk_pressure"] = maxf(0.0, float(data["krsk_pressure"]) - 10.0)
 	var note_found: Dictionary = {}
@@ -847,7 +1064,7 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 		"cash": cash,
 		"ash": ash_gain,
 		"note": note_found,
-		"match3": final_match3,
+		"match3": final_match3 and safe_cashout_mult <= 0.0,
 		"seal_broken": seal_broken,
 		"golden": final_golden,
 		"token": got_token,
@@ -861,6 +1078,35 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 	state_changed.emit()
 	return res
 
+# --- Shredder Preview & Unified [55, 90) Hot Zone (G3, G4) ---
+func get_shred_preview() -> Dictionary:
+	var heat_now: float = float(data.get("shred_heat", 0.0))
+	var batch: int = mini(int(data.get("shred_queue", 0)), maxi(1, int(stats.get("shred_batch", 1.0))))
+	var heat_add: float = (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(maxi(1, batch)))
+	heat_add *= (1.0 - float(stats.get("shred_cool", 0.0))) * float(stats.get("shred_heat_mult", 1.0))
+	if active_buffs.has("hot"):
+		heat_add *= 0.65
+	var next_heat: float = clampf(heat_now + heat_add, 0.0, 100.0)
+	var in_hot: bool = (heat_now >= 55.0 and heat_now < 90.0)
+	var over_warn: bool = (heat_now >= 90.0 and heat_now < 100.0)
+	var tier_est: float = float(int(data.get("selected_tier", 0)))
+	var batches: Dictionary = data.get("shred_batches", {})
+	if not batches.is_empty():
+		var keys: Array = batches.keys()
+		keys.sort()
+		tier_est = float(int(String(keys[0])))
+	var tier_scale: float = 1.0 + tier_est * 1.45
+	var syn: Dictionary = get_krsk_synergy()
+	var buff_m: float = 2.5 if (active_buffs.has("hot") or active_buffs.has("veil")) else 1.0
+	var est_ash: float = round((4.0 + tier_scale * 5.0) * float(maxi(1, batch)) * float(stats.get("ash_mult", 1.0)) * float(syn["ash"]) * buff_m * (1.5 if in_hot else 1.0))
+	return {
+		"next_heat": next_heat,
+		"est_ash": est_ash if batch > 0 else 0.0,
+		"in_hot_zone": in_hot,
+		"overheat_warn": over_warn,
+		"will_jam": next_heat >= 100.0,
+	}
+
 func process_shred_item(from_auto: bool = false) -> float:
 	if int(data["shred_queue"]) <= 0:
 		return 0.0
@@ -870,13 +1116,18 @@ func process_shred_item(from_auto: bool = false) -> float:
 		pending_gold_receipts = maxi(0, pending_gold_receipts - 1)
 		apply_fine(0.05)
 		return 0.0
-	var batch: int = mini(int(data["shred_queue"]), maxi(1, int(stats.get("shred_batch", 1.0))))
-	data["shred_queue"] = maxi(0, int(data["shred_queue"]) - batch)
-	var tier_scale: float = 1.0 + float(int(data["selected_tier"])) * 1.45
+	var want_batch: int = maxi(1, int(stats.get("shred_batch", 1.0)))
+	var dq: Dictionary = _dequeue_scrap(want_batch)
+	var batch: int = int(dq["count"])
+	if batch <= 0:
+		return 0.0
+	# G4: Scrap value uses its ORIGINAL parcel tier, not the currently selected tier!
+	var tier_scale: float = 1.0 + float(dq["avg_tier"]) * 1.45
 	var syn: Dictionary = get_krsk_synergy()
 	var buff_m: float = 2.5 if (active_buffs.has("hot") or active_buffs.has("veil")) else 1.0
 	var heat_now: float = float(data["shred_heat"])
-	var hot_zone_m: float = 1.5 if (heat_now >= 55.0 and heat_now < 99.0) else 1.0
+	# G3: Strict [55, 90) hot-zone window!
+	var hot_zone_m: float = 1.5 if (heat_now >= 55.0 and heat_now < 90.0) else 1.0
 	var gain: float = round((4.0 + tier_scale * 5.0) * float(batch) * float(stats["ash_mult"]) * float(syn["ash"]) * buff_m * hot_zone_m)
 	add_ash(gain)
 	if not (data["notes"] as Array).has("n04") and float(data["ash"]) >= 18.0:
@@ -924,6 +1175,7 @@ func stamp_action() -> void:
 		screen_fx.emit(3.0, Palette.GOLD)
 		active_audit["curator_open"] = false
 		active_audit["curator_cd"] = _rng.randf_range(6.0, 8.5)
+		active_audit["ok_actions"] = int(active_audit.get("ok_actions", 0)) + 1
 		var bonus: float = round((45.0 + float(data["opened_count"]) * 4.0) * float(stats["ash_mult"]))
 		add_ash(bonus)
 		toast_posted.emit(Loc.tf("audit_curator_ok", [Palette.fmt_num(bonus)]), Palette.TOXIC)
@@ -961,28 +1213,41 @@ func _roll_slot_weighted() -> int:
 			return i
 	return 0
 
-# --- Atomic Slot 777 Transaction (S3) ---
+func get_slot_payout_info(high_roller: bool = false) -> Dictionary:
+	var dur_mult: float = (1.0 + float(stats.get("slot_dur", 0.0))) * (1.75 if high_roller else 1.0)
+	return {
+		"cost_cash": spin_slot_cost() * (3.0 if high_roller else 1.0),
+		"cost_tok": 2 if high_roller else 1,
+		"pair_hot_s": int(round(14.0 * dur_mult)),
+		"triple_hot_s": int(round(30.0 * dur_mult)),
+		"veil_s": int(round(26.0 * dur_mult)),
+	}
+
+# --- Atomic Slot 777 Transaction (S3, G5, G6) ---
 func commit_slot_spin(use_token: bool, high_roller: bool = false) -> Dictionary:
 	if not is_slot_unlocked() or is_paused():
 		return {"ok": false, "reason": "locked_or_paused"}
 	var tok_cost: int = 2 if high_roller else 1
 	var cost_mult: float = 3.0 if high_roller else 1.0
 	var locked_bet: float = spin_slot_cost() * cost_mult
+	var paid_label: String = ""
 	if use_token:
 		if int(data["tokens_777"]) < tok_cost:
 			AudioSynth.play("error", 1.0, -7.0)
 			return {"ok": false, "reason": "no_tokens"}
 		data["tokens_777"] = int(data["tokens_777"]) - tok_cost
+		paid_label = "%d TOK" % tok_cost
 	else:
 		if float(data["tugriki"]) < locked_bet:
 			AudioSynth.play("error", 1.0, -7.0)
 			return {"ok": false, "reason": "no_cash"}
 		data["tugriki"] = float(data["tugriki"]) - locked_bet
+		paid_label = "%s₮" % Palette.fmt_num(locked_bet)
 	var reels: Array = [_roll_slot_weighted(), _roll_slot_weighted(), _roll_slot_weighted()]
 	if int(reels[0]) == int(reels[1]) and _rng.randf() < (0.08 + float(stats.get("slot_luck", 0.0)) * 0.14):
 		reels[2] = reels[0]
 	_spin_receipt_seq += 1
-	var res: Dictionary = resolve_slot_spin(reels, locked_bet, high_roller)
+	var res: Dictionary = resolve_slot_spin(reels, locked_bet, high_roller, paid_label)
 	save_now()
 	return {
 		"ok": true,
@@ -993,10 +1258,15 @@ func commit_slot_spin(use_token: bool, high_roller: bool = false) -> Dictionary:
 		"receipt_id": _spin_receipt_seq,
 	}
 
-func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool = false) -> Dictionary:
+func _set_buff_no_shrink(key: String, dur: float) -> void:
+	active_buffs[key] = maxf(float(active_buffs.get(key, 0.0)), dur)
+
+func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool = false, paid_label: String = "") -> Dictionary:
 	var bet: float = locked_bet if locked_bet > 0.0 else spin_slot_cost()
 	if high_roller and locked_bet <= 0.0:
 		bet = bet * 3.0
+	if paid_label == "":
+		paid_label = "%s₮" % Palette.fmt_num(bet)
 	data["slot_spins"] = int(data["slot_spins"]) + 1
 	var dur_mult: float = (1.0 + float(stats["slot_dur"])) * (1.75 if high_roller else 1.0)
 	var res_mult: float = 2.5 if high_roller else 1.0
@@ -1005,66 +1275,81 @@ func resolve_slot_spin(reels: Array, locked_bet: float = -1.0, high_roller: bool
 	var s1: int = int(reels[1])
 	var s2: int = int(reels[2])
 	var outcome: String = "lose"
-	var msg: String = Loc.t("slot_lose")
+	var msg: String = Loc.tf("slot_receipt_lose", [paid_label])
 	if s0 == s1 and s1 == s2:
 		if s0 == 5:
 			outcome = "jackpot"
 			data["slot_jackpots"] = int(data["slot_jackpots"]) + 1
-			active_buffs["veil"] = 26.0 * dur_mult
-			add_tugriki(round(bet * 18.0))
-			add_ash(round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult))
+			_set_buff_no_shrink("veil", 26.0 * dur_mult)
+			# G6: Slot winnings credit cash ONLY, NOT lifetime turnover plan!
+			add_tugriki(round(bet * 18.0), false)
+			var ga: float = round(220.0 * (1.0 + int(data["selected_tier"]) * 0.8) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult)
+			add_ash(ga)
 			AudioSynth.play("slot_jackpot", 1.0, -2.0)
 			screen_fx.emit(9.0, Palette.GOLD)
-			msg = Loc.t("slot_jackpot")
+			msg = Loc.tf("slot_receipt_win", [paid_label, "7-7-7", "%s₮ +%s♦" % [Palette.fmt_num(round(bet * 18.0)), Palette.fmt_num(ga)]])
 		elif s0 == 0:
 			outcome = "triple"
 			var win_c: float = round(bet * 10.5)
-			add_tugriki(win_c)
-			msg = "+%s₮!" % Palette.fmt_num(win_c)
+			add_tugriki(win_c, false)
+			msg = Loc.tf("slot_receipt_win", [paid_label, "₮₮₮", "%s₮" % Palette.fmt_num(win_c)])
 			AudioSynth.play("slot_win", 1.0, -3.0)
 		elif s0 == 1:
 			outcome = "triple"
 			var g: float = round(140.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * float(syn["slot"]) * res_mult)
 			add_ash(g)
-			msg = "+%s♦!" % Palette.fmt_num(g)
+			msg = Loc.tf("slot_receipt_win", [paid_label, "♦♦♦", "%s♦" % Palette.fmt_num(g)])
 			AudioSynth.play("slot_win", 1.0, -3.0)
 		elif s0 == 2:
 			outcome = "triple"
-			active_buffs["hot"] = 30.0 * dur_mult
-			msg = Loc.tf("slot_buff_hot", [int(30.0 * dur_mult)])
+			var hd: float = 30.0 * dur_mult
+			_set_buff_no_shrink("hot", hd)
+			msg = Loc.tf("slot_receipt_win", [paid_label, "▲▲▲", Loc.tf("slot_buff_hot", [int(hd)])])
 			AudioSynth.play("slot_win", 1.05, -3.0)
 		elif s0 == 3:
 			outcome = "triple"
-			active_buffs["magnet"] = 32.0 * dur_mult
-			msg = Loc.tf("slot_buff_magnet", [int(32.0 * dur_mult)])
+			var md: float = 32.0 * dur_mult
+			_set_buff_no_shrink("magnet", md)
+			msg = Loc.tf("slot_receipt_win", [paid_label, "★★★", Loc.tf("slot_buff_magnet", [int(md)])])
 			AudioSynth.play("slot_win", 1.1, -3.0)
 		else:
 			outcome = "triple"
 			if is_krsk_unlocked():
 				var mg: float = round(12.0 * float(stats["mist_mult"]) * res_mult)
 				add_mist(mg)
-				msg = "+%s≈!" % Palette.fmt_num(mg)
+				msg = Loc.tf("slot_receipt_win", [paid_label, "≈≈≈", "%s≈" % Palette.fmt_num(mg)])
 			else:
-				active_buffs["surge"] = 28.0 * dur_mult
-				msg = Loc.tf("slot_buff_surge", [int(28.0 * dur_mult)])
+				var sd: float = 28.0 * dur_mult
+				_set_buff_no_shrink("surge", sd)
+				msg = Loc.tf("slot_receipt_win", [paid_label, "≈≈≈", Loc.tf("slot_buff_surge", [int(sd)])])
 			AudioSynth.play("slot_win", 1.15, -3.0)
 	elif s0 == s1 or s1 == s2 or s0 == s2:
 		outcome = "pair"
 		var match_sym: int = s0 if (s0 == s1 or s0 == s2) else s1
+		var reward_txt: String = ""
 		if match_sym == 0:
-			add_tugriki(round(bet * 2.55))
+			var pc: float = round(bet * 2.55)
+			add_tugriki(pc, false)
+			reward_txt = "%s₮" % Palette.fmt_num(pc)
 		elif match_sym == 1:
-			add_ash(round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * res_mult))
+			var pa: float = round(45.0 * (1.0 + int(data["selected_tier"])) * float(stats["ash_mult"]) * res_mult)
+			add_ash(pa)
+			reward_txt = "%s♦" % Palette.fmt_num(pa)
 		elif match_sym == 2:
-			active_buffs["hot"] = 14.0 * dur_mult
+			_set_buff_no_shrink("hot", 14.0 * dur_mult)
+			reward_txt = Loc.tf("slot_buff_hot", [int(14.0 * dur_mult)])
 		elif match_sym == 3:
-			active_buffs["magnet"] = 15.0 * dur_mult
+			_set_buff_no_shrink("magnet", 15.0 * dur_mult)
+			reward_txt = Loc.tf("slot_buff_magnet", [int(15.0 * dur_mult)])
 		elif match_sym == 4 and is_krsk_unlocked():
-			add_mist(round(4.0 * float(stats["mist_mult"]) * res_mult))
+			var pm: float = round(4.0 * float(stats["mist_mult"]) * res_mult)
+			add_mist(pm)
+			reward_txt = "%s≈" % Palette.fmt_num(pm)
 		else:
-			active_buffs["surge"] = 14.0 * dur_mult
+			_set_buff_no_shrink("surge", 14.0 * dur_mult)
+			reward_txt = Loc.tf("slot_buff_surge", [int(14.0 * dur_mult)])
 		AudioSynth.play("slot_win", 0.92, -5.0)
-		msg = Loc.t("slot_win_pair")
+		msg = Loc.tf("slot_receipt_win", [paid_label, String(DataRegistry.SLOT_SYMBOLS[match_sym]["label"]).repeat(2), reward_txt])
 	else:
 		AudioSynth.play("error", 0.85, -8.0)
 	state_changed.emit()
@@ -1080,17 +1365,20 @@ func krsk_vent() -> void:
 func krsk_condense() -> float:
 	if not is_krsk_unlocked():
 		return 0.0
-	var p: float = float(data["krsk_pressure"])
-	if p < 15.0:
+	var prev: Dictionary = get_krsk_condense_preview()
+	if not bool(prev["can_condense"]):
 		AudioSynth.play("error", 1.0, -9.0)
 		return 0.0
-	var redline: bool = p >= 75.0
-	var gain: float = round((2.5 + p * 0.16) * (1.0 + int(data["krsk_comp_lv"]) * 0.45) * float(stats["mist_mult"]) * (1.25 if redline else 1.0))
-	data["krsk_pressure"] = maxf(0.0, p - 18.0)
+	var gain: float = float(prev["est_mist"])
+	var redline: bool = bool(prev["in_redline"])
+	data["krsk_pressure"] = maxf(0.0, float(data["krsk_pressure"]) - 18.0)
 	add_mist(gain)
+	data["krsk_synced_once"] = true
 	_grant_story_note("n14")
+	if bool(data.get("vault_ready_for_protocol", false)) and not bool(data["vault_unlocked"]):
+		_unlock_vault_001()
 	if redline:
-		active_buffs["krsk_surge"] = 15.0
+		_set_buff_no_shrink("krsk_surge", 15.0)
 		AudioSynth.play("krsk_surge", 1.0, -6.0)
 		screen_fx.emit(4.5, Palette.AMBER)
 		toast_posted.emit(Loc.t("toast_krsk_surge"), Palette.AMBER)
@@ -1127,6 +1415,12 @@ func krsk_buy(kind: String) -> bool:
 	return true
 
 func choose_ending(ending_id: String) -> void:
+	# N1: Endings are mutually exclusive within a single shift cycle!
+	var chosen: String = String(data.get("cycle_ending_chosen", ""))
+	if chosen != "" and chosen != ending_id:
+		toast_posted.emit(Loc.t("end_cycle_locked"), Palette.GOLD)
+		return
+	data["cycle_ending_chosen"] = ending_id
 	data["ending_seen"] = ending_id
 	var unlocked: Array = data["endings_unlocked"]
 	if ending_id in ["a", "b"] and not unlocked.has(ending_id):
@@ -1155,6 +1449,7 @@ func trigger_prestige() -> void:
 	data["endings_unlocked"] = keep_endings
 	data["total_playtime"] = keep_time
 	data["cycle_playtime"] = 0.0
+	data["cycle_ending_chosen"] = ""
 	data["prestige"] = next_p
 	data["tokens_777"] = 4 if keep_endings.has("b") else 2
 	active_buffs.clear()
@@ -1244,7 +1539,6 @@ func import_save(raw: String) -> bool:
 	if not bool(parsed["ok"]):
 		return false
 	var candidate: Dictionary = parsed["data"]
-	# Backup current valid save AND verify writing candidate BEFORE mutating live state (S1)
 	SaveManager.backup_current_save()
 	if not SaveManager.write_save(candidate):
 		last_save_ok = false
@@ -1281,7 +1575,6 @@ func wipe_all() -> void:
 	SaveManager.backup_current_save()
 	SaveManager.wipe_save()
 	data = SaveManager.default_data()
-	# Preserve user settings across save wipe (S5, Z4)
 	data["lang"] = String(settings.get("lang", "ru"))
 	data["muted"] = bool(settings.get("muted", false))
 	data["sfx_volume"] = float(settings.get("sfx_volume", 0.75))

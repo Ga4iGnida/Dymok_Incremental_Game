@@ -292,6 +292,55 @@ const STRINGS := {
 	"dir_to_tier2_ex": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮ %s).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮ %s)."},
 	"cat_mark_all_read": {"ru": "ПРОЧИТАТЬ ВСЕ", "en": "MARK ALL READ"},
 	"cat_unread_dot": {"ru": "● ", "en": "● "},
+
+	# Package 2: Material choices, crew modes, single-lever 777, KRSK gauge, honest incidents, N1 joint protocol
+	"slot_pull_lever": {"ru": "ДЁРНУТЬ РЫЧАГ (%s) [ENTER]", "en": "PULL LEVER (%s) [ENTER]"},
+	"slot_cur_tok": {"ru": "ВАЛЮТА: ЖЕТОН (%d)", "en": "PAY: TOKEN (%d)"},
+	"slot_cur_cash": {"ru": "ВАЛЮТА: ТУГРИКИ", "en": "PAY: TUGRIKI"},
+	"slot_stake_1x": {"ru": "СТАВКА: 1×", "en": "STAKE: 1×"},
+	"slot_stake_3x": {"ru": "СТАВКА: 3× (×2.5♦/≈)", "en": "STAKE: 3× (×2.5♦/≈)"},
+	"slot_keys_hint": {"ru": "[Enter/Space] Рычаг · [Q] Валюта · [W] Ставка", "en": "[Enter/Space] Spin · [Q] Currency · [W] Stake"},
+	"slot_receipt_win": {"ru": "−%s · %s · +%s", "en": "−%s · %s · +%s"},
+	"slot_receipt_lose": {"ru": "−%s · мимо", "en": "−%s · bust"},
+
+	"krsk_need_more": {"ru": "НУЖНО ЕЩЁ %d%% ТЯГИ", "en": "NEED %d%% MORE"},
+	"krsk_danger_zone": {"ru": "ОПАСНО! 95–99% — СКОРО СРЫВ", "en": "DANGER! 95–99% — BLOWOUT SOON"},
+	"krsk_vent_pts": {"ru": "СТРАВИТЬ (−35 п.п.) [V]", "en": "VENT (−35 pts) [V]"},
+	"krsk_condense_key": {"ru": "КОНДЕНС +%s≈ [C]", "en": "CONDENSE +%s≈ [C]"},
+	"krsk_surge_key": {"ru": "РАЗГОН +%s≈! [C]", "en": "SURGE +%s≈! [C]"},
+	"krsk_protocol_ready": {"ru": "ПРОТОКОЛ №001 ГОТОВ — ОТКРЫТЬ НА ПРИЁМКЕ", "en": "PROTOCOL #001 READY — OPEN AT DESK"},
+	"krsk_sync_done": {"ru": "СИГНАЛ С ВЗЛЁТКОЙ ПОЙМАН — ПОДЪЁМ КОРОБА!", "en": "VZLYOTKA LINK SYNCED — RAISING CRATE!"},
+
+	"shred_preview": {"ru": "След. лист → %d%% жара (+%s♦)", "en": "Next sheet → %d%% heat (+%s♦)"},
+	"shred_hot_warn": {"ru": "ПЕРЕГРЕВ 90–99% (без ×1.5!)", "en": "OVERHEAT 90–99% (no ×1.5!)"},
+	"shred_batches_hint": {"ru": "Бак: %d шт.", "en": "Queue: %d"},
+
+	"desk_cashout_loto": {"ru": "ЗАБРАТЬ ×1.35", "en": "CASHOUT ×1.35"},
+	"desk_risk_loto": {"ru": "ДОТЯНУТЬ 3-Е ОКНО", "en": "RISK 3RD WINDOW"},
+	"desk_crew_auto": {"ru": "ЖУКИ: АВТО-ДУБЛИ", "en": "CREW: AUTO-DUPS"},
+	"desk_crew_seals": {"ru": "ЖУКИ: БЕРЕЧЬ ПЛОМБЫ", "en": "CREW: SAVE SEALS"},
+	"desk_auto_dup_line": {"ru": "АВТО · %s  +%s₮ +%s♦", "en": "AUTO · %s  +%s₮ +%s♦"},
+	"desk_latch_left": {"ru": "ЗАЩЁЛКА ←", "en": "LATCH ←"},
+	"desk_latch_right": {"ru": "→ ЗАЩЁЛКА", "en": "→ LATCH"},
+	"desk_latch_released": {"ru": "КЛАПАН −12!", "en": "VALVE −12!"},
+	"desk_protocol_btn": {"ru": "СВЯЗЬ С КРСК → ПОДНЯТЬ №001", "en": "SYNC KRSK → RAISE #001"},
+
+	"hud_cctv_alert": {"ru": "КАМЕРА! [SPACE]", "en": "CCTV! [SPACE]"},
+	"tree_cap_reached": {"ru": "ДОСТИГНУТ ПРЕДЕЛ", "en": "CAP REACHED"},
+	"tree_preview_fmt": {"ru": "Сейчас: %s  →  После: %s", "en": "Now: %s  →  Next: %s"},
+	"tree_keys_hint": {"ru": "Стрелки — выбор узла · Enter — купить", "en": "Arrows — select node · Enter — buy"},
+	"tree_first_avail": {"ru": "ПЕРВЫЙ ШАГ", "en": "FIRST STEP"},
+
+	"audit_failed": {"ru": "ЧП СО ШТРАФОМ (%d) — без бонуса.", "en": "INCIDENT FINED (%d) — no bonus."},
+	"perk_tok_name": {"ru": "Жестянка с жетонами", "en": "Token Tin"},
+	"perk_tok_desc": {"ru": "+2 жетона 777 прямо сейчас", "en": "+2 777 tokens immediately"},
+	"perk_ash_name": {"ru": "Мешок золы", "en": "Ash Sack"},
+	"perk_ash_desc": {"ru": "Крупная порция ♦ в шредер", "en": "Large instant ♦ Ash burst"},
+	"perk_surge_name": {"ru": "Ударный форсаж", "en": "Overdrive Surge"},
+	"perk_surge_desc": {"ru": "×2 скретч и ×2.5♦ на 35с", "en": "×2 scratch & ×2.5♦ for 35s"},
+
+	"end_cycle_locked": {"ru": "В этой смене уже выбран другой исход. Второй — в Новой Ревизии+.", "en": "Another ending was already locked this shift. Unlock the other in Fresh Audit+."},
+	"cat_crates_summary": {"ru": "Мест по накладной: 40 · Ручных: %d · Авто: %d", "en": "Waybill crates: 40 · Manual: %d · Auto: %d"},
 }
 
 static func t(key: String) -> String:
