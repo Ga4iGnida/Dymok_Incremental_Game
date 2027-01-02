@@ -98,7 +98,7 @@ func _build() -> void:
 	for nid in V2Catalog.META_ORDER:
 		var b := Button.new()
 		b.name = "MetaNode_" + nid
-		b.clip_text = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var id_c := String(nid)
 		b.pressed.connect(func():
 			_selected_node = id_c

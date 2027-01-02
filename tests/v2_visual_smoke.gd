@@ -144,7 +144,8 @@ func _run() -> void:
 	_scene._meta_view._refresh()
 	await _capture("v2-p4-09-meta-tree-after-contracts-ru-1600")
 
-	# New Night #2 as Brigadier (visibly different first minute: Auto-Opener + Clamp + 3 L packs!)
+	# New Night #2 as Brigadier (sell starter 005 first so handover is cleanly allowed!)
+	_gs.profile["active_pack"] = {}
 	_gs.profile["story"]["krsk_017_verified"] = true
 	_gs.profile["meta"]["night_id"] = "night_qa_2"
 	_gs.perform_handover("brig", "hands_free")
