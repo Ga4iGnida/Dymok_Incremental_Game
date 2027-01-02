@@ -135,9 +135,14 @@ jobs:
             }
 
             async function uploadViaRealClick(filePath) {
+              const box = await page.locator("#dymok-file-input").boundingBox();
+              console.log("Q7 UPLOAD OVERLAY BOX:", JSON.stringify(box));
+              if (!box || box.width < 50 || box.height < 20) {
+                throw new Error("Q7 upload overlay not placed over button: " + JSON.stringify(box));
+              }
               const [chooser] = await Promise.all([
                 page.waitForEvent("filechooser", { timeout: 10000 }),
-                page.mouse.click(752, 507)
+                page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5)
               ]);
               await chooser.setFiles(filePath);
             }

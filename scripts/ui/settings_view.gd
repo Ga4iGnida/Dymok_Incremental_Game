@@ -320,9 +320,6 @@ func _process(_delta: float) -> void:
 func _sync_web_upload_overlay() -> void:
 	if not OS.has_feature("web"):
 		return
-	var win = JavaScriptBridge.get_interface("window")
-	if win == null:
-		return
 	var show_ul: bool = is_visible_in_tree() and not is_confirm_open() and _btn_ul != null and _btn_ul.is_visible_in_tree()
 	var r: Rect2 = _btn_ul.get_global_rect() if show_ul else Rect2()
 	var key: String = "%s:%d:%d:%d:%d" % [str(show_ul), int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
@@ -330,9 +327,9 @@ func _sync_web_upload_overlay() -> void:
 		return
 	_last_ul_rect_key = key
 	if show_ul:
-		win.dymokPlaceUploadOverlay(true, r.position.x, r.position.y, r.size.x, r.size.y)
+		JavaScriptBridge.eval("window.dymokPlaceUploadOverlay && window.dymokPlaceUploadOverlay(true, %d, %d, %d, %d);" % [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)])
 	else:
-		win.dymokPlaceUploadOverlay(false, 0, 0, 0, 0)
+		JavaScriptBridge.eval("window.dymokPlaceUploadOverlay && window.dymokPlaceUploadOverlay(false, 0, 0, 0, 0);")
 
 func _build_confirm_overlay() -> void:
 	_confirm_layer = Control.new()
