@@ -444,7 +444,7 @@ func _run() -> void:
 				break
 			mask_p6.scratch_circle(float(px6), float(py6), 6.0, 6, true)
 	var p6_prog: float = mask_p6.get_effective_progress()
-	_require(mask_p6.seal_broken and mask_p6.latch_left_open and p6_prog >= 0.45, "P1 P6 setup seal_broken + latch_left_open + >=45% (got %.2f)" % p6_prog)
+	_require(mask_p6.seal_broken and mask_p6.latch_left_open and p6_prog >= 0.45, "P1 P6 setup seal_broken + latch_left_open + >=45%% (got %.2f)" % p6_prog)
 	_scene._desk._change_tier(-1) # queue batch 5 for next parcel — active P6 must NOT reset!
 	_require(int(_gs.data["selected_tier"]) == 4 and mask_p6.tier == 5 and String(mask_p6.preview_obj.get("id", "")) == p6_obj_id, "P1 changing tier while P6 started queues next batch without resetting P6")
 	_gs.save_now()

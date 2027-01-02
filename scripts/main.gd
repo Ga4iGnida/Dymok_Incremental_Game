@@ -733,6 +733,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_game()
 		elif k == KEY_L:
 			GameState.toggle_lang()
+		elif k == KEY_S:
+			_open_settings_from_title()
 		return
 	if not GameState.in_game:
 		return
