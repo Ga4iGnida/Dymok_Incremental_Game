@@ -31,6 +31,17 @@ static var _sm_reg: Font = null
 static var _sm_bold: Font = null
 static var _ruble_fb: FontFile = null
 
+static func release_fonts() -> void:
+	if _px_reg != null:
+		_px_reg.fallbacks = []
+	if _px_bold != null:
+		_px_bold.fallbacks = []
+	_px_reg = null
+	_px_bold = null
+	_sm_reg = null
+	_sm_bold = null
+	_ruble_fb = null
+
 static func _get_ruble_fallback() -> FontFile:
 	if _ruble_fb == null:
 		_ruble_fb = load("res://assets/fonts/PressStart2P-Regular.ttf") as FontFile

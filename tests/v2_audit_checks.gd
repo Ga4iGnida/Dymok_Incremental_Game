@@ -142,4 +142,5 @@ func _run() -> void:
 	_assert(not bool(sm.parse_profile('{"version":1,"shift":5}')["ok"]), "RC7 v1 save JSON rejected by V2 parser (no silent auto-convert)")
 
 	print("=== V2 P1 AUDIT SUMMARY: %d failure(s) ===" % _fails)
+	V2Palette.release_fonts()
 	quit(0 if _fails == 0 else 1)

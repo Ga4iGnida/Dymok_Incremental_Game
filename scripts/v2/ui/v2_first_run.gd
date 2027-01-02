@@ -29,6 +29,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_refresh()
 	_layout()
+	call_deferred("_layout")
 
 func _build() -> void:
 	var bg := ColorRect.new()
@@ -41,6 +42,8 @@ func _build() -> void:
 	add_child(_panel)
 
 	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_panel.add_child(scroll)
 
@@ -185,11 +188,12 @@ func _refresh() -> void:
 	V2Palette.reapply_fonts_recursive(self)
 
 func _layout() -> void:
-	var pad_x: float = 24.0 if size.x >= 1100.0 else 12.0
-	var pad_y: float = 24.0 if size.y >= 700.0 else 12.0
-	var pw: float = minf(1140.0, size.x - pad_x * 2.0)
-	var ph: float = minf(660.0, size.y - pad_y * 2.0)
-	_panel.position = Vector2(round((size.x - pw) * 0.5), round((size.y - ph) * 0.5))
+	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var pad_x: float = 24.0 if vs.x >= 1100.0 else 12.0
+	var pad_y: float = 24.0 if vs.y >= 700.0 else 12.0
+	var pw: float = maxf(320.0, minf(1140.0, vs.x - pad_x * 2.0))
+	var ph: float = maxf(260.0, minf(660.0, vs.y - pad_y * 2.0))
+	_panel.position = Vector2(round((vs.x - pw) * 0.5), round((vs.y - ph) * 0.5))
 	_panel.size = Vector2(pw, ph)
 
 func focus_initial() -> void:

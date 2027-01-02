@@ -225,4 +225,5 @@ func _run() -> void:
 	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 profile persisted across reload (%d ₽)" % cash_saved)
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
+	V2Palette.release_fonts()
 	quit(0 if _errors.is_empty() else 1)

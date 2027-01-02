@@ -260,10 +260,10 @@ func _recompute_rects() -> void:
 		for i in range(4):
 			_c_row_rects.append(Rect2(_carrier_rect.position.x + 16.0, rtop + i * rh_row, _carrier_rect.size.x - 32.0, rh_row - 6.0))
 	else:
-		# Carrier L sleeve sits squarely on the PVC mat (center-lower desk)
-		var sw: float = minf(rw * 0.44, 384.0)
+		# Carrier L sleeve sits squarely inside the dark-teal PVC cutting mat
+		var sw: float = minf(rw * 0.38, 340.0)
 		var sh: float = round(sw * (84.0 / 128.0))
-		_carrier_rect = Rect2(round(rx + (rw - sw) * 0.5), round(ry + rh * 0.56 - sh * 0.5), round(sw), round(sh))
+		_carrier_rect = Rect2(round(rx + (rw - sw) * 0.5), round(ry + rh * 0.72 - sh * 0.5), round(sw), round(sh))
 		var strip_y: float = _carrier_rect.position.y + sh * (35.0 / 84.0)
 		var hit_s: float = maxf(54.0, sh * 0.30)
 		_tab_rect = Rect2(round(_carrier_rect.position.x - hit_s * 0.12), round(strip_y - hit_s * 0.5), round(hit_s), round(hit_s))
@@ -553,9 +553,9 @@ func _draw_evaluating(ab: Dictionary) -> void:
 	var ry := _room_rect.position.y
 	var rw := _room_rect.size.x
 	var rh := _room_rect.size.y
-	var sw: float = minf(rw * 0.44, 384.0)
+	var sw: float = minf(rw * 0.38, 340.0)
 	var sh: float = round(sw * (84.0 / 128.0))
-	var base_r := Rect2(round(rx + (rw - sw) * 0.5), round(ry + rh * 0.58 - sh * 0.5), round(sw), round(sh))
+	var base_r := Rect2(round(rx + (rw - sw) * 0.5), round(ry + rh * 0.72 - sh * 0.5), round(sw), round(sh))
 	if kind != "receipt_017" and _sleeve_open != null:
 		draw_texture_rect(_sleeve_open, base_r, false)
 	var item_tex: Texture2D = _item_005 if kind == "item_005" else (_item_017 if kind == "receipt_017" else _item_clean)

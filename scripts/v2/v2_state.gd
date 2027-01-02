@@ -26,6 +26,9 @@ func _ready() -> void:
 	profile = loaded["data"]
 	_ensure_initial_state()
 
+func _exit_tree() -> void:
+	V2Palette.release_fonts()
+
 func _apply_settings_runtime() -> void:
 	V2Loc.set_lang(String(settings.get("lang", "ru")))
 	V2Palette.font_mode = String(settings.get("font_mode", "pixel"))
