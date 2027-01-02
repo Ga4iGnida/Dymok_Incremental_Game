@@ -195,7 +195,7 @@ jobs:
             }
             await page.mouse.up();
             await page.keyboard.down("KeyE");
-            await page.waitForTimeout(3200);
+            await page.waitForTimeout(5000);
             await page.keyboard.up("KeyE");
             await page.keyboard.press("Enter"); // Dismiss first-discovery card
             await page.waitForTimeout(500);

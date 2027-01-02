@@ -324,12 +324,10 @@ func _run() -> void:
 	_gs.data["muted"] = true
 	_gs.data["tugriki"] = 5000.0
 	_gs.data["lifetime_tugriki"] = 600000.0
-	_gs.data["tree"]["d_rad1"] = 1
-	_gs.data["tree"]["tier_2"] = 1
-	_gs.data["tree"]["tier_3"] = 1
-	_gs.data["tree"]["tier_4"] = 1
-	_gs.data["tree"]["tier_5"] = 1
-	_gs.data["tree"]["tier_6"] = 1
+	for _tn in DataRegistry.TREE_NODES:
+		var _tid: String = String(_tn["id"])
+		if not (_tid in ["h_beetle", "h_intern", "h_cyclone"]):
+			_gs.data["tree"][_tid] = 1
 	_gs.recalc_stats()
 	_scene._start_game()
 	# P0 #1a: curator_eye failure -> explicit failure receipt (NOT empty perk draft!) -> Enter -> next parcel & next incident
