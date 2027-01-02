@@ -69,6 +69,7 @@ func _ready() -> void:
 		_ending.open_ending()
 	)
 	_desk.request_open_tree.connect(_open_tree_node)
+	_desk.request_open_krsk.connect(func(): _switch_tab("krsk"))
 	_stage.add_child(_desk)
 	_fit_full(_desk)
 
@@ -234,6 +235,7 @@ func _ready() -> void:
 		_toast_timer = 0.0
 	)
 	GameState.story_beat_triggered.connect(_show_story_beat)
+	GameState.coax_knocked.connect(func(): _trigger_fx(4.0, Palette.CYAN))
 	GameState.recovery_needed.connect(_show_recovery)
 
 	GameState.ending_triggered.connect(func(eid: String):
@@ -423,7 +425,7 @@ func _refresh_title() -> void:
 	if logo != null:
 		logo.text = Loc.t("game_title")
 	_title_sub.text = Loc.t("title_tagline")
-	var has_progress: bool = int(GameState.data.get("opened_count", 0)) > 0
+	var has_progress: bool = int(GameState.data.get("opened_count", 0)) > 0 or int(GameState.data.get("prestige", 0)) > 0
 	if has_progress:
 		_title_meta.visible = true
 		_title_meta.text = Loc.tf("title_continue_meta", [
@@ -646,6 +648,7 @@ func _switch_tab(tab_id: String) -> void:
 		_catalog.open_with_mode("notes" if GameState.unread_notes > 0 else "objects", GameState.unread_notes)
 	if tab_id in ["desk", "777", "krsk"]:
 		AudioSynth.set_scene_audio("climax" if (tab_id == "desk" and bool(GameState.data.get("vault_unlocked", false))) else tab_id)
+	GameState.notify_station_visited(tab_id)
 	_hud.set_active_tab(tab_id)
 	var views: Dictionary = {
 		"desk": _desk,

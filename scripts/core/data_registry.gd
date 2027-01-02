@@ -345,7 +345,7 @@ const TREE_NODES := [
 	{"id":"tier_6","branch":"anomaly","x":0,"y":-192,"req":["tier_5","a_luck2"],"max_lv":1,"cur":"tugriki","base":3800000,"grow":1.0,
 		"name_ru":"ПАРТИЯ 6: ШАХТА","name_en":"BATCH 6: REPAIR KIT","desc_ru":"Открывает ремкомплекты шахты","desc_en":"Unlocks shaft repair kits","eff":{"unlock_tier":5}},
 	{"id":"a_fine","branch":"anomaly","x":56,"y":-188,"req":["a_seal_c"],"max_lv":3,"cur":"mist","base":28,"grow":2.9,
-		"name_ru":"Отмазка Р.М.","name_en":"R.M. Waiver","desc_ru":"Штрафы на ЧП -50%","desc_en":"Incident fines -50%","eff":{"fine_cut":0.50}},
+		"name_ru":"Отмазка Р.М.","name_en":"R.M. Waiver","desc_ru":"Штрафы на ЧП -28%","desc_en":"Incident fines -28%","eff":{"fine_cut":0.28}},
 	{"id":"a_key","branch":"anomaly","x":0,"y":-240,"req":["a_class","tier_6"],"max_lv":1,"cur":"mist","base":140,"grow":1.0,"keystone":true,
 		"name_ru":"★ ТЁМНЫЙ ОПТ","name_en":"★ DARK WHOLESALE","desc_ru":"+80% шанс редких, ×1.4 к цене чертовщины+","desc_en":"+80% luck, ×1.4 Haunted+ value","eff":{"kp_dark":1.0,"luck":0.80}},
 
@@ -553,12 +553,12 @@ const OBJECT_REACTIONS := {
 const NOTE_UNLOCK_HINTS := {
 	"n01": {"ru": "Откроется после первой коробки.", "en": "Unlocks after crate #1."},
 	"n02": {"ru": "Откроется к 5-й вскрытой коробке.", "en": "Unlocks by crate #5."},
-	"n03": {"ru": "Откроется на партиях после 5-й коробки.", "en": "Unlocks from deliveries after crate #5."},
+	"n03": {"ru": "Вскрой первую коробку Партии 2 «ДЫМ-ЛОТО».", "en": "Open your first Batch 2 scratcher."},
 	"n04": {"ru": "Накопи 18 Золы через шредер.", "en": "Reach 18 Ash using the shredder."},
 	"n05": {"ru": "Переживи первую проверку ККТ.", "en": "Encounter the first KKT audit."},
 	"n06": {"ru": "Доступно с Партии 2 «ДЫМ-ЛОТО».", "en": "Unlocks once Batch 2 is open."},
 	"n07": {"ru": "Найми первого Пепельного жука.", "en": "Hire your first Ash Beetle."},
-	"n08": {"ru": "Доступно с Партии 3 (Сургуч).", "en": "Unlocks once Batch 3 is open."},
+	"n08": {"ru": "Вскрой первую коробку Партии 3 (Сургуч).", "en": "Open your first Batch 3 wax pack."},
 	"n09": {"ru": "Открой автомат «ДЫМ'ОК-777» (55K оборот).", "en": "Unlock DYM'OK-777 (55K turnover)."},
 	"n10": {"ru": "Вскрой Партию 4 (Жестянка).", "en": "Open Batch 4 (Mystery Tin)."},
 	"n11": {"ru": "Доступно с Партии 3 (Сургуч).", "en": "Unlocks once Batch 3 is open."},
@@ -566,9 +566,9 @@ const NOTE_UNLOCK_HINTS := {
 	"n13": {"ru": "Открой канал КРСК (2.4M оборот).", "en": "Unlock KRSK duct (2.4M turnover)."},
 	"n14": {"ru": "Сделай первую конденсацию в КРСК.", "en": "Perform your first KRSK condense."},
 	"n15": {"ru": "Вскрой Партию 5 (Папка).", "en": "Open Batch 5 (Security Folder)."},
-	"n16": {"ru": "Вскрой Партию 6 (Ремкомплект шахты).", "en": "Open Batch 6 (Shaft Repair Kit)."},
-	"n17": {"ru": "Доберись до 20M оборота.", "en": "Reach 20M turnover."},
-	"n18": {"ru": "Прими решение по Коробке №001.", "en": "Make your choice on Crate #001."},
+	"n16": {"ru": "Подними Короб №001 после ответа Взлётки.", "en": "Raise Crate #001 after Vzlyotka responds."},
+	"n17": {"ru": "Доберись до 20M оборота (или 42M + Партия 6).", "en": "Reach 20M turnover (or 42M + Batch 6)."},
+	"n18": {"ru": "Прими решение по Коробу №001.", "en": "Make your choice on Crate #001."},
 }
 
 # Package 4 (N3): 6 concise milestone story beats shown non-blockingly on Desk

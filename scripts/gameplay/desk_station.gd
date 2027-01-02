@@ -3,6 +3,7 @@ extends Control
 
 signal request_ending
 signal request_open_tree(node_id: String)
+signal request_open_krsk
 
 const ROOM_EARLY_PATH := "res://assets/art/desk_room_early.png"
 const ROOM_LATE_PATH := "res://assets/art/desk_room_late.png"
@@ -361,7 +362,13 @@ func _build_scene() -> void:
 	_protocol_btn.size = Vector2(280, 42)
 	_protocol_btn.visible = false
 	Palette.style_button(_protocol_btn, Palette.RUST, Palette.CYAN, Palette.WHITE, 11, true)
-	_protocol_btn.pressed.connect(func(): GameState.trigger_joint_protocol())
+	_protocol_btn.pressed.connect(func():
+		var pstage: int = int(GameState.data.get("protocol_stage", 0))
+		if pstage == 1:
+			request_open_krsk.emit()
+		elif pstage == 2:
+			GameState.raise_crate_001()
+	)
 	add_child(_protocol_btn)
 
 	_vault_btn = Button.new()
@@ -486,7 +493,8 @@ func _change_tier(dir: int) -> void:
 
 func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: bool, safe_cashout_mult: float = 0.0) -> void:
 	_loto_bar.visible = false
-	GameState.open_parcel(tier, seal_broken, match3, is_golden, safe_cashout_mult)
+	var src: String = "coop" if (mask != null and mask.helper_assisted) else "human"
+	GameState.open_parcel(tier, seal_broken, match3, is_golden, safe_cashout_mult, src)
 
 func _push_belt_receipt(count: int, cash: float, ash: float) -> void:
 	_receipts.push_front({"kind": "belt", "count": count, "cash": cash, "ash": ash})
@@ -580,6 +588,8 @@ func _render_result_card() -> void:
 		bonus = " · " + Loc.t("desk_match3")
 	if bool(res.get("golden", false)):
 		bonus += Loc.t("desk_gold_bonus")
+	if bool(obj.get("clue", false)):
+		bonus += " · " + Loc.t("desk_clue_tag")
 	_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
 	var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
 	var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
@@ -793,7 +803,9 @@ func _get_directive_text() -> String:
 		_: return Loc.tf("dir_to_vault", [Palette.fmt_num(float(GameState.data.get("lifetime_tugriki", 0.0)))])
 
 func _update_hint_text() -> void:
-	if not _smoke_puffs.is_empty():
+	if mask != null and not mask.is_open and bool(GameState.current_parcel.get("is_l_folder", false)) and not bool(GameState.data.get("l_folder_reconciled", false)):
+		_hint_lbl.text = Loc.t("desk_l_folder_tag")
+	elif not _smoke_puffs.is_empty():
 		_hint_lbl.text = Loc.t("desk_smoke_hint")
 	elif mask != null and not mask.is_open and not mask.seal_broken and int(GameState.data.get("opened_count", 0)) < 3:
 		_hint_lbl.text = Loc.t("desk_seal_cue")
@@ -876,11 +888,20 @@ func _refresh() -> void:
 		_stamp_btn.text = Loc.t("stamp_idle")
 		Palette.style_button(_stamp_btn, Palette.CONCRETE_DK, Palette.STEEL, Palette.MUTED, 10, true)
 
-	# N1: Joint NSK/KRSK Protocol button before Crate #001 rises
-	var need_protocol: bool = bool(GameState.data.get("vault_ready_for_protocol", false)) and not bool(GameState.data.get("vault_unlocked", false))
-	_protocol_btn.visible = need_protocol
-	_protocol_btn.text = Loc.t("desk_protocol_btn")
-	_vault_btn.visible = bool(GameState.data.get("vault_unlocked", false))
+	# N1: Two-step NSK <-> KRSK Co-op Protocol before Crate #001 rises
+	var pstage: int = int(GameState.data.get("protocol_stage", 0))
+	var vault_open: bool = bool(GameState.data.get("vault_unlocked", false))
+	if not vault_open and pstage == 1:
+		_protocol_btn.visible = true
+		_protocol_btn.text = Loc.t("desk_go_krsk_btn")
+		Palette.style_button(_protocol_btn, Palette.CYAN_DK, Palette.GOLD, Palette.WHITE, 11, true)
+	elif not vault_open and pstage == 2:
+		_protocol_btn.visible = true
+		_protocol_btn.text = Loc.t("desk_raise_001_btn")
+		Palette.style_button(_protocol_btn, Palette.TOXIC_DK, Palette.GOLD, Palette.WHITE, 11, true)
+	else:
+		_protocol_btn.visible = false
+	_vault_btn.visible = vault_open
 	_vault_btn.text = Loc.t("desk_open_vault")
 	var is_smoke: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "smoke_leak"
 	_fan_btn.visible = is_smoke

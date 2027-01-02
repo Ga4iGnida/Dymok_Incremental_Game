@@ -281,7 +281,8 @@ func _refresh() -> void:
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 		_detail_meta.text = Loc.tf("cat_crates_summary", [
-			int(GameState.data.get("manual_opened_count", 0)),
+			int(GameState.data.get("human_opened_count", 0)),
+			int(GameState.data.get("coop_opened_count", 0)),
 			int(GameState.data.get("auto_opened_count", 0)),
 		])
 		_detail_desc.text = Loc.pick("18 оборванных записок и накладных о шахте между Немировича, 156 и Красноярском.", "18 torn slips and notes tracing the duct between Nemirovicha 156 and Krasnoyarsk.")
@@ -300,7 +301,8 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 		_detail_meta.text = "[%s] · %s%s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt]), clue_tag]
 		var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
 		var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
-		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"]) + (("\n\n" + rx_txt) if rx_txt != "" else "")
+		var l_note: String = Loc.t("l_archive_note") if (String(obj["id"]) == "dym_017" and bool(GameState.data.get("l_folder_reconciled", false))) else ""
+		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"]) + (("\n\n" + rx_txt) if rx_txt != "" else "") + l_note
 	else:
 		_detail_title.text = Loc.t("cat_unknown_lot")
 		_detail_title.add_theme_color_override("font_color", Palette.STEEL_LT)

@@ -138,8 +138,9 @@ func show_choices(choices: Array) -> void:
 		return
 
 	_mode = "choice"
-	_header.text = Loc.t("audit_survived")
-	_header.add_theme_color_override("font_color", Palette.GOLD)
+	var was_active: bool = bool(GameState.last_audit_result.get("active_clear", true))
+	_header.text = Loc.t("audit_handled" if was_active else "audit_waited_out")
+	_header.add_theme_color_override("font_color", Palette.GOLD if was_active else Palette.CYAN)
 	_sub.text = Loc.tf("perk_owned_count", [GameState.data.get("perks", []).size(), DataRegistry.PERKS.size()])
 	for p in choices:
 		var card := PanelContainer.new()

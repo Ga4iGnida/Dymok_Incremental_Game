@@ -339,9 +339,10 @@ func _apply_camera_beat(ending_id: String, beat_idx: int) -> void:
 		_scene_art.position = _cam_target_pos
 
 func _build_epi_beats(ending_id: String) -> Array:
+	var l_extra: String = Loc.t("epi_a_l_reconciled" if ending_id == "a" else "epi_b_l_reconciled") if bool(GameState.data.get("l_folder_reconciled", false)) else ""
 	if ending_id == "a":
-		return [Loc.t("end_epi_a_1"), Loc.t("end_epi_a_2"), Loc.t("end_epi_a_3")]
-	return [Loc.t("end_epi_b_1"), Loc.t("end_epi_b_2"), Loc.t("end_epi_b_3")]
+		return [Loc.t("end_epi_a_1"), Loc.t("end_epi_a_2") + l_extra, Loc.t("end_epi_a_3")]
+	return [Loc.t("end_epi_b_1"), Loc.t("end_epi_b_2") + l_extra, Loc.t("end_epi_b_3")]
 
 func _on_lang_changed() -> void:
 	if not visible:
@@ -363,7 +364,15 @@ func _on_lang_changed() -> void:
 
 func _render_pres_confirm() -> void:
 	var cur_mult: float = GameState.get_prestige_mult()
-	_pres_confirm_lbl.text = Loc.tf("end_pres_compare", [cur_mult, _pending_next_mult])
+	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
+	var e_str: String = ", ".join(unlocked_e).to_upper() if not unlocked_e.is_empty() else Loc.t("end_none")
+	_pres_confirm_lbl.text = Loc.tf("end_pres_compare", [
+		cur_mult,
+		_pending_next_mult,
+		(GameState.data.get("catalog", {}) as Dictionary).size(),
+		(GameState.data.get("notes", []) as Array).size(),
+		e_str,
+	])
 	_btn_pres_cancel.text = Loc.t("set_cancel")
 	_btn_pres_yes.text = Loc.tf("end_pres_confirm_yes", [_pending_next_mult])
 

@@ -271,8 +271,21 @@ func _run() -> void:
 	_scene._ending._btn_pres_yes.pressed.emit()
 	_require(int(_gs.data["prestige"]) == 1 and _scene._desk.mask.tier == 0, "Prestige resets live scene after confirm")
 	# Capture Ending B cleanly on Cycle 2 (N1 mutually exclusive per cycle!)
+	for _tn_b in DataRegistry.TREE_NODES:
+		var _tid_b: String = String(_tn_b["id"])
+		if not (_tid_b in ["h_beetle", "h_intern", "h_cyclone"]):
+			_gs.data["tree"][_tid_b] = 1
+	_gs.recalc_stats()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
-	_gs.trigger_joint_protocol()
+	_require(int(_gs.data.get("protocol_stage", 0)) == 1, "N1 Cycle 2 enters protocol_stage==1 on KRSK knock")
+	await _tab("krsk", "29-krsk-protocol-ru")
+	_require(_scene._krsk._btn_protocol_answer.visible, "N1 KRSK protocol answer button visible at stage 1")
+	_scene._krsk._btn_protocol_answer.pressed.emit()
+	_require(int(_gs.data.get("protocol_stage", 0)) == 2, "N1 KRSK valve answer advances protocol_stage to 2")
+	_scene._switch_tab("desk")
+	_require(_scene._desk._protocol_btn.visible, "N1 desk raise 001 button visible at stage 2")
+	_scene._desk._protocol_btn.pressed.emit()
+	_require(bool(_gs.data["vault_unlocked"]), "N1 desk button raises Crate #001")
 	_scene._desk._vault_btn.pressed.emit()
 	_scene._ending._btn_b.pressed.emit()
 	await _capture("18-ending-b-ru")
@@ -390,6 +403,19 @@ func _run() -> void:
 		_scene._unhandled_input(p_ev)
 		_scene._desk.dismiss_result_if_open()
 	_gs.active_audit = {}
+
+	# G9: DeskHelpers in preserve_seals mode NEVER breaks an intact seal!
+	_gs.data["tree"]["h_intern"] = 1
+	_gs.data["helper_mode"] = "preserve_seals"
+	_gs.recalc_stats()
+	_gs.data["selected_tier"] = 0
+	_gs.current_parcel = {}
+	_scene._desk.mask.spawn_parcel(0)
+	_scene._desk.helpers._intern_timer = 0.01
+	_scene._desk.helpers._process(0.05)
+	_require(not _scene._desk.mask.seal_broken, "G9 Intern Hand never breaks seal in preserve_seals mode")
+	_gs.data["tree"]["h_intern"] = 0
+	_gs.recalc_stats()
 
 	# P1: P2 scratcher at ~50% stops at choice (E/helpers cannot skip!) & survives TWO scene reloads without Title reroll
 	_gs.data["selected_tier"] = 1

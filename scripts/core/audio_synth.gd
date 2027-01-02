@@ -34,7 +34,7 @@ const _THROTTLE_MS := {
 	"open_dup": 110,
 }
 
-const _PRIORITY_KEYS := ["audit", "jam", "ending_a", "ending_b", "ending", "slot_jackpot"]
+const _PRIORITY_KEYS := ["audit", "jam", "ending_a", "ending_b", "ending", "slot_jackpot", "coax_knock"]
 
 func _ready() -> void:
 	_audio_rng.seed = 147777
@@ -116,6 +116,7 @@ func _build_cache() -> void:
 	_streams["krsk_surge"] = _gen_arp([440.0, 659.0, 880.0, 1175.0], 0.055, 0.30, false)
 	_streams["pause"] = _gen_tone(0.045, 290.0, 210.0, 0.16, false)
 	_streams["stamp_idle"] = _gen_pop(0.05, 190.0, 95.0, 0.18)
+	_streams["coax_knock"] = _gen_arp([420.0, 0.0, 420.0], 0.085, 0.44, false)
 
 	# Z1: 4 long ambient room loops (16-20s seamless WAV assets, fallback to procedural synth)
 	var amb_defs := {
@@ -242,6 +243,9 @@ func play(key: String, pitch: float = 1.0, vol_db: float = -4.0) -> void:
 	target_p.pitch_scale = clampf(pitch, 0.5, 2.8)
 	target_p.volume_db = vol_db + linear_to_db(clampf(sfx_volume, 0.001, 1.0))
 	target_p.play()
+
+func play_shred() -> void:
+	play("shred", _audio_rng.randf_range(0.9, 1.15), -9.0)
 
 func play_scratch(material: int, combo: float) -> void:
 	if muted or sfx_volume <= 0.001:

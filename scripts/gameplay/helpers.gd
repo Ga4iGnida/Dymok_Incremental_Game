@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 			if GameState.shred_jam_clicks > 0:
 				_intern_target_pos = Vector2(1080, 350)
 				GameState.slam_unjam()
-			elif not mask.is_open and not mask.awaiting_scratcher_choice and not mask.seal_broken:
+			elif not mask.is_open and not mask.awaiting_scratcher_choice and not mask.seal_broken and GameState.get_helper_mode() != "preserve_seals":
 				_intern_target_pos = mask.position + Vector2(mask.seal_center.x, mask.seal_center.y) * MaskCanvas.CELL_PX
 				mask.break_seal_by_helper()
 				intern_slammed.emit(_intern_target_pos)

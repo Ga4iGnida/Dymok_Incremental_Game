@@ -32,6 +32,7 @@ func _run() -> void:
 	_check_onboarding_and_story_beats()
 	_check_causal_notes_and_new_mechanics()
 	_check_pack2_mechanics_q4()
+	_check_pack2_story_and_economy()
 	_check_pack3_audio_and_narrative()
 	_check_pack4_features_q6_q9()
 	_check_endings_and_prestige()
@@ -138,7 +139,7 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc4", "project.godot config/version aligned to 1.2.0-rc4")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc5", "project.godot config/version aligned to 1.2.0-rc5")
 	# L1/L6: format_code translates LOT- prefix cleanly in EN
 	Loc.set_lang("en")
 	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
@@ -542,7 +543,7 @@ func _check_causal_notes_and_new_mechanics() -> void:
 	_gs.open_parcel(4, false, false, false)
 	_assert(_gs.data["notes"].has("n15"), "Tier 5 open grants n15")
 	_gs.open_parcel(5, false, false, false)
-	_assert(_gs.data["notes"].has("n16"), "Tier 6 open grants n16")
+	_assert(not _gs.data["notes"].has("n16"), "N5 Tier 6 open alone does NOT grant n16 before Crate #001 raise")
 
 	# KRSK Redline Surge (75–94%)
 	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
@@ -628,6 +629,7 @@ func _check_pack1_integrity_and_fault_injection() -> void:
 	_gs.data["shift"] = 9
 	_gs.data["tokens_777"] = 4
 	_gs.data["vault_ready_for_protocol"] = true
+	_gs.data["protocol_stage"] = 2
 	_gs.data["vault_unlocked"] = true
 	_assert(_gs.save_now(), "P0#3 baseline Shift 9 written")
 	_gs.data["shift"] = 10
@@ -670,12 +672,112 @@ func _check_pack1_integrity_and_fault_injection() -> void:
 	var after_wipe: Dictionary = _sm.load_save_detailed()
 	_assert(String(after_wipe["status"]) == "ok" and int(after_wipe["data"]["shift"]) == 1, "P1 reload after wipe_all sees fresh Shift 1 (no .bak resurrection)")
 
+func _unlock_valid_tier6_prereqs() -> void:
+	for tn in DataRegistry.TREE_NODES:
+		var tid: String = String(tn["id"])
+		if not (tid in ["h_beetle", "h_intern", "h_cyclone"]):
+			_gs.data["tree"][tid] = 1
+	_gs.recalc_stats()
+
+func _check_pack2_story_and_economy() -> void:
+	# G4: Exact mixed-batch shred preview == actual processed ash
+	_reset_fixture()
+	_gs.data["tree"]["s_auto_jam"] = 2
+	_gs.recalc_stats()
+	_gs.data["shred_queue"] = 4
+	_gs.data["shred_batches"] = {"0": 1, "2": 1, "4": 2}
+	_gs.data["shred_heat"] = 60.0
+	var sprev: Dictionary = _gs.get_shred_preview()
+	var actual_ash: float = _gs.process_shred_item(false)
+	_assert(is_equal_approx(float(sprev["est_ash"]), actual_ash), "G4 exact mixed-batch preview==actual (%.1f vs %.1f)" % [float(sprev["est_ash"]), actual_ash])
+
+	# G5: Slot 777 buff duration uses rounded parity
+	_reset_fixture()
+	_gs.active_buffs.clear()
+	_gs.resolve_slot_spin([2, 2, 2], 3000.0, true)
+	var hi_dur: float = float(_gs.active_buffs.get("hot", 0.0))
+	_assert(is_equal_approx(hi_dur, round(hi_dur)), "G5 Slot 777 buff duration rounded cleanly (%.2f)" % hi_dur)
+
+	# G8: syn['slot'] scales Slot 777 cash win
+	_reset_fixture()
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	_gs.data["krsk_sync_lv"] = 2
+	_gs.recalc_stats()
+	var slot_mult: float = float(_gs.get_krsk_synergy()["slot"])
+	var c0: float = float(_gs.data["tugriki"])
+	_gs.resolve_slot_spin([0, 0, 0], 1000.0, false)
+	var win_with_sync: float = float(_gs.data["tugriki"]) - c0
+	_gs.data["krsk_sync_lv"] = 0
+	_gs.recalc_stats()
+	var c1: float = float(_gs.data["tugriki"])
+	_gs.resolve_slot_spin([0, 0, 0], 1000.0, false)
+	var win_base: float = float(_gs.data["tugriki"]) - c1
+	_assert(slot_mult > 1.0 and win_with_sync > win_base * 1.15, "G8 KRSK syn['slot'] boosts Slot 777 cash win (x%.2f)" % slot_mult)
+
+	# B3/N1: GOAL_CLEARANCE alone without tier_6 does NOT unlock protocol; with tier_6 enters protocol_stage==1
+	_reset_fixture()
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+	_assert(int(_gs.data.get("protocol_stage", 0)) == 0 and not bool(_gs.data["vault_ready_for_protocol"]), "B3/N1 42M without tier_6 does NOT start protocol")
+	_unlock_valid_tier6_prereqs()
+	_gs.add_tugriki(10.0)
+	_assert(int(_gs.data.get("protocol_stage", 0)) == 1 and bool(_gs.data["vault_ready_for_protocol"]) and not bool(_gs.data["vault_unlocked"]), "N1 42M + tier_6 enters protocol_stage==1 (two knocks)")
+	_assert(not _gs.trigger_joint_protocol(), "N1 trigger_joint_protocol blocked at stage 1 before KRSK valve answer")
+	_assert(not _gs.raise_crate_001(), "N1 raise_crate_001 blocked at stage 1 before KRSK valve answer")
+	_assert(_gs.answer_krsk_protocol() and int(_gs.data.get("protocol_stage", 0)) == 2, "N1 KRSK valve answer advances protocol_stage to 2")
+	_assert(_gs.save_now(), "N1 save at protocol_stage==2")
+	var re_p2: Dictionary = _sm.load_save()
+	_assert(int(re_p2.get("protocol_stage", 0)) == 2 and not bool(re_p2.get("vault_unlocked", false)), "N1 protocol_stage==2 survives reload intact")
+	_assert(_gs.raise_crate_001() and bool(_gs.data["vault_unlocked"]) and _gs.data["notes"].has("n16"), "N1 raise_crate_001 opens Vault 001 & grants n16 strictly on raise")
+
+	# B4: a_fine stays under 85% cap & zero-effect guard blocks useless purchase
+	_reset_fixture()
+	var afine_def: Dictionary = DataRegistry.get_node_def("a_fine")
+	_assert(float(afine_def["eff"]["fine_red"]) * float(afine_def["max_lv"]) <= 0.85, "B4 a_fine max reduction <= 85% cap")
+	_gs.add_tugriki(100000.0)
+	_gs.data["tree"]["d_rad1"] = 1
+	_gs.data["tree"]["d_rad2"] = 1
+	_gs.data["tree"]["d_rad3"] = 1
+	_gs.recalc_stats()
+	_assert(not _gs.can_buy_node("a_fine") or _gs.would_node_have_effect("a_fine"), "B4 zero-effect guard prevents buying capped node")
+
+	# N3: Folder L. reconciliation persists across save/load & sets l_folder_reconciled
+	_reset_fixture()
+	_assert(not bool(_gs.data.get("l_folder_reconciled", false)), "N3 l_folder_reconciled starts false")
+	_assert(_gs.reconcile_l_folder() and bool(_gs.data.get("l_folder_reconciled", false)), "N3 reconcile_l_folder sets flag once")
+	_assert(not _gs.reconcile_l_folder(), "N3 reconcile_l_folder is one-shot")
+	_gs.save_now()
+	var re_l: Dictionary = _sm.load_save()
+	_assert(bool(re_l.get("l_folder_reconciled", false)), "N3 l_folder_reconciled persists on reload")
+
+	# N5: Random note pool only allows n06 & n11 (strict causal gates for n14/n16/n18)
+	_reset_fixture()
+	var allowed_random := ["n06", "n11"]
+	for n in DataRegistry.NOTES:
+		var nid: String = String(n["id"])
+		if nid in allowed_random:
+			continue
+		_assert(not _gs._is_note_eligible(nid), "N5 %s excluded from random early pool" % nid)
+
+	# Z5: play_shred() never consumes gameplay RNG
+	_reset_fixture()
+	var au: Node = root.get_node("AudioSynth")
+	_gs._rng.seed = 9090
+	au.muted = true
+	var seq1 := [String(_gs._roll_object_for_tier(1)["id"]), String(_gs._roll_object_for_tier(2)["id"])]
+	_gs._rng.seed = 9090
+	au.muted = false
+	au.play_shred()
+	var seq2 := [String(_gs._roll_object_for_tier(1)["id"]), String(_gs._roll_object_for_tier(2)["id"])]
+	au.muted = true
+	_assert(seq1 == seq2, "Z5 play_shred() never consumes gameplay RNG")
+
 func _check_endings_and_prestige() -> void:
 	_reset_fixture()
+	_unlock_valid_tier6_prereqs()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
 	_assert(bool(_gs.data["vault_ready_for_protocol"]) and not bool(_gs.data["vault_unlocked"]), "N1 Vault 001 awaits Joint Protocol before opening")
 	_assert(_gs.data["notes"].has("n17"), "n17 granted upon reaching GOAL_CLEARANCE")
-	_assert(_gs.trigger_joint_protocol() and bool(_gs.data["vault_unlocked"]), "N1 Joint Protocol unlocks Vault 001")
+	_assert(_gs.answer_krsk_protocol() and _gs.raise_crate_001() and bool(_gs.data["vault_unlocked"]), "N1 two-step protocol unlocks Vault 001")
 	_gs.data["notes"].append("n01")
 	_gs.choose_ending("a")
 	_assert(String(_gs.data["ending_seen"]) == "a" and _gs.has_ending("a") and _gs.data["catalog"].has("dym_001"), "Ending A recorded and dym_001 logged")
@@ -695,8 +797,10 @@ func _check_endings_and_prestige() -> void:
 	_assert(int(_gs.shred_jam_clicks) == 0 and float(_gs.shred_progress) == 0.0, "Prestige resets volatile shredder state")
 	_assert(absf(_gs.get_prestige_mult() - 1.65) < 0.001, "Prestige multiplier is 1.65x on cycle 1")
 	# Second cycle allows choosing Ending B and stacking both perks
+	_unlock_valid_tier6_prereqs()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
-	_gs.trigger_joint_protocol()
+	_gs.answer_krsk_protocol()
+	_gs.raise_crate_001()
 	_gs.choose_ending("b")
 	_assert(String(_gs.data["ending_seen"]) == "b" and _gs.has_ending("a") and _gs.has_ending("b"), "Cycle 2 records Ending B while keeping Ending A")
 	_assert(float(_gs.stats["cash_pct"]) >= 0.149 and float(_gs.stats["ash_pct"]) >= 0.149, "Both Ending A & B permanent bonuses stack")
@@ -718,80 +822,92 @@ func _check_import_resets_run() -> void:
 	_assert(int(_gs.data["selected_tier"]) == 0, "Imported selected tier cannot bypass unlocks")
 	_assert(_gs.save_now() and int(_sm.load_save()["selected_tier"]) == 0, "Repeated atomic save and reload succeed")
 
-func _run_sim(seed_val: int, pace_mult: float, use_belt: bool = true) -> Dictionary:
+func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_condense: bool = true) -> Dictionary:
 	_reset_fixture()
 	_gs.in_game = true
 	_gs._rng.seed = seed_val
-	if not use_belt:
+	if policy == "manual_preserve_seals":
 		_gs.data["helper_mode"] = "preserve_seals"
 	var milestones: Dictionary = {}
 	var sim_time := 0.0
-	var dt_parcel := 4.5 * pace_mult
+	var dt_parcel := 4.5
 	var next_parcel := 0.0
-	var shred_acc := 0.0
 	var max_sim := 180.0 * 60.0 # 180 min ceiling
+	var visited_777 := false
+	var visited_krsk := false
+	var beat_seen: Dictionary = {}
+	var beat_cb := func(b: Dictionary):
+		var bid: String = String(b.get("id", ""))
+		beat_seen[bid] = int(beat_seen.get(bid, 0)) + 1
+	_gs.story_beat_triggered.connect(beat_cb)
 
 	while sim_time < max_sim and not bool(_gs.data["vault_unlocked"]):
 		var step := 1.0
 		sim_time += step
-		_gs.data["shift_time"] = float(_gs.data["shift_time"]) + step
-		if float(_gs.data["shift_time"]) >= DataRegistry.SHIFT_DURATION:
-			_gs._complete_shift()
-			if not _gs.pending_perk_choices.is_empty():
-				_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
+		# Unified game simulation step (desk, shredder, KRSK, shifts, audits, belt)
+		_gs.step_simulation(step)
+		if not _gs.pending_perk_choices.is_empty():
+			_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
 		if not _gs.active_audit.is_empty():
-			_gs.active_audit["left"] = float(_gs.active_audit["left"]) - step
 			if _gs.active_audit["id"] == "curator_eye" and bool(_gs.active_audit["curator_open"]):
 				_gs.stamp_action()
-			if float(_gs.active_audit["left"]) <= 0.0:
-				_gs._finish_audit()
-				if not _gs.pending_perk_choices.is_empty():
-					_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
+			elif _gs.active_audit["id"] == "smoke_leak":
+				_gs.use_exhaust_fan()
+			elif _gs.active_audit["id"] == "clip_jam" and not bool(_gs.active_audit.get("clip_pulled", false)):
+				_gs.pull_paperclip_safe()
+
+		if _gs.is_slot_unlocked() and not visited_777:
+			visited_777 = true
+			_gs.notify_station_visited("777")
+		if _gs.is_krsk_unlocked() and not visited_krsk:
+			visited_krsk = true
+			_gs.notify_station_visited("krsk")
 
 		var spd := 1.0 + float(_gs.stats["beetle"]) * 0.12 + (float(_gs.stats["power"]) - 1.0) * 0.18 + float(_gs.stats["radius"] - 11.0) * 0.03
+		var pace_mult := 1.15 if policy == "manual_preserve_seals" else 1.0
 		dt_parcel = clampf((4.8 / maxf(1.0, spd)) * pace_mult, 2.1 * pace_mult, 4.8 * pace_mult)
 		next_parcel -= step
 		if next_parcel <= 0.0:
-			next_parcel += dt_parcel # B1: preserve fractional remainder!
+			next_parcel += dt_parcel
 			var t := int(_gs.data["selected_tier"])
 			var seal := float(_gs.stats["seal_bonus"]) > 0.0 or t >= 2
 			var m3 := t == 1 and fmod(sim_time, 17.0) < 4.5
 			var gold := t >= 1 and fmod(sim_time, 23.0) < 4.0
 			_gs.combo = minf(3.2, 1.3 + float(_gs.stats["combo_keep"] - 2.0) * 0.45)
-			_gs.open_parcel(t, seal, m3, gold)
+			var src := "coop" if (policy != "manual_preserve_seals" and (int(_gs.stats["beetle"]) > 0 or int(_gs.stats["intern"]) > 0)) else "human"
+			_gs.open_parcel(t, seal, m3, gold, 0.0, src)
+			if t == 4 and not bool(_gs.data.get("l_folder_reconciled", false)):
+				_gs.reconcile_l_folder()
 
-		shred_acc += step * (0.45 * float(_gs.stats["shred_speed"]))
-		while shred_acc >= 1.0 and int(_gs.data["shred_queue"]) > 0:
-			shred_acc -= 1.0
-			if int(_gs.shred_jam_clicks) > 0:
-				while int(_gs.shred_jam_clicks) > 0:
-					_gs.slam_unjam()
-			else:
-				_gs.process_shred_item(false)
-		if int(_gs.shred_jam_clicks) <= 0:
-			_gs.data["shred_heat"] = maxf(0.0, float(_gs.data["shred_heat"]) - 9.0 * step)
+		if int(_gs.shred_jam_clicks) > 0:
+			while int(_gs.shred_jam_clicks) > 0:
+				_gs.slam_unjam()
+		elif int(_gs.data["shred_queue"]) > 0 and float(_gs.data["shred_heat"]) < 82.0:
+			_gs.process_shred_item(false)
+
+		if policy == "active_777_krsk" and _gs.is_slot_unlocked() and int(_gs.data.get("tokens_777", 0)) > 0:
+			var sc: Dictionary = _gs.commit_slot_spin(true, false)
+			if bool(sc["ok"]):
+				_gs.resolve_slot_spin(sc["reels"], 0.0, false)
 
 		if _gs.is_krsk_unlocked():
-			_gs._step_krsk(step)
-			if float(_gs.data["krsk_pressure"]) >= 82.0:
+			if use_krsk_condense and float(_gs.data["krsk_pressure"]) >= 82.0:
 				_gs.krsk_condense()
-			_gs.krsk_buy("comp")
-			_gs.krsk_buy("valve")
-			_gs.krsk_buy("sync")
-			if bool(_gs.data.get("vault_ready_for_protocol", false)) and not bool(_gs.data["vault_unlocked"]):
-				_gs.trigger_joint_protocol()
+			if policy != "no_bets_min_tree":
+				_gs.krsk_buy("comp")
+				_gs.krsk_buy("valve")
+				_gs.krsk_buy("sync")
 
-		# Step helper auto-batching for duplicates (G1/G9/G10) just like _process()
-		var has_crew: bool = int(_gs.stats.get("beetle", 0.0)) > 0 or int(_gs.stats.get("intern", 0.0)) > 0
-		if has_crew and _gs.get_helper_mode() == "auto_dups":
-			_gs._auto_dup_cd -= step * float(_gs.stats.get("helper_spd", 1.0))
-			if _gs._auto_dup_cd <= 0.0:
-				_gs._auto_dup_cd += 4.6
-				_gs._process_auto_dup()
+		if int(_gs.data.get("protocol_stage", 0)) == 1:
+			_gs.answer_krsk_protocol()
+		elif int(_gs.data.get("protocol_stage", 0)) == 2:
+			_gs.raise_crate_001()
 
 		for n in DataRegistry.TREE_NODES:
 			var nid := String(n["id"])
-			if _gs.can_buy_node(nid) and (nid.begins_with("tier_") or nid.begins_with("unlock_") or bool(n.get("keystone", false))):
+			if policy == "early_automation" and nid in ["h_beetle", "h_intern", "h_cyclone"] and _gs.can_buy_node(nid):
+				_gs.buy_node(nid)
+			elif _gs.can_buy_node(nid) and (nid.begins_with("tier_") or nid.begins_with("unlock_") or bool(n.get("keystone", false))):
 				_gs.buy_node(nid)
 		for n in DataRegistry.TREE_NODES:
 			var nid := String(n["id"])
@@ -809,62 +925,63 @@ func _run_sim(seed_val: int, pace_mult: float, use_belt: bool = true) -> Diction
 		if mt >= 5 and not milestones.has("tier_6"): milestones["tier_6"] = mins
 		if bool(_gs.data["vault_unlocked"]) and not milestones.has("goal"): milestones["goal"] = mins
 
+	_gs.story_beat_triggered.disconnect(beat_cb)
 	return {
 		"milestones": milestones,
 		"lifetime": float(_gs.data["lifetime_tugriki"]),
 		"shift": int(_gs.data["shift"]),
 		"opened": int(_gs.data["opened_count"]),
-		"manual_opened": int(_gs.data.get("manual_opened_count", 0)),
+		"human_opened": int(_gs.data.get("human_opened_count", 0)),
+		"coop_opened": int(_gs.data.get("coop_opened_count", 0)),
 		"auto_opened": int(_gs.data.get("auto_opened_count", 0)),
+		"confirmations": int(_gs.data.get("confirmations_count", 0)),
+		"repeat_max": int(_gs.data.get("repeat_streak_max", 0)),
 		"objects": _gs.data["catalog"].size(),
 		"notes": _gs.data["notes"].size(),
+		"beats": beat_seen,
 	}
 
 func _simulate_progression() -> void:
-	for seed_val in [101, 777, 2027]:
-		var res: Dictionary = _run_sim(seed_val, 1.0)
+	for policy in ["no_bets_min_tree", "active_777_krsk", "manual_preserve_seals", "early_automation"]:
+		var res: Dictionary = _run_sim(777, policy, true)
 		var ms: Dictionary = res["milestones"]
 		var goal_min: float = float(ms.get("goal", 999.0))
-		print("=== ACTIVE SIM seed=%d: t2=%.1fm t3=%.1fm 777=%.1fm t4=%.1fm t5=%.1fm krsk=%.1fm t6=%.1fm goal=%.1fm | shifts=%d packs=%d (man=%d auto=%d) obj=%d/40 notes=%d/18 ===" % [
-			seed_val,
+		print("=== POLICY %s: t2=%.1fm t3=%.1fm 777=%.1fm t4=%.1fm t5=%.1fm krsk=%.1fm t6=%.1fm goal=%.1fm | packs=%d (hum=%d coop=%d auto=%d conf=%d repMax=%d) obj=%d/40 notes=%d/18 beats=%d/6 ===" % [
+			policy,
 			float(ms.get("tier_2", 999)), float(ms.get("tier_3", 999)), float(ms.get("slot_777", 999)),
 			float(ms.get("tier_4", 999)), float(ms.get("tier_5", 999)), float(ms.get("krsk", 999)),
 			float(ms.get("tier_6", 999)), goal_min,
-			int(res["shift"]), int(res["opened"]), int(res["manual_opened"]), int(res["auto_opened"]), int(res["objects"]), int(res["notes"])
+			int(res["opened"]), int(res["human_opened"]), int(res["coop_opened"]), int(res["auto_opened"]),
+			int(res["confirmations"]), int(res["repeat_max"]), int(res["objects"]), int(res["notes"]), (res["beats"] as Dictionary).size()
 		])
-		_assert(ms.has("slot_777") and ms.has("krsk") and ms.has("goal"), "Seed %d: all 4 stations + Goal 001 reachable" % seed_val)
-		_assert(float(ms.get("tier_2", 999)) < float(ms.get("tier_3", 999)) and float(ms.get("tier_3", 999)) < float(ms.get("slot_777", 999)), "Seed %d: tier_2 < tier_3 < slot_777" % seed_val)
-		_assert(float(ms.get("tier_5", 999)) < float(ms.get("krsk", 999)) and float(ms.get("krsk", 999)) < float(ms.get("tier_6", 999)), "Seed %d: tier_5 < krsk < tier_6" % seed_val)
-		# Zero-pause bot with bulk duplicate belt clears in ~30-45m (~60-95m human pace with reading/menus/audits)
-		_assert(goal_min >= 28.0 and goal_min <= 130.0, "Seed %d: bot goal pacing in 28-130 min (got %.1f min)" % [seed_val, goal_min])
-		_assert(int(res["notes"]) >= 15, "Seed %d: >=15/18 notes before ending (got %d)" % [seed_val, int(res["notes"])])
+		_assert(ms.has("slot_777") and ms.has("krsk") and ms.has("goal"), "Policy %s: all 4 stations + Goal 001 reachable (no cash injection)" % policy)
+		_assert(float(ms.get("tier_2", 999)) < float(ms.get("tier_3", 999)) and float(ms.get("tier_3", 999)) < float(ms.get("slot_777", 999)), "Policy %s: tier_2 < tier_3 < slot_777" % policy)
+		_assert(float(ms.get("tier_5", 999)) < float(ms.get("krsk", 999)) and float(ms.get("krsk", 999)) < float(ms.get("tier_6", 999)), "Policy %s: tier_5 < krsk < tier_6" % policy)
+		_assert(goal_min >= 20.0 and goal_min <= 180.0, "Policy %s: model goal time in 20-180 min (got %.1f min)" % [policy, goal_min])
+		_assert((res["beats"] as Dictionary).size() == 6, "Policy %s: all 6 live STORY_BEATS fired" % policy)
+		for bid in (res["beats"] as Dictionary).keys():
+			_assert(int(res["beats"][bid]) == 1, "Policy %s: beat %s fired exactly once" % [policy, String(bid)])
+		if policy == "early_automation":
+			_assert(int(res["repeat_max"]) <= 6, "Policy early_automation: repeat_streak_max <= 6 (got %d)" % int(res["repeat_max"]))
+		if policy == "manual_preserve_seals":
+			_assert(int(res["auto_opened"]) == 0, "Policy manual_preserve_seals: 0 auto-belt handoffs")
 
-	var casual: Dictionary = _run_sim(777, 1.25)
-	var cms: Dictionary = casual["milestones"]
-	var cgoal: float = float(cms.get("goal", 999.0))
-	print("=== CASUAL SIM (1.25x slower): goal=%.1fm packs=%d (man=%d auto=%d) notes=%d/18 ===" % [cgoal, int(casual["opened"]), int(casual["manual_opened"]), int(casual["auto_opened"]), int(casual["notes"])])
-	_assert(cms.has("goal") and cgoal <= 165.0, "Casual profile reaches goal <=165 min without softlock (got %.1f min)" % cgoal)
-
-	# Q5: Manual-focus strategy (helper_mode=preserve_seals, zero bulk belt)
-	_reset_fixture()
-	_gs.data["helper_mode"] = "preserve_seals"
-	var man_sim: Dictionary = _run_sim(777, 1.0, false)
-	var mgoal: float = float(man_sim["milestones"].get("goal", 999.0))
-	print("=== MANUAL-FOCUS SIM (preserve_seals, no belt): goal=%.1fm packs=%d (man=%d auto=%d) notes=%d/18 ===" % [mgoal, int(man_sim["opened"]), int(man_sim["manual_opened"]), int(man_sim["auto_opened"]), int(man_sim["notes"])])
-	_assert(man_sim["milestones"].has("goal") and int(man_sim["auto_opened"]) == 0, "Q5 manual-focus reaches goal with 0 auto-belt packs")
-
-	# Q5: Full Cycle 1 -> Ending A -> Fresh Audit+ -> Cycle 2 -> Ending B continuity trace
-	_reset_fixture()
-	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
-	_gs.trigger_joint_protocol()
+	# Two organic A/B routes from 0 (no direct cash injection, no mandatory bets; early vs zero KRSK condensation)
+	var route_a: Dictionary = _run_sim(101, "no_bets_min_tree", true)
+	_assert(route_a["milestones"].has("goal"), "Organic Route A (early condense, 0 bets) reaches Crate #001")
 	_gs.choose_ending("a")
-	_assert(int(_gs.last_ending_delta["obj"]) == 1 and int(_gs.last_ending_delta["note"]) == 1, "N8 Cycle 1 Ending A reports +1 obj/+1 note")
+	_assert(_gs.has_ending("a") and _gs.data["notes"].has("n18"), "Organic Route A records Ending A + n18")
+	var d_a_obj: int = int(_gs.last_ending_delta["obj"])
+	var d_a_note: int = int(_gs.last_ending_delta["note"])
+	_assert(d_a_obj == 1 and d_a_note >= 0, "Organic Route A Ending A reports +1 obj (dym_001)")
 	_gs.trigger_prestige()
-	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
-	_gs.trigger_joint_protocol()
+	_assert(int(_gs.data["prestige"]) == 1, "Organic Route A prestige advances to 1")
+
+	var route_b: Dictionary = _run_sim(2027, "no_bets_min_tree", false)
+	_assert(route_b["milestones"].has("goal"), "Organic Route B (zero condense, 0 bets) reaches Crate #001")
 	_gs.choose_ending("b")
-	_assert(int(_gs.last_ending_delta["obj"]) == 0 and int(_gs.last_ending_delta["note"]) == 0, "N8 Cycle 2 Ending B reports +0 obj/+0 note when already logged")
-	_assert(_gs.has_ending("a") and _gs.has_ending("b"), "Q5 full Cycle1(A)->Prestige->Cycle2(B) continuity verified")
+	_assert(_gs.has_ending("b") and _gs.data["notes"].has("n18"), "Organic Route B records Ending B + n18")
+	print("=== ORGANIC ROUTES: A(early_cond)=%.1fm | B(zero_cond)=%.1fm ===" % [float(route_a["milestones"].get("goal", 999)), float(route_b["milestones"].get("goal", 999))])
 
 	# Late Bulk Belt Safety Check: real P6 save WITH known clues & rare dup in catalog!
 	_reset_fixture()

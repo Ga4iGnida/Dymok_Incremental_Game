@@ -1,7 +1,7 @@
 {
   "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc4",
-  "status": "UNPUBLISHED_RC4_PACK1_VERIFIED",
+  "version": "1.2.0-rc5",
+  "status": "UNPUBLISHED_RC5_PACK2_VERIFIED",
   "branch": "polish/quality-overhaul",
-  "notes": "Package 1 (Astra RC3 re-audit P0/P1): explicit incident failure receipt (no empty perk draft trap), persistent pending_perk_choices including consumables (c_tokens/c_ash/c_surge) with one-shot pick_perk(), validated backup rotation protecting last good .bak with fault-injection CI tests, transactional GameState mutations, strict SaveManager field-type validation & invariants, single-owner parcel persistence (P2/P6 hp_rle + seal/latch/choice lock with zero Title reroll), reading pause & top-layer input ownership, clickable shredder paperclip button with single [R] context, resize-safe Web upload overlay & rich-profile Playwright round-trip. Not merged to main, tagged, or published to Pages."
+  "notes": "Package 2 (Astra RC3 re-audit §3/§4/§7.2): unified GameState.step_simulation() time model (desk, shredder, KRSK, audits, belt), separated telemetry (human/coop/auto/discoveries/confirmations/repeat_streak), real duplicate-handoff belt (<=6 repeats after crew hired), preserve_seals intern behavior, exact mixed-batch shred preview==actual, a_fine cap guard & zero-effect node filter, Slot 777 rounding + syn['slot'], strict tier_6 gate, 6 wired live STORY_BEATS, Folder L. 33,087 RUB reconciliation into catalog & endings, two-step coax knock + KRSK valve answer before Crate #001, strict causal 18 notes, truthful Ending/Prestige copy, 4-policy unified CI benchmark & 2 organic A/B routes from 0. Not merged to main, tagged, or published to Pages."
 }

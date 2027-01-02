@@ -109,7 +109,13 @@ func default_data() -> Dictionary:
 		"selected_tier": 0,
 		"opened_count": 0,
 		"manual_opened_count": 0,
+		"human_opened_count": 0,
+		"coop_opened_count": 0,
 		"auto_opened_count": 0,
+		"new_discoveries_count": 0,
+		"confirmations_count": 0,
+		"repeat_streak_cur": 0,
+		"repeat_streak_max": 0,
 		"shred_queue": 0,
 		"shred_batches": {},
 		"shred_heat": 0.0,
@@ -117,6 +123,7 @@ func default_data() -> Dictionary:
 		"shred_jam_clicks": 0,
 		"shred_progress": 0.0,
 		"pending_gold_receipts": 0,
+		"pending_gold_tiers": [],
 		"shift_opened": 0,
 		"slot_spins": 0,
 		"slot_jackpots": 0,
@@ -125,6 +132,8 @@ func default_data() -> Dictionary:
 		"krsk_valve_lv": 0,
 		"krsk_sync_lv": 0,
 		"krsk_synced_once": false,
+		"l_folder_reconciled": false,
+		"protocol_stage": 0,
 		"helper_mode": "auto_dups",
 		"tree": {"hub_147": 1},
 		"perks": [],
@@ -488,6 +497,7 @@ func sanitize(raw: Dictionary) -> Dictionary:
 				"latch_right_open": bool(raw_p.get("latch_right_open", false)),
 				"scratcher_choice_emitted": bool(raw_p.get("scratcher_choice_emitted", false)),
 				"scratcher_risk_chosen": bool(raw_p.get("scratcher_risk_chosen", false)),
+				"is_l_folder": bool(raw_p.get("is_l_folder", false)),
 				"hp_rle": rle_clean,
 			}
 	out["current_parcel"] = clean_parcel
@@ -515,14 +525,30 @@ func sanitize(raw: Dictionary) -> Dictionary:
 		sb_total += int(clean_sb[k])
 	out["shred_queue"] = mini(999, sb_total)
 
-	# Story / vault invariants (S7)
-	if lt_val < DataRegistry.GOAL_CLEARANCE:
+	# Story / vault / B3 / N1 invariants (S7 + B3 + N1)
+	out["protocol_stage"] = clampi(int(out.get("protocol_stage", 0)), 0, 3)
+	out["l_folder_reconciled"] = bool(out.get("l_folder_reconciled", false))
+	for ck in ["human_opened_count", "coop_opened_count", "new_discoveries_count", "confirmations_count", "repeat_streak_cur", "repeat_streak_max"]:
+		out[ck] = maxi(0, int(out.get(ck, 0)))
+	var clean_gt: Array = []
+	var raw_gt: Variant = out.get("pending_gold_tiers", [])
+	if typeof(raw_gt) == TYPE_ARRAY:
+		for gv in (raw_gt as Array):
+			if (typeof(gv) == TYPE_INT or typeof(gv) == TYPE_FLOAT) and clean_gt.size() < 20:
+				clean_gt.append(clampi(int(gv), 0, 5))
+	out["pending_gold_tiers"] = clean_gt
+	if lt_val < DataRegistry.GOAL_CLEARANCE or max_tier < 5:
 		out["vault_ready_for_protocol"] = false
 		out["vault_unlocked"] = false
+		out["protocol_stage"] = 0
 		out["cycle_ending_chosen"] = ""
-	if bool(out["vault_unlocked"]):
+	elif bool(out["vault_unlocked"]) or int(out["protocol_stage"]) >= 3:
+		out["vault_unlocked"] = true
 		out["vault_ready_for_protocol"] = true
 		out["krsk_synced_once"] = true
+		out["protocol_stage"] = 3
+	elif bool(out["vault_ready_for_protocol"]) and int(out["protocol_stage"]) == 0:
+		out["protocol_stage"] = 1
 
 	var hm: String = String(out.get("helper_mode", "auto_dups"))
 	out["helper_mode"] = hm if (hm in ["auto_dups", "preserve_seals"]) else "auto_dups"

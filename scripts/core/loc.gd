@@ -151,8 +151,8 @@ const STRINGS := {
 	"end_intro": {"ru": "Под линолеумом на Немировича, 156 реально лежит кривой короб-кальян 98-го года.\nОт него тянет трубой прямо на красноярскую Взлётку — весь ночной бред лезет оттуда.\nДо рассвета полчаса. Чё делаем, сменщик?", "en": "Under the linoleum at Nemirovicha 156 sits a crooked 1998 hookah-box.\nA duct links it straight to Krasnoyarsk — every cursed crate came from there.\nDawn is 30 minutes out. Your call, night clerk."},
 	"end_choice_a": {"ru": "ЗАВАРИТЬ ЛЮК И СДАТЬ КАССУ\n(списать на бой, молча уйти пить кофе)", "en": "WELD IT SHUT & CLOSE TILL\n(write it off as breakage, grab coffee)"},
 	"end_choice_b": {"ru": "СТРИМ НА YOURTUBE И АРВИТО\n(пустить город смотреть на эту дичь)", "en": "STREAM ON YOURTUBE & ARVITO\n(show the whole city this circus)"},
-	"end_a_text": {"ru": "ФИНАЛ A — «ТИХАЯ СМЕНА»\n\nВы с дежурным по КРСК прихватили люк кривой сваркой «на отъебись».\nК 07:00 в магазине пахло только мятой и дешёвым кофе.\nСменщик зевнул, пробил первую одноразку — а под плиткой\nтихо, довольным басом, булькнула труба.\n\nОткрыта «Новая Ревизия+». Бонус: +%d%% ко всему.", "en": "ENDING A — 'QUIET SHIFT'\n\nYou and the KRSK guy tack-welded the hatch half-assed.\nBy 07:00 the shop smelled only of mint and burnt coffee.\nThe morning clerk yawned and rang up the first vape — while\nthe pipe under the tile gave one quiet, satisfied bubble.\n\nFresh Audit+ unlocked. Permanent bonus: +%d%% to all yields."},
-	"end_b_text": {"ru": "ФИНАЛ B — «ХАЙП НА АРВИТО»\n\nТы врубил эфир на YourTube и выкатил всю Опись на Арвито по оверпрайсу.\nК утру очередь из НСК и КРСК стояла до соседнего КБ —\nвсе хотели сфоткаться с ДЫМ'ОК-777 и понюхать жижу «2007».\n«ДуюДым» в ярости, офис выписал тебе легендарный штраф…\nно с премией, бля, за охваты.\n\nОткрыта «Новая Ревизия+». Бонус: +%d%% ко всему.", "en": "ENDING B — 'ARVITO HYPE'\n\nYou went live on YourTube and listed the whole log on Arvito at 10× markup.\nBy dawn, lines wrapped all the way to the corner liquor store —\neverybody wanted a selfie with DYM'OK-777 and a whiff of Flavor '2007'.\nDuyuDym raged, HQ slapped you with a legendary fine…\nplus a fat bonus for the views.\n\nFresh Audit+ unlocked. Permanent bonus: +%d%% to all yields."},
+	"end_a_text": {"ru": "ФИНАЛ A — «ТИХАЯ СМЕНА»\n\nВы с дежурным по КРСК прихватили люк кривой сваркой «на отъебись».\nК 07:00 в магазине пахло только мятой и дешёвым кофе.\nСменщик зевнул, пробил первую одноразку — а под плиткой\nтихо, довольным басом, булькнула труба.\n\nОткрыта «Новая Ревизия+». Бонус: +%d%% к Тугрикам, Золе и Туману.", "en": "ENDING A — 'QUIET SHIFT'\n\nYou and the KRSK guy tack-welded the hatch half-assed.\nBy 07:00 the shop smelled only of mint and burnt coffee.\nThe morning clerk yawned and rang up the first vape — while\nthe pipe under the tile gave one quiet, satisfied bubble.\n\nFresh Audit+ unlocked. Permanent bonus: +%d%% to Tugriki, Ash & Mist."},
+	"end_b_text": {"ru": "ФИНАЛ B — «ХАЙП НА АРВИТО»\n\nТы врубил эфир на YourTube и выкатил всю Опись на Арвито по ценнику ×10.\nК утру очередь из НСК и КРСК стояла до соседнего КБ —\nвсе хотели сфоткаться с ДЫМ'ОК-777 и понюхать жижу «2007».\n«ДуюДым» в ярости, офис выписал тебе легендарный штраф…\nно с премией, бля, за охваты.\n\nОткрыта «Новая Ревизия+». Бонус: +%d%% к Тугрикам, Золе и Туману.", "en": "ENDING B — 'ARVITO HYPE'\n\nYou went live on YourTube and listed the whole log on Arvito at ×10 markup.\nBy dawn, lines wrapped all the way to the corner liquor store —\neverybody wanted a selfie with DYM'OK-777 and a whiff of Flavor '2007'.\nDuyuDym raged, HQ slapped you with a legendary fine…\nplus a fat bonus for the views.\n\nFresh Audit+ unlocked. Permanent bonus: +%d%% to Tugriki, Ash & Mist."},
 	"end_keep_playing": {"ru": "ОСТАТЬСЯ В СМЕНЕ", "en": "STAY ON SHIFT"},
 	"end_prestige": {"ru": "НОВАЯ РЕВИЗИЯ+ (×%.2f)", "en": "FRESH AUDIT+ (×%.2f)"},
 
@@ -218,7 +218,21 @@ const STRINGS := {
 	"desk_gold_receipt_warn": {"ru": "СНАЧАЛА ШТАМП!", "en": "STAMP FIRST!"},
 	"cycle2_greeting": {"ru": "Ревизия #%d · Напарник в КРСК: «Снова та же смена? Погнали!»", "en": "Audit #%d · KRSK partner: 'Same shift again? Let's roll!'"},
 	"end_delta_line": {"ru": "Изменение: %+d в Описи · %+d записок · Время цикла: %s · Всего: %s", "en": "Delta: %+d Archive · %+d Notes · Cycle: %s · Total: %s"},
-	"end_pres_compare": {"ru": "СЕЙЧАС: ×%.2f → СТАНЕТ: ×%.2f\nОСТАНЕТСЯ: Опись, 18 записок, открытые финалы, настройки\nОБНУЛИТСЯ: Касса, Зола, Туман, Схема, Смена, Перки", "en": "NOW: ×%.2f → NEXT: ×%.2f\nKEPT: Archive, 18 Notes, Endings, Settings\nRESET: Till, Ash, Mist, Tree, Shift, Perks"},
+	"end_pres_compare": {"ru": "СЕЙЧАС: ×%.2f → СТАНЕТ: ×%.2f\nОСТАНЕТСЯ: Опись (%d/40), записки (%d/18), финалы (%s), настройки\nОБНУЛИТСЯ: Касса, Зола, Туман, Схема, Смена, Перки", "en": "NOW: ×%.2f → NEXT: ×%.2f\nKEPT: Archive (%d/40), Notes (%d/18), Endings (%s), Settings\nRESET: Till, Ash, Mist, Tree, Shift, Perks"},
+	"audit_handled": {"ru": "ЧП ОТРАБОТАНО! (+БОНУС ЗОЛЫ) БЕРИ ПРИЁМ:", "en": "INCIDENT HANDLED! (+ASH BONUS) PICK TRICK:"},
+	"audit_waited_out": {"ru": "ЧП ПЕРЕЖДАНО БЕЗ ШТРАФОВ. БЕРИ ПРИЁМ:", "en": "INCIDENT WAITED OUT (NO FINES). PICK TRICK:"},
+	"desk_l_folder_tag": {"ru": "ПАПКА Л. · ПРОПАЖА 33 087 ₽", "en": "FOLDER L. · MISSING 33,087 ₽"},
+	"l_reconciled_toast": {"ru": "Папка Л. сверена: 33 087 ₽ внесены в акт (план допуска 42M ₮)!", "en": "Folder L. reconciled: 33,087 ₽ logged to the act (42M ₮ clearance goal)!"},
+	"l_archive_note": {"ru": "\n[СВЕРЕНО] 33 087 ₽ — пропажа на Красном 45; 42M ₮ — общий план допуска для подъёма №001.", "en": "\n[RECONCILED] 33,087 ₽ — Red 45 shortage; 42M ₮ — joint clearance quota for Crate #001."},
+	"epi_a_l_reconciled": {"ru": " Л. подшивает к акту твою сверку на 33 087 ₽ — вопросов к смене нет.", "en": " L. staples your 33,087 ₽ reconciliation slip to the act — zero questions asked."},
+	"epi_b_l_reconciled": {"ru": " В эфире крупным планом лист Л. на 33 087 ₽ — чат требует вторую серию.", "en": " L.'s 33,087 ₽ ledger sheet goes full-screen on stream — chat demands part two."},
+	"coax_knock_toast": {"ru": "ТУК-ТУК ПО КОАКСИАЛУ 1998! Ответь клапаном в [3] КРСК!", "en": "KNOCK-KNOCK ON THE '98 COAX! Answer the valve in [3] KRSK!"},
+	"desk_go_krsk_btn": {"ru": "ТУК-ТУК → ОТВЕТИТЬ В [3] КРСК", "en": "KNOCK-KNOCK → ANSWER IN [3] KRSK"},
+	"desk_raise_001_btn": {"ru": "ПОДНЯТЬ КОРОБ №001 (ВЗЛЁТКА ГОТОВА)", "en": "RAISE CRATE #001 (VZLYOTKA READY)"},
+	"krsk_answer_knock_btn": {"ru": "ОТВЕТИТЬ КЛАПАНОМ ВЗЛЁТКЕ [V]", "en": "ANSWER VZLYOTKA VALVE [V]"},
+	"krsk_knock_banner": {"ru": "★ ТУК-ТУК С ВЗЛЁТКИ! Страви клапан [V], чтобы вместе поднять Короб №001.", "en": "★ TWO KNOCKS FROM VZLYOTKA! Vent the valve [V] to raise Crate #001 together."},
+	"krsk_answered_banner": {"ru": "★ СИГНАЛ ПРИНЯТ! Вернись на [1] ПРИЁМ и подними Короб №001.", "en": "★ SIGNAL LOCKED! Return to [1] DESK and raise Crate #001."},
+	"belt_handoff_toast": {"ru": "ЛЕНТА: стопка дублей ×%d → +%s₮ +%s♦", "en": "BELT: routine stack ×%d → +%s₮ +%s♦"},
 	"vol_test": {"ru": "ТЕСТ", "en": "TEST"},
 	"set_hotkeys_ext": {"ru": "[1–6] станции · [SPACE] штамп/зажор · [P] пауза · [M] звук · [L] RU/EN · [ESC] стол/пауза", "en": "[1–6] tabs · [SPACE] stamp/jam · [P] pause · [M] mute · [L] RU/EN · [ESC] desk/pause"},
 
@@ -410,7 +424,7 @@ const STRINGS := {
 	"perk_surge_desc": {"ru": "×2 скретч и ×2.5♦ на 35с", "en": "×2 scratch & ×2.5♦ for 35s"},
 
 	"end_cycle_locked": {"ru": "В этой смене уже выбран другой исход. Второй — в Новой Ревизии+.", "en": "Another ending was already locked this shift. Unlock the other in Fresh Audit+."},
-	"cat_crates_summary": {"ru": "Мест по накладной: 40 · Ручных: %d · Авто: %d", "en": "Waybill crates: 40 · Manual: %d · Auto: %d"},
+	"cat_crates_summary": {"ru": "Одна ночь · 40 видов по накладной · Свои: %d · С помощью: %d · Лента: %d", "en": "One night · 40 waybill types · Solo: %d · Co-op: %d · Belt: %d"},
 }
 
 static func t(key: String) -> String:

@@ -37,6 +37,7 @@ var awaiting_scratcher_choice: bool = false
 var latch_left_open: bool = false
 var latch_right_open: bool = false
 var is_open: bool = false
+var helper_assisted: bool = false
 var open_anim: float = 0.0
 var preview_obj: Dictionary = {}
 var preview_tex: Texture2D = null
@@ -240,6 +241,7 @@ func _setup_parcel_visuals(pre: Dictionary, restore_progress: bool) -> void:
 	_last_mat_key = ""
 	cleared_cells = 0
 	is_open = false
+	helper_assisted = false
 	open_anim = 0.0
 	seal_broken = false
 	seal_radius = int(pdef.get("seal_radius", 7))
@@ -337,10 +339,8 @@ func trigger_material_action() -> bool:
 				GameState.add_ash(35.0 * float(GameState.stats.get("ash_mult", 1.0)))
 			AudioSynth.play("latch", 1.2, -5.0)
 			force_open()
-		4: # P5 Stamp & Reconcile 33,087 (+20% bonus Cash)
-			var bonus_c: float = round(float(DataRegistry.get_parcel(4)["base_cash"]) * 0.20 * float(GameState.stats.get("cash_mult", 1.0)))
-			GameState.add_tugriki(bonus_c)
-			AudioSynth.play("stamp", 1.0, -4.0)
+		4: # P5 Stamp & Reconcile Folder L. (33,087 ₽)
+			GameState.reconcile_l_folder()
 			force_open()
 		5: # P6 Dispatch Part to KRSK (+6 Mist directly)
 			if GameState.is_krsk_unlocked():
@@ -519,6 +519,8 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 			# G2: Normalize combo bump so fast mouse polling doesn't explode combo
 			GameState.bump_combo(0.015 * minf(float(dmg) / 6.0, 1.5))
 			AudioSynth.play_scratch(int(pdef["material"]), GameState.combo)
+		else:
+			helper_assisted = true
 		if hit_seal and not seal_broken:
 			# G1: Seal damage scales with actual scratch power!
 			seal_hp -= maxi(1, power)
@@ -557,6 +559,7 @@ func _trigger_latch(side: String) -> void:
 
 func break_seal_by_helper() -> void:
 	if not is_open and not seal_broken:
+		helper_assisted = true
 		_break_seal()
 
 func _break_seal() -> void:

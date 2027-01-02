@@ -26,7 +26,13 @@ func _ready() -> void:
 	_build_controls()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.shred_auto_ticked.connect(_on_shred_auto_ticked)
 	_refresh()
+
+func _on_shred_auto_ticked(gain: float) -> void:
+	if gain > 0.0:
+		_spawn_strips(5, Palette.PAPER)
+		ash_popped.emit(global_position + Vector2(140, 230), gain)
 
 func _build_controls() -> void:
 	var title := Label.new()
@@ -128,21 +134,11 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if not GameState.in_game or GameState.is_paused():
 		return
-	var cooling: float = (9.5 + float(GameState.stats.get("cyclone", 0.0)) * 5.0)
-	if GameState.shred_jam_clicks <= 0:
-		GameState.data["shred_heat"] = maxf(0.0, float(GameState.data["shred_heat"]) - cooling * dt)
-		if bool(GameState.data["shred_auto"]) and int(GameState.data["shred_queue"]) > 0:
-			var speed: float = float(GameState.stats.get("shred_speed", 1.0))
-			if GameState.active_buffs.has("hot") or GameState.active_buffs.has("veil"):
-				speed *= 2.0
-			GameState.shred_progress += dt * (0.45 * speed)
-			_roller_phase += dt * (8.0 * speed)
-			if GameState.shred_progress >= 1.0:
-				GameState.shred_progress -= 1.0
-				var g: float = GameState.process_shred_item(true)
-				if g > 0.0:
-					_spawn_strips(5, Palette.PAPER)
-					ash_popped.emit(global_position + Vector2(140, 230), g)
+	if GameState.shred_jam_clicks <= 0 and bool(GameState.data.get("shred_auto", true)) and int(GameState.data.get("shred_queue", 0)) > 0:
+		var speed: float = float(GameState.stats.get("shred_speed", 1.0))
+		if GameState.active_buffs.has("hot") or GameState.active_buffs.has("veil"):
+			speed *= 2.0
+		_roller_phase += dt * (8.0 * speed)
 	var keep: Array = []
 	for s in _strips:
 		s["y"] = float(s["y"]) + float(s["vy"]) * dt

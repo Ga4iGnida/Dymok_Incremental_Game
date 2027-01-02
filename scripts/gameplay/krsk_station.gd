@@ -24,6 +24,7 @@ var _btn_condense: Button
 var _btn_comp: Button
 var _btn_valve: Button
 var _btn_sync: Button
+var _btn_protocol_answer: Button
 var _lore_lbl: Label
 var _bubbles: Array = []
 var _pipe_t: float = 0.0
@@ -134,7 +135,12 @@ func _build_ui() -> void:
 	_btn_vent.position = Vector2(560, 290)
 	_btn_vent.size = Vector2(280, 48)
 	Palette.style_button(_btn_vent, Palette.MAT, Palette.CYAN, Palette.WHITE, 13)
-	_btn_vent.pressed.connect(func(): GameState.krsk_vent())
+	_btn_vent.pressed.connect(func():
+		if int(GameState.data.get("protocol_stage", 0)) == 1:
+			GameState.answer_krsk_protocol()
+		else:
+			GameState.krsk_vent()
+	)
 	add_child(_btn_vent)
 
 	_btn_condense = Button.new()
@@ -165,9 +171,17 @@ func _build_ui() -> void:
 	_btn_sync.pressed.connect(func(): GameState.krsk_buy("sync"))
 	add_child(_btn_sync)
 
+	_btn_protocol_answer = Button.new()
+	_btn_protocol_answer.position = Vector2(560, 526)
+	_btn_protocol_answer.size = Vector2(580, 46)
+	_btn_protocol_answer.visible = false
+	Palette.style_button(_btn_protocol_answer, Palette.CYAN_DK, Palette.GOLD, Palette.WHITE, 13, true)
+	_btn_protocol_answer.pressed.connect(func(): GameState.answer_krsk_protocol())
+	add_child(_btn_protocol_answer)
+
 	_lore_lbl = Label.new()
-	_lore_lbl.position = Vector2(560, 538)
-	_lore_lbl.size = Vector2(580, 96)
+	_lore_lbl.position = Vector2(560, 578)
+	_lore_lbl.size = Vector2(580, 82)
 	_lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Palette.style_label(_lore_lbl, Palette.PAPER_LT, 14)
 	add_child(_lore_lbl)
@@ -176,7 +190,10 @@ func handle_key(keycode: int) -> bool:
 	if not visible or not GameState.is_krsk_unlocked() or GameState.is_paused():
 		return false
 	if keycode == KEY_V:
-		GameState.krsk_vent()
+		if int(GameState.data.get("protocol_stage", 0)) == 1:
+			GameState.answer_krsk_protocol()
+		else:
+			GameState.krsk_vent()
 		return true
 	if keycode == KEY_C:
 		GameState.krsk_condense()
@@ -240,11 +257,27 @@ func _refresh() -> void:
 	_lock_prog_lbl.text = Loc.tf("lock_progress", [Palette.fmt_num(lt_cash), Palette.fmt_num(DataRegistry.KRSK_UNLOCK_COST)])
 	for c in [_rate_lbl, _mult_lbl, _pres_lbl, _btn_vent, _btn_condense, _btn_comp, _btn_valve, _btn_sync, _lore_lbl]:
 		c.visible = unlocked
+	if not unlocked:
+		if _btn_protocol_answer != null:
+			_btn_protocol_answer.visible = false
 	if unlocked:
 		var syn: Dictionary = GameState.get_krsk_synergy()
 		_mult_lbl.text = Loc.tf("krsk_mult_info", [float(syn["cash"]), float(syn["ash"]), float(syn["slot"])])
 		_btn_vent.text = Loc.t("krsk_vent_pts")
-		_lore_lbl.text = Loc.t("krsk_protocol_ready") if bool(GameState.data.get("vault_ready_for_protocol", false)) else Loc.t("krsk_lore")
+		var pstage: int = int(GameState.data.get("protocol_stage", 0))
+		if _btn_protocol_answer != null:
+			_btn_protocol_answer.visible = (pstage == 1)
+			_btn_protocol_answer.disabled = false
+			_btn_protocol_answer.text = Loc.t("krsk_answer_knock_btn")
+		if pstage == 1:
+			_lore_lbl.text = Loc.t("krsk_knock_banner")
+			_lore_lbl.add_theme_color_override("font_color", Palette.CYAN)
+		elif pstage == 2:
+			_lore_lbl.text = Loc.t("krsk_answered_banner")
+			_lore_lbl.add_theme_color_override("font_color", Palette.TOXIC)
+		else:
+			_lore_lbl.text = Loc.t("krsk_lore")
+			_lore_lbl.add_theme_color_override("font_color", Palette.PAPER_LT)
 		var c1: float = GameState.krsk_upgrade_cost("comp")
 		var c2: float = GameState.krsk_upgrade_cost("valve")
 		var c3: float = GameState.krsk_upgrade_cost("sync")
@@ -341,3 +374,9 @@ func _draw() -> void:
 	draw_line(gc, tip, Palette.RED if p >= 0.75 else Palette.INK, 3.0)
 	draw_circle(gc, 7.0, Palette.INK)
 	draw_circle(gc, 4.0, Palette.GOLD)
+
+	# N1: Pulsing cyan coax knock ring when waiting for Vzlyotka valve answer
+	if int(GameState.data.get("protocol_stage", 0)) == 1:
+		var pulse_r: float = 76.0 if GameState.is_reduced_motion() else (74.0 + 10.0 * absf(sin(_pipe_t * 4.5)))
+		var pulse_a: float = 0.72 if GameState.is_reduced_motion() else (0.35 + 0.45 * absf(sin(_pipe_t * 4.5)))
+		draw_arc(gc, pulse_r, 0.0, TAU, 36, Color(Palette.CYAN.r, Palette.CYAN.g, Palette.CYAN.b, pulse_a), 3.0)
