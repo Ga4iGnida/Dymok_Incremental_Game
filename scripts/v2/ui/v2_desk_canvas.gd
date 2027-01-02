@@ -9,6 +9,10 @@ var _sleeve_open: Texture2D
 var _tag_f_tex: Texture2D
 var _crate_closed: Texture2D
 var _crate_open: Texture2D
+var _case_k_closed: Texture2D
+var _case_k_open: Texture2D
+var _link_s_closed: Texture2D
+var _link_s_open: Texture2D
 var _auto_tex: Texture2D
 var _stack_cache: Dictionary = {}
 var _item_cache: Dictionary = {}
@@ -26,6 +30,12 @@ var _f_zone_rects: Array[Rect2] = []
 var _p_seal_rects: Array[Rect2] = []
 var _p_photo_rect := Rect2()
 var _c_row_rects: Array[Rect2] = []
+var _k_latch_rects: Array[Rect2] = []
+var _k_rot_rect := Rect2()
+var _k_mark_rects: Array[Rect2] = []
+var _s_beat_rects: Array[Rect2] = []
+var _s_reset_rect := Rect2()
+var _s_owner_rects: Array[Rect2] = []
 
 # Carrier L input
 var _grabbed: bool = false
@@ -75,6 +85,10 @@ func _exit_tree() -> void:
 	_tag_f_tex = null
 	_crate_closed = null
 	_crate_open = null
+	_case_k_closed = null
+	_case_k_open = null
+	_link_s_closed = null
+	_link_s_open = null
 	_auto_tex = null
 	_stack_cache.clear()
 	_item_cache.clear()
@@ -87,6 +101,10 @@ func _load_assets() -> void:
 	_tag_f_tex = _tex("res://assets/v2/carrier_tag_F.png")
 	_crate_closed = _tex("res://assets/v2/carrier_crate_P.png")
 	_crate_open = _tex("res://assets/v2/carrier_crate_P_open.png")
+	_case_k_closed = _tex("res://assets/v2/carrier_case_K.png")
+	_case_k_open = _tex("res://assets/v2/carrier_case_K_open.png")
+	_link_s_closed = _tex("res://assets/v2/carrier_link_S.png")
+	_link_s_open = _tex("res://assets/v2/carrier_link_S_open.png")
 	_auto_tex = _tex("res://assets/v2/prop_auto_opener.png")
 	for cat in V2Catalog.PACK_ORDER:
 		_stack_cache[cat] = _tex(String(V2Catalog.PACK_DEFS[cat]["stack_sprite"]))
@@ -154,6 +172,9 @@ func _recompute_rects() -> void:
 	_stack_rects["F"] = Rect2(rx + rw * 0.124, ry + rh * 0.605, rw * 0.090, rh * 0.100)
 	_stack_rects["P"] = Rect2(rx + rw * 0.008, ry + rh * 0.715, rw * 0.096, rh * 0.110)
 	_stack_rects["C"] = Rect2(rx + rw * 0.112, ry + rh * 0.715, rw * 0.092, rh * 0.110)
+	# Lower overflow shelf for P3 tiers (K & S) without crowding the 2x2 tray
+	_stack_rects["K"] = Rect2(rx + rw * 0.008, ry + rh * 0.835, rw * 0.096, rh * 0.105)
+	_stack_rects["S"] = Rect2(rx + rw * 0.112, ry + rh * 0.835, rw * 0.092, rh * 0.105)
 
 	# Right oak workspace bay -> Auto-Opener machine (shredder_mk2 harmonized)
 	var aw: float = clampf(rw * 0.145, 96.0, 172.0)
@@ -193,6 +214,31 @@ func _recompute_rects() -> void:
 		for i in range(3):
 			_p_seal_rects.append(Rect2(_carrier_rect.position.x + 12.0 + i * (opt_w + 12.0), _carrier_rect.position.y + 88.0, opt_w, 48.0))
 		_p_photo_rect = Rect2(_carrier_rect.position.x + 28.0, _carrier_rect.position.y + 150.0, _carrier_rect.size.x - 56.0, 42.0)
+	elif cat == "K":
+		var kw: float = minf(size.x * 0.56, 400.0)
+		var kh: float = round(kw * (112.0 / 160.0))
+		_carrier_rect = Rect2(round(cx - kw * 0.5), round(clampf(mat_cy - kh * 0.54, 20.0, maxf(20.0, size.y - kh - 24.0))), round(kw), round(kh))
+		_k_latch_rects.clear()
+		_k_latch_rects.append(Rect2(_carrier_rect.position.x + kw * 0.12, _carrier_rect.position.y + kh * 0.60, kw * 0.24, 42.0))
+		_k_latch_rects.append(Rect2(_carrier_rect.position.x + kw * 0.64, _carrier_rect.position.y + kh * 0.60, kw * 0.24, 42.0))
+		_k_rot_rect = Rect2(_carrier_rect.position.x + kw * 0.26, _carrier_rect.position.y + kh * 0.18, kw * 0.48, 46.0)
+		_k_mark_rects.clear()
+		var mk_w: float = (kw - 44.0) * 0.5
+		_k_mark_rects.append(Rect2(_carrier_rect.position.x + 14.0, _carrier_rect.position.y + kh * 0.56, mk_w, 48.0))
+		_k_mark_rects.append(Rect2(_carrier_rect.position.x + 30.0 + mk_w, _carrier_rect.position.y + kh * 0.56, mk_w, 48.0))
+	elif cat == "S":
+		var sw_s: float = minf(size.x * 0.62, 460.0)
+		var sh_s: float = minf(size.y * 0.56, 268.0)
+		_carrier_rect = Rect2(round(cx - sw_s * 0.5), round(clampf(mat_cy - sh_s * 0.54, 20.0, maxf(20.0, size.y - sh_s - 18.0))), round(sw_s), round(sh_s))
+		_s_beat_rects.clear()
+		var bw_s: float = (sw_s - 52.0) / 3.0
+		_s_beat_rects.append(Rect2(_carrier_rect.position.x + 16.0, _carrier_rect.position.y + 114.0, bw_s, 46.0))
+		_s_beat_rects.append(Rect2(_carrier_rect.position.x + 26.0 + bw_s, _carrier_rect.position.y + 114.0, bw_s, 46.0))
+		_s_reset_rect = Rect2(_carrier_rect.position.x + 36.0 + bw_s * 2.0, _carrier_rect.position.y + 114.0, bw_s, 46.0)
+		_s_owner_rects.clear()
+		var ow_s: float = (sw_s - 44.0) * 0.5
+		_s_owner_rects.append(Rect2(_carrier_rect.position.x + 14.0, _carrier_rect.position.y + 186.0, ow_s, 50.0))
+		_s_owner_rects.append(Rect2(_carrier_rect.position.x + 30.0 + ow_s, _carrier_rect.position.y + 186.0, ow_s, 50.0))
 	else:
 		var sw: float = minf(size.x * 0.48, 360.0)
 		var sh: float = round(sw * (104.0 / 160.0))
@@ -249,6 +295,8 @@ func _gui_input(event: InputEvent) -> void:
 		"F": _handle_mouse_F(event, ap)
 		"P": _handle_mouse_P(event, ap)
 		"C": _handle_mouse_C(event, ap)
+		"K": _handle_mouse_K(event, ap)
+		"S": _handle_mouse_S(event, ap)
 
 func _handle_mouse_L(event: InputEvent, ap: Dictionary) -> void:
 	var pid: String = String(ap.get("pack_id", ""))
@@ -340,6 +388,53 @@ func _handle_mouse_C(event: InputEvent, ap: Dictionary) -> void:
 				accept_event()
 				return
 
+func _handle_mouse_K(event: InputEvent, ap: Dictionary) -> void:
+	if not (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed):
+		return
+	var p: Vector2 = (event as InputEventMouseButton).position
+	var pid: String = String(ap.get("pack_id", ""))
+	var latches: Array = ap.get("k_latches", [false, false])
+	if not (bool(latches[0]) and bool(latches[1])):
+		for i in range(2):
+			if i < _k_latch_rects.size() and _k_latch_rects[i].has_point(p):
+				V2State.toggle_K_latch(pid, i)
+				accept_event()
+				return
+		return
+	if int(ap.get("k_rot", 1)) != int(ap.get("k_target_rot", 0)):
+		if _k_rot_rect.has_point(p):
+			V2State.rotate_K_insert(pid)
+			accept_event()
+			return
+		return
+	for i in range(2):
+		if i < _k_mark_rects.size() and _k_mark_rects[i].has_point(p):
+			V2State.resolve_K_mark(pid, i)
+			accept_event()
+			return
+
+func _handle_mouse_S(event: InputEvent, ap: Dictionary) -> void:
+	if not (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed):
+		return
+	var p: Vector2 = (event as InputEventMouseButton).position
+	var pid: String = String(ap.get("pack_id", ""))
+	for i in range(2):
+		if i < _s_beat_rects.size() and _s_beat_rects[i].has_point(p):
+			V2State.tap_S_knock(pid, i)
+			accept_event()
+			return
+	if _s_reset_rect.has_point(p):
+		V2State.reset_S_knock(pid)
+		accept_event()
+		return
+	var entered: Array = ap.get("s_entered", [])
+	if entered.size() == 2:
+		for i in range(2):
+			if i < _s_owner_rects.size() and _s_owner_rects[i].has_point(p):
+				V2State.resolve_S_link(pid, i)
+				accept_event()
+				return
+
 func handle_key(event: InputEventKey) -> bool:
 	if not event.pressed or event.echo or V2State.is_paused():
 		return false
@@ -399,6 +494,25 @@ func handle_key(event: InputEventKey) -> bool:
 				_c_selected_row = posmod(_c_selected_row + 1, 4); queue_redraw(); return true
 			if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				return V2State.resolve_C_row(pid, _c_selected_row)
+		"K":
+			var latches: Array = ap.get("k_latches", [false, false])
+			if not bool(latches[0]) and k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
+				return V2State.toggle_K_latch(pid, 0)
+			if not bool(latches[1]) and k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_2]:
+				return V2State.toggle_K_latch(pid, 1)
+			if int(ap.get("k_rot", 1)) != 0 and k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				return V2State.rotate_K_insert(pid)
+			if k == KEY_1:
+				return V2State.resolve_K_mark(pid, 0)
+			if k == KEY_2:
+				return V2State.resolve_K_mark(pid, 1)
+		"S":
+			if k == KEY_1:
+				return V2State.tap_S_knock(pid, 0)
+			if k == KEY_2:
+				return V2State.tap_S_knock(pid, 1)
+			if k == KEY_BACKSPACE:
+				return V2State.reset_S_knock(pid)
 	return false
 
 func _draw() -> void:
@@ -418,6 +532,8 @@ func _draw() -> void:
 				"F": _draw_carrier_F(ap)
 				"P": _draw_carrier_P(ap)
 				"C": _draw_carrier_C(ap)
+				"K": _draw_carrier_K(ap)
+				"S": _draw_carrier_S(ap)
 		else:
 			_draw_evaluating(ap)
 
@@ -480,10 +596,15 @@ func _draw_auto_bay() -> void:
 	draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * pct, bar_bg.size.y)), V2Palette.CYAN if on else V2Palette.EDGE, true)
 	draw_rect(bar_bg, V2Palette.EDGE_LT, false, 1.0)
 	var f: Font = V2Palette.get_font(true)
+	var fs: int = V2Palette.size_for("small")
 	var q_txt: String = V2Loc.tf("auto_queue_lbl", [qn]) if on else "OFF"
-	var q_rect := Rect2(_auto_rect.position.x - 4.0, bar_bg.end.y + 3.0, _auto_rect.size.x + 8.0, 22.0)
-	draw_rect(q_rect, Color(0.05, 0.08, 0.11, 0.88), true)
-	draw_string(f, Vector2(q_rect.position.x, q_rect.position.y + 16.0), q_txt, HORIZONTAL_ALIGNMENT_CENTER, q_rect.size.x, V2Palette.size_for("small"), V2Palette.CYAN if on else V2Palette.CORAL)
+	var q_w: float = maxf(_auto_rect.size.x + 8.0, f.get_string_size(q_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 18.0)
+	var q_h: float = float(fs) + 10.0
+	var q_x: float = clampf(_auto_rect.get_center().x - q_w * 0.5, 4.0, maxf(4.0, size.x - q_w - 4.0))
+	var q_rect := Rect2(round(q_x), bar_bg.end.y + 3.0, round(q_w), round(q_h))
+	draw_rect(q_rect, Color(0.05, 0.08, 0.11, 0.92), true)
+	draw_rect(q_rect, V2Palette.EDGE, false, 1.0)
+	draw_string(f, Vector2(q_rect.position.x + 4.0, q_rect.position.y + q_h * 0.5 + fs * 0.33), q_txt, HORIZONTAL_ALIGNMENT_CENTER, q_rect.size.x - 8.0, fs, V2Palette.CYAN if on else V2Palette.CORAL)
 
 func _draw_desk_props() -> void:
 	var rx := _room_rect.position.x
@@ -592,6 +713,76 @@ func _draw_carrier_C(ap: Dictionary) -> void:
 		if i < rr.size():
 			draw_string(f, Vector2(mid_x + 6, ty), String(rr[i]), HORIZONTAL_ALIGNMENT_LEFT, half_w, fs, V2Palette.PAPER)
 
+func _draw_carrier_K(ap: Dictionary) -> void:
+	var latches: Array = ap.get("k_latches", [false, false])
+	var open_ok: bool = bool(latches[0]) and bool(latches[1])
+	var tex: Texture2D = _case_k_open if open_ok else _case_k_closed
+	if tex != null:
+		draw_texture_rect(tex, _carrier_rect, false)
+	var fb: Font = V2Palette.get_font(true)
+	var fs: int = V2Palette.size_for("small")
+	if not open_ok:
+		for i in range(2):
+			var lr: Rect2 = _k_latch_rects[i]
+			var is_open: bool = bool(latches[i])
+			draw_rect(lr, V2Palette.CYAN_DK if is_open else V2Palette.NIGHT_DEEP, true)
+			draw_rect(lr, V2Palette.CYAN if is_open else V2Palette.AMBER, false, 2.5)
+			draw_string(fb, Vector2(lr.position.x, lr.position.y + lr.size.y * 0.5 + fs * 0.34), "OK" if is_open else "L%d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, lr.size.x, fs, V2Palette.WHITE)
+		return
+	var rot: int = int(ap.get("k_rot", 1))
+	var aligned: bool = (rot == 0)
+	draw_rect(_k_rot_rect, V2Palette.CYAN_DK if aligned else V2Palette.PANEL, true)
+	draw_rect(_k_rot_rect, V2Palette.CYAN if aligned else V2Palette.AMBER, false, 2.5)
+	var rot_txt: String = V2Loc.t("hint_K_aligned") if aligned else V2Loc.tf("hint_K_rotate", [rot * 90])
+	draw_string(fb, Vector2(_k_rot_rect.position.x + 4, _k_rot_rect.position.y + _k_rot_rect.size.y * 0.5 + fs * 0.34), rot_txt, HORIZONTAL_ALIGNMENT_CENTER, _k_rot_rect.size.x - 8, fs, V2Palette.WHITE)
+	if aligned:
+		var opts: Array = ap.get("k_mark_options", ["№10", "№20"])
+		var correct_idx: int = int(ap.get("k_mark_correct", 0))
+		for i in range(2):
+			var mr: Rect2 = _k_mark_rects[i]
+			var hint: bool = (V2State.has_gear("loupe") and i == correct_idx)
+			draw_rect(mr, V2Palette.NIGHT_DEEP, true)
+			draw_rect(mr, V2Palette.CYAN if hint else V2Palette.AMBER, false, 2.5)
+			draw_string(fb, Vector2(mr.position.x, mr.position.y + mr.size.y * 0.5 + fs * 0.34), String(opts[i]), HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, fs, V2Palette.AMBER)
+
+func _draw_carrier_S(ap: Dictionary) -> void:
+	if _link_s_closed != null:
+		draw_texture_rect(_link_s_closed, _carrier_rect, false)
+	var fb: Font = V2Palette.get_font(true)
+	var fs: int = V2Palette.size_for("small")
+	var pad_box := Rect2(_carrier_rect.position.x + 12, _carrier_rect.position.y + 28, _carrier_rect.size.x - 24, 72)
+	draw_rect(pad_box, Color(0.05, 0.08, 0.11, 0.92), true)
+	draw_rect(pad_box, V2Palette.CYAN, false, 2.0)
+	var tag_line: String = "%s   ↔   %s" % [String(ap.get("s_nsk_tag", "")), String(ap.get("s_krsk_tag", ""))]
+	draw_string(fb, Vector2(pad_box.position.x + 6, pad_box.position.y + 26), tag_line, HORIZONTAL_ALIGNMENT_CENTER, pad_box.size.x - 12, fs, V2Palette.AMBER)
+	var target: Array = ap.get("s_target_pattern", [0, 1])
+	var entered: Array = ap.get("s_entered", [])
+	var t_sym: String = "%s %s" % ["•" if int(target[0]) == 0 else "—", "•" if int(target[1]) == 0 else "—"]
+	var e_arr: Array = []
+	for b in entered:
+		e_arr.append("•" if int(b) == 0 else "—")
+	var e_sym: String = " ".join(e_arr) if not e_arr.is_empty() else "…"
+	draw_string(fb, Vector2(pad_box.position.x + 6, pad_box.position.y + 56), "%s   →   %s" % [t_sym, e_sym], HORIZONTAL_ALIGNMENT_CENTER, pad_box.size.x - 12, fs, V2Palette.CYAN)
+
+	var labels := [V2Loc.t("hint_S_short"), V2Loc.t("hint_S_long")]
+	for i in range(2):
+		var br: Rect2 = _s_beat_rects[i]
+		draw_rect(br, V2Palette.PANEL, true)
+		draw_rect(br, V2Palette.EDGE_LT, false, 2.0)
+		draw_string(fb, Vector2(br.position.x + 2, br.position.y + br.size.y * 0.5 + fs * 0.34), labels[i], HORIZONTAL_ALIGNMENT_CENTER, br.size.x - 4, fs, V2Palette.WHITE)
+	draw_rect(_s_reset_rect, V2Palette.NIGHT_DEEP, true)
+	draw_rect(_s_reset_rect, V2Palette.EDGE, false, 2.0)
+	draw_string(fb, Vector2(_s_reset_rect.position.x + 2, _s_reset_rect.position.y + _s_reset_rect.size.y * 0.5 + fs * 0.34), V2Loc.t("hint_S_reset"), HORIZONTAL_ALIGNMENT_CENTER, _s_reset_rect.size.x - 4, fs, V2Palette.PAPER_MUTED)
+
+	var ready: bool = (entered.size() == 2)
+	var ow_labels := [V2Loc.t("hint_S_owner_nsk"), V2Loc.t("hint_S_owner_krsk")]
+	for i in range(2):
+		var or_r: Rect2 = _s_owner_rects[i]
+		var hint: bool = (ready and V2State.has_gear("loupe") and i == int(ap.get("s_owner_correct", 0)))
+		draw_rect(or_r, V2Palette.CYAN_DK if ready else V2Palette.NIGHT_DEEP, true)
+		draw_rect(or_r, V2Palette.CYAN if hint else (V2Palette.AMBER if ready else V2Palette.EDGE), false, 2.5)
+		draw_string(fb, Vector2(or_r.position.x, or_r.position.y + or_r.size.y * 0.5 + fs * 0.34), ow_labels[i], HORIZONTAL_ALIGNMENT_CENTER, or_r.size.x, fs, V2Palette.WHITE if ready else V2Palette.PAPER_MUTED)
+
 func _draw_evaluating(ap: Dictionary) -> void:
 	var cat: String = String(ap.get("cat", "L"))
 	var cx: float = size.x * 0.5
@@ -601,6 +792,10 @@ func _draw_evaluating(ap: Dictionary) -> void:
 	var base_r := Rect2(round(cx - sw * 0.5), round(mat_cy - sh * 0.48), round(sw), round(sh))
 	if cat == "P" and _crate_open != null:
 		draw_texture_rect(_crate_open, base_r, false)
+	elif cat == "K" and _case_k_open != null:
+		draw_texture_rect(_case_k_open, base_r, false)
+	elif cat == "S" and _link_s_open != null:
+		draw_texture_rect(_link_s_open, base_r, false)
 	elif cat == "L" and _sleeve_open != null:
 		draw_texture_rect(_sleeve_open, base_r, false)
 	var item_tex: Texture2D = _get_item_tex(String(ap.get("item_id", "clean_pack")))

@@ -4,7 +4,8 @@ extends RefCounted
 # DYM'OK V2 P2b Catalog — Physical Pack Categories, Per-Category XP/Levels, Deterministic RNG,
 # Variable Receipts (C), Streamlined Gear (7 upgrades), and Дело 39/40 Story Collection.
 
-const PACK_ORDER := ["L", "F", "P", "C"]
+const PACK_ORDER := ["L", "F", "P", "C", "K", "S"]
+const CORE_CLUES := ["005", "012", "014", "017", "023", "035", "037", "040"]
 
 const PACK_DEFS := {
 	"L": {
@@ -34,6 +35,20 @@ const PACK_DEFS := {
 		"dud_min": 180, "dud_max": 330, "com_min": 520, "com_max": 810, "rare_min": 960, "rare_max": 1250,
 		"stack_sprite": "res://assets/v2/stack_C.png",
 		"story_ids": ["003", "017", "026"],
+	},
+	"K": {
+		"cost": 380, "unlock_cat": "P", "unlock_lv": 2, "unlock_cash": 550,
+		"min_v": 110, "max_v": 840, "dud_chance": 0.25, "rare_chance": 0.20,
+		"dud_min": 110, "dud_max": 210, "com_min": 360, "com_max": 560, "rare_min": 660, "rare_max": 840,
+		"stack_sprite": "res://assets/v2/stack_K.png",
+		"story_ids": ["014", "023"],
+	},
+	"S": {
+		"cost": 700, "unlock_cat": "C", "unlock_lv": 2, "unlock_cash": 1100, "requires_krsk": true,
+		"min_v": 240, "max_v": 1620, "dud_chance": 0.22, "rare_chance": 0.22,
+		"dud_min": 240, "dud_max": 430, "com_min": 680, "com_max": 1050, "rare_min": 1250, "rare_max": 1620,
+		"stack_sprite": "res://assets/v2/stack_S.png",
+		"story_ids": ["035", "037"],
 	},
 }
 
@@ -140,6 +155,42 @@ const ITEMS := {
 		"note_ru": "Один и тот же почерк закрыл оба чека.",
 		"note_en": "The same handwriting signed both copies.",
 	},
+	"014": {
+		"id": "014", "cat": "K", "sprite": "res://assets/v2/item_014_vhs.png",
+		"ru": "014 · Кассета «Ночной обход»", "en": "014 · Night Walk VHS",
+		"note_ru": "Запись 23:14: у двери стояла та же «Газель» с номером Взлётки.",
+		"note_en": "23:14 tape: the same Gazelle with Vzletka plates waited by the door.",
+	},
+	"023": {
+		"id": "023", "cat": "K", "sprite": "res://assets/v2/item_023_cctv.png",
+		"ru": "023 · Камера «Немировича»", "en": "023 · Nemirovicha CCTV",
+		"note_ru": "В кадре 03:17 люк в полу дышит синим паром за минуту до чека.",
+		"note_en": "At 03:17 the floor hatch exhales blue vapor a minute before the receipt.",
+	},
+	"035": {
+		"id": "035", "cat": "S", "sprite": "res://assets/v2/item_035_cable.png",
+		"ru": "035 · Коаксиал НСК↔КРСК", "en": "035 · NSK↔KRSK Coaxial Cable",
+		"note_ru": "На оплётке царапина-памятка сигнала люка: короткий, потом длинный (• —).",
+		"note_en": "Scratched on the jacket: hatch knock code — short, then long (• —).",
+	},
+	"037": {
+		"id": "037", "cat": "S", "sprite": "res://assets/v2/item_037_price.png",
+		"ru": "037 · Прайс-лист 1998", "en": "037 · 1998 Price Sheet",
+		"note_ru": "Снизу вписана строка: «Короб 001 не вскрывать без обеих подписей».",
+		"note_en": "Handwritten footer: 'Crate 001 stays sealed without both signatures.'",
+	},
+	"040": {
+		"id": "040", "cat": "KRSK", "sprite": "res://assets/v2/item_040_hatch.png",
+		"ru": "040 · Люк №156 (открыт)", "en": "040 · Hatch #156 (Synced)",
+		"note_ru": "Совместный сигнал • — снял засов между НСК и Взлёткой.",
+		"note_en": "Shared signal • — released the latch between NSK and Vzletka.",
+	},
+	"001": {
+		"id": "001", "cat": "KRSK", "sprite": "res://assets/v2/item_001_crate.png",
+		"ru": "001 · Общий короб двух точек", "en": "001 · Shared Twin-Branch Crate",
+		"note_ru": "Две печати, одна старая недостача и ни одного случайного пассажира.",
+		"note_en": "Two seals, one old shortage, and zero accidental handoffs.",
+	},
 }
 
 const C_POOL_RU := ["Уголь 1кг", "Фольга 10м", "Чаша глина", "Мундштуки", "Жижа Мята", "Щипцы", "Калауд", "Силикон", "Сетка", "Пружина"]
@@ -173,34 +224,64 @@ static func get_expected_value(cat: String, lv: int, has_loupe: bool = false) ->
 	var rare_avg: float = (float(d["rare_min"]) + float(d["rare_max"])) * 0.5
 	return int(round((dud_p * dud_avg + com_p * com_avg + rare_p * rare_avg) * m))
 
-static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_loupe: bool, collection: Dictionary) -> Dictionary:
+static func is_story_id_eligible(sid: String, story_ctx: Dictionary, collection: Dictionary) -> bool:
+	var krsk_ver: bool = bool(story_ctx.get("krsk_017_verified", false))
+	var witness: String = String(story_ctx.get("witness", ""))
+	if sid == "040" or sid == "001":
+		return false
+	if sid == "023":
+		return krsk_ver
+	if sid == "035":
+		return witness != ""
+	if sid == "037":
+		return collection.has("023") or collection.has("035")
+	return true
+
+static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_loupe: bool, collection: Dictionary, extra_rare_bonus: float = 0.0, story_ctx: Dictionary = {}) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val
 	var d: Dictionary = PACK_DEFS.get(cat, PACK_DEFS["L"])
 	var m: float = category_mult(lv)
 	var dud_p: float = maxf(0.06, float(d["dud_chance"]) - (lv - 1) * 0.03)
-	var rare_p: float = minf(0.45, float(d["rare_chance"]) + (lv - 1) * 0.04 + (0.08 if has_loupe else 0.0))
+	var rare_p: float = minf(0.65, float(d["rare_chance"]) + (lv - 1) * 0.04 + (0.08 if has_loupe else 0.0) + extra_rare_bonus)
+	var cat_opened: int = int(story_ctx.get("cat_opened", 0))
+
+	# Determine next eligible undiscovered story clue for this category
+	var eligible_story: String = ""
+	for sid_v in d.get("story_ids", []):
+		var sid: String = String(sid_v)
+		if not collection.has(sid) and is_story_id_eligible(sid, story_ctx, collection):
+			eligible_story = sid
+			break
 
 	var roll: float = rng.randf()
 	var rarity: String = "common"
 	var raw_val: int = 0
 	var item_id: String = "clean_pack"
-	if roll < dud_p:
+	# Organic deterministic pity ensures core story clues arrive through real play without endless grinding
+	var pity_hit: bool = (eligible_story != "" and (cat_opened >= 2 or extra_rare_bonus > 0.0))
+	if pity_hit:
+		rarity = "story"
+		item_id = eligible_story
+		raw_val = rng.randi_range(int(d["rare_min"]), int(d["rare_max"]))
+	elif roll < dud_p:
 		rarity = "dud"
 		raw_val = rng.randi_range(int(d["dud_min"]), int(d["dud_max"]))
 		item_id = "dud"
 	elif roll > 1.0 - rare_p:
 		rarity = "rare"
 		raw_val = rng.randi_range(int(d["rare_min"]), int(d["rare_max"]))
-		# Inject undiscovered story find for Дело 39/40 naturally without capping regular play!
-		var sids: Array = d.get("story_ids", [])
-		for sid in sids:
-			if not collection.has(sid):
-				item_id = String(sid)
-				rarity = "story"
-				break
-		if item_id == "clean_pack" and not sids.is_empty():
-			item_id = String(sids[rng.randi_range(0, sids.size() - 1)])
+		if eligible_story != "":
+			item_id = eligible_story
+			rarity = "story"
+		else:
+			var sids: Array = d.get("story_ids", [])
+			var fallbacks: Array = []
+			for sv in sids:
+				if is_story_id_eligible(String(sv), story_ctx, collection):
+					fallbacks.append(String(sv))
+			if not fallbacks.is_empty():
+				item_id = String(fallbacks[rng.randi_range(0, fallbacks.size() - 1)])
 	else:
 		raw_val = rng.randi_range(int(d["com_min"]), int(d["com_max"]))
 		if cat == "F":
@@ -209,6 +290,10 @@ static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_lou
 			item_id = ["012", "013", "016", "022"][rng.randi_range(0, 3)]
 		elif cat == "C":
 			item_id = ["003", "017", "026"][rng.randi_range(0, 2)]
+		elif cat == "K":
+			item_id = "014" if not is_story_id_eligible("023", story_ctx, collection) else ["014", "023"][rng.randi_range(0, 1)]
+		elif cat == "S":
+			item_id = "035" if not is_story_id_eligible("037", story_ctx, collection) else ["035", "037"][rng.randi_range(0, 1)]
 
 	var base_value: int = maxi(5, int(round(raw_val * m)))
 	var pack := {
@@ -290,4 +375,28 @@ static func roll_pack(pack_id: int, cat: String, lv: int, seed_val: int, has_lou
 		pack["c_left_en"] = left_en
 		pack["c_right_en"] = right_en
 		pack["c_match_ok"] = false
+	elif cat == "K":
+		var mark_id: int = rng.randi_range(10, 95)
+		var wrong_id: int = mark_id + rng.randi_range(1, 9)
+		if wrong_id > 99: wrong_id = mark_id - 3
+		var k_correct: int = rng.randi_range(0, 1)
+		var m_opts: Array = ["№%d" % mark_id, "№%d" % wrong_id] if k_correct == 0 else ["№%d" % wrong_id, "№%d" % mark_id]
+		pack["k_latches"] = [false, false]
+		pack["k_rot"] = rng.randi_range(1, 3)
+		pack["k_target_rot"] = 0
+		pack["k_case_mark"] = "№%d" % mark_id
+		pack["k_mark_options"] = m_opts
+		pack["k_mark_correct"] = k_correct
+	elif cat == "S":
+		var beat0: int = rng.randi_range(0, 1)
+		var beat1: int = rng.randi_range(0, 1)
+		var owner_correct: int = rng.randi_range(0, 1) # 0=NSK, 1=KRSK
+		var code_num: int = rng.randi_range(104, 899)
+		var nsk_tag: String = "НСК-%d%s" % [code_num, "!" if owner_correct == 0 else ""]
+		var krsk_tag: String = "КРСК-%d%s" % [code_num, "!" if owner_correct == 1 else ""]
+		pack["s_nsk_tag"] = nsk_tag
+		pack["s_krsk_tag"] = krsk_tag
+		pack["s_target_pattern"] = [beat0, beat1]
+		pack["s_entered"] = []
+		pack["s_owner_correct"] = owner_correct
 	return pack

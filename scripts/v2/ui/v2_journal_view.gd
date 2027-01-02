@@ -3,10 +3,13 @@ extends Control
 
 # Repurposed cleanly as Дело 39/40 Story Finds Collection — NO receipt ledger tab!
 signal request_close
+signal request_replay_ending(code: String)
 
 var _panel: PanelContainer
 var _title_lbl: Label
 var _sub_lbl: Label
+var _story_lbl: Label
+var _replay_row: HBoxContainer
 var _btn_back: Button
 var _list: VBoxContainer
 
@@ -60,6 +63,16 @@ func _build() -> void:
 	V2Palette.style_label(_sub_lbl, V2Palette.PAPER_MUTED, "small")
 	v.add_child(_sub_lbl)
 
+	_story_lbl = Label.new()
+	_story_lbl.custom_minimum_size = Vector2(240, 0)
+	_story_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	V2Palette.style_label(_story_lbl, V2Palette.CYAN, "small", true)
+	v.add_child(_story_lbl)
+
+	_replay_row = HBoxContainer.new()
+	_replay_row.add_theme_constant_override("separation", 8)
+	v.add_child(_replay_row)
+
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -83,6 +96,27 @@ func _refresh() -> void:
 		ch.queue_free()
 
 	var col: Dictionary = V2State.profile.get("collection", {})
+	var st_story: Dictionary = V2State.get_story()
+	var parts: Array = []
+	for cid in V2Catalog.CORE_CLUES:
+		parts.append(("[%s]" % cid) if col.has(cid) else cid)
+	_story_lbl.text = V2Loc.tf("krsk_clues_line", [V2State.get_core_clue_count()]) + "  ·  " + " → ".join(parts)
+
+	for rch in _replay_row.get_children():
+		_replay_row.remove_child(rch)
+		rch.queue_free()
+	var eu: Dictionary = st_story.get("endings_unlocked", {})
+	for ec in ["A", "B"]:
+		if bool(eu.get(ec, false)):
+			var rb := Button.new()
+			rb.custom_minimum_size = Vector2(0, 38)
+			rb.text = V2Loc.t("case_replay_" + ec.to_lower())
+			V2Palette.style_button(rb, "accent", "small", true)
+			var code := String(ec)
+			rb.pressed.connect(func(): request_replay_ending.emit(code))
+			_replay_row.add_child(rb)
+	_replay_row.visible = (_replay_row.get_child_count() > 0)
+
 	if col.is_empty():
 		var el := Label.new()
 		el.text = V2Loc.t("case_empty")
@@ -117,6 +151,12 @@ func _refresh() -> void:
 			nl.text = V2Loc.pick(String(a.get("note_ru", "")), String(a.get("note_en", "")))
 			V2Palette.style_label(nl, V2Palette.PAPER, "small")
 			bv.add_child(nl)
+			var src_val: String = String(a.get("source", ""))
+			if src_val != "":
+				var sl := Label.new()
+				sl.text = V2Loc.tf("case_source_fmt", [src_val])
+				V2Palette.style_label(sl, V2Palette.PAPER_MUTED, "small")
+				bv.add_child(sl)
 			_list.add_child(row)
 	V2Palette.reapply_fonts_recursive(self)
 

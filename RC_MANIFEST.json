@@ -1,8 +1,8 @@
 {
   "product": "DYM'OK V2: Second Signature",
-  "version": "2.0.0-p2c",
-  "status": "UNPUBLISHED_V2_P2C_SLICE",
+  "version": "2.0.0-p3",
+  "status": "UNPUBLISHED_V2_P3_SLICE",
   "branch": "v2/second-signature",
   "base_rc7_commit": "68b05c6",
-  "notes": "P2c: integrates original ImageGen P2B backroom art (768x512 nearest), harmonized pixel parcel/item/Auto-Opener sprites, pixel-aliased Golos ruble glyph matched to TerminusTTF height, exact 2x2 wooden tray & right bay coordinate alignment, jargon-free Supplier Shelf with XP bar, separate desk/auto counters, pre-click Buy 1 price, clean autoload signal teardown (0 ObjectDB leaks target). Unpublished CI preview artifact."
+  "notes": "P3: fixes P2c counts/auto overlap, auto-sizes queue pill, adds pre-click total price readout; adds Carriers K (Equipment Case) & S (NSK-KRSK Link), KRSK cross-city station (017 verify, witness L/T, +35% pack dispatch, hatch 040 sync, crate 001 lift), optional in-game-token-only 777 cabinet, remaining 6 core clue sprites, Ending A & Ending B pixel-art scenes, Case 39/40 story progress & replay. Unpublished CI preview artifact."
 }

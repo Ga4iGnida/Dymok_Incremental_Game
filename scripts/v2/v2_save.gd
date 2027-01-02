@@ -81,17 +81,26 @@ func _default_stacks() -> Dictionary:
 	return s
 
 func _default_cat_stats() -> Dictionary:
+	var cs := {}
+	for cat in V2Catalog.PACK_ORDER:
+		cs[cat] = {"lv": 1, "xp": 0, "opened": 0, "unlocked": cat == "L"}
+	return cs
+
+func _default_story() -> Dictionary:
 	return {
-		"L": {"lv": 1, "xp": 0, "opened": 0, "unlocked": true},
-		"F": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
-		"P": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
-		"C": {"lv": 1, "xp": 0, "opened": 0, "unlocked": false},
+		"krsk_unlocked": false,
+		"krsk_017_verified": false,
+		"witness": "",
+		"hatch_040_synced": false,
+		"crate_001_lifted": false,
+		"ending_reached": "",
+		"endings_unlocked": {},
 	}
 
 func default_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
-		"profile_id": "v2_p2b",
+		"profile_id": "v2_p3",
 		"revision": 0,
 		"cash_rub": 0,
 		"rng_seed": 20270202,
@@ -107,6 +116,17 @@ func default_profile() -> Dictionary:
 		"collection": {},
 		"last_result": {},
 		"posted_op_ids": {},
+		"tokens_777": 0,
+		"packs_toward_token": 0,
+		"slot_total_used": 0,
+		"slot_last_outcome": "",
+		"slot_last_reels": [0, 0, 0],
+		"voucher_forecast": 0,
+		"voucher_double": 0,
+		"krsk_dispatches_avail": 3,
+		"krsk_packs_since_dispatch": 0,
+		"krsk_total_dispatched": 0,
+		"story": _default_story(),
 	}
 
 func _read_text(path: String) -> Dictionary:
@@ -132,9 +152,29 @@ func parse_profile(raw_text: String) -> Dictionary:
 
 func sanitize_profile(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = default_profile()
-	for ik in ["revision", "cash_rub", "rng_seed", "next_pack_seq", "tutorial_step"]:
+	for ik in ["revision", "cash_rub", "rng_seed", "next_pack_seq", "tutorial_step", "tokens_777", "packs_toward_token", "slot_total_used", "voucher_forecast", "voucher_double", "krsk_dispatches_avail", "krsk_packs_since_dispatch", "krsk_total_dispatched"]:
 		if raw.has(ik) and (typeof(raw[ik]) == TYPE_INT or typeof(raw[ik]) == TYPE_FLOAT):
 			out[ik] = maxi(0, int(raw[ik]))
+	if raw.has("slot_last_outcome") and typeof(raw["slot_last_outcome"]) == TYPE_STRING:
+		out["slot_last_outcome"] = String(raw["slot_last_outcome"])
+	if raw.has("slot_last_reels") and typeof(raw["slot_last_reels"]) == TYPE_ARRAY:
+		var lr: Array = raw["slot_last_reels"]
+		if lr.size() == 3:
+			out["slot_last_reels"] = [int(lr[0]), int(lr[1]), int(lr[2])]
+	if raw.has("story") and typeof(raw["story"]) == TYPE_DICTIONARY:
+		var rst: Dictionary = raw["story"]
+		var nst: Dictionary = _default_story()
+		for sbk in ["krsk_unlocked", "krsk_017_verified", "hatch_040_synced", "crate_001_lifted"]:
+			if rst.has(sbk): nst[sbk] = bool(rst[sbk])
+		if rst.has("witness"):
+			var w: String = String(rst["witness"])
+			nst["witness"] = w if (w == "L" or w == "T") else ""
+		if rst.has("ending_reached"):
+			var er: String = String(rst["ending_reached"])
+			nst["ending_reached"] = er if (er == "A" or er == "B") else ""
+		if rst.has("endings_unlocked") and typeof(rst["endings_unlocked"]) == TYPE_DICTIONARY:
+			nst["endings_unlocked"] = (rst["endings_unlocked"] as Dictionary).duplicate(true)
+		out["story"] = nst
 	if raw.has("auto_enabled") and typeof(raw["auto_enabled"]) == TYPE_BOOL:
 		out["auto_enabled"] = bool(raw["auto_enabled"])
 	if raw.has("gear") and typeof(raw["gear"]) == TYPE_DICTIONARY:

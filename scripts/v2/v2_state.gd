@@ -61,10 +61,17 @@ func _ensure_initial_state() -> void:
 func _refresh_unlocks() -> void:
 	var cs: Dictionary = profile["cat_stats"]
 	var cash: int = get_cash()
+	var st_story: Dictionary = profile.get("story", {})
+	var krsk_ver: bool = bool(st_story.get("krsk_017_verified", false))
 	for cat in V2Catalog.PACK_ORDER:
 		var def: Dictionary = V2Catalog.PACK_DEFS[cat]
 		var st: Dictionary = cs[cat]
 		if bool(st.get("unlocked", false)):
+			continue
+		if bool(def.get("requires_krsk", false)):
+			if krsk_ver:
+				st["unlocked"] = true
+				cs[cat] = st
 			continue
 		var ucat: String = String(def.get("unlock_cat", ""))
 		var ulv: int = int(def.get("unlock_lv", 0))
@@ -73,6 +80,28 @@ func _refresh_unlocks() -> void:
 			st["unlocked"] = true
 			cs[cat] = st
 	profile["cat_stats"] = cs
+
+func get_story() -> Dictionary:
+	return profile.get("story", {})
+
+func get_tokens_777() -> int:
+	return int(profile.get("tokens_777", 0))
+
+func get_core_clue_count() -> int:
+	var col: Dictionary = profile.get("collection", {})
+	var n: int = 0
+	for cid in V2Catalog.CORE_CLUES:
+		if col.has(cid):
+			n += 1
+	return n
+
+func _story_ctx(cat: String) -> Dictionary:
+	var st: Dictionary = get_story()
+	return {
+		"krsk_017_verified": bool(st.get("krsk_017_verified", false)),
+		"witness": String(st.get("witness", "")),
+		"cat_opened": int(get_cat_stat(cat).get("opened", 0)),
+	}
 
 func has_gear(id: String) -> bool:
 	return bool((profile.get("gear", {}) as Dictionary).get(id, false))
@@ -212,7 +241,11 @@ func pull_pack_from_stack(cat: String) -> bool:
 	stacks[cat] = arr
 	profile["stacks"] = stacks
 	var lv: int = int(get_cat_stat(cat)["lv"])
-	var rolled: Dictionary = V2Catalog.roll_pack(int(token["id"]), cat, lv, int(token["seed"]), has_gear("loupe"), profile["collection"])
+	var forecast_bonus: float = 0.0
+	if int(profile.get("voucher_forecast", 0)) > 0:
+		forecast_bonus = 0.25
+		profile["voucher_forecast"] = int(profile["voucher_forecast"]) - 1
+	var rolled: Dictionary = V2Catalog.roll_pack(int(token["id"]), cat, lv, int(token["seed"]), has_gear("loupe"), profile["collection"], forecast_bonus, _story_ctx(cat))
 	profile["active_pack"] = rolled
 	if not _commit(snap):
 		return false
@@ -427,6 +460,114 @@ func resolve_C_row(pack_id: String, row_idx: int) -> bool:
 	V2Audio.play("receipt_match" if row_idx == dup_idx else "soft_nudge")
 	return true
 
+func toggle_K_latch(pack_id: String, latch_idx: int) -> bool:
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "K":
+		return false
+	if latch_idx < 0 or latch_idx > 1:
+		return false
+	var latches: Array = ap.get("k_latches", [false, false])
+	if bool(latches[latch_idx]):
+		return false
+	var snap: Dictionary = _snapshot()
+	latches[latch_idx] = true
+	ap["k_latches"] = latches
+	profile["active_pack"] = ap
+	if not _commit(snap):
+		return false
+	V2Audio.play("latch_pop")
+	return true
+
+func rotate_K_insert(pack_id: String) -> bool:
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "K":
+		return false
+	var latches: Array = ap.get("k_latches", [false, false])
+	if not (bool(latches[0]) and bool(latches[1])):
+		return false
+	var snap: Dictionary = _snapshot()
+	ap["k_rot"] = (int(ap.get("k_rot", 1)) + 1) % 4
+	profile["active_pack"] = ap
+	if not _commit(snap):
+		return false
+	V2Audio.play("paper_step")
+	return true
+
+func resolve_K_mark(pack_id: String, opt_idx: int) -> bool:
+	# ONE FINAL SHOT after both latches open & insert oriented to 0!
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "K":
+		return false
+	var latches: Array = ap.get("k_latches", [false, false])
+	if not (bool(latches[0]) and bool(latches[1])) or int(ap.get("k_rot", 1)) != int(ap.get("k_target_rot", 0)):
+		return false
+	var snap: Dictionary = _snapshot()
+	var correct: int = int(ap.get("k_mark_correct", 0))
+	var mult: float = 1.0
+	if opt_idx == correct:
+		mult = 1.45 if has_gear("seal_kit") else 1.30
+	else:
+		ap["mistake_made"] = true
+		mult = 0.70 if has_gear("seal_kit") else 0.45
+	_finalize_eval(ap, mult)
+	profile["active_pack"] = ap
+	if not _commit(snap):
+		return false
+	V2Audio.play("receipt_match" if opt_idx == correct else "soft_nudge")
+	return true
+
+func tap_S_knock(pack_id: String, beat: int) -> bool:
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "S":
+		return false
+	if beat != 0 and beat != 1:
+		return false
+	var entered: Array = ap.get("s_entered", [])
+	if entered.size() >= 2:
+		return false
+	var snap: Dictionary = _snapshot()
+	entered.append(beat)
+	ap["s_entered"] = entered
+	profile["active_pack"] = ap
+	if not _commit(snap):
+		return false
+	V2Audio.play("latch_pop" if beat == 1 else "tape_grab")
+	return true
+
+func reset_S_knock(pack_id: String) -> bool:
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "S":
+		return false
+	var snap: Dictionary = _snapshot()
+	ap["s_entered"] = []
+	profile["active_pack"] = ap
+	return _commit(snap)
+
+func resolve_S_link(pack_id: String, owner_idx: int) -> bool:
+	# ONE FINAL SHOT after 2 knock beats entered!
+	var ap: Dictionary = get_active_pack()
+	if ap.is_empty() or String(ap.get("pack_id", "")) != pack_id or String(ap.get("state", "")) != "OPENING" or String(ap.get("cat", "")) != "S":
+		return false
+	var entered: Array = ap.get("s_entered", [])
+	var target: Array = ap.get("s_target_pattern", [0, 1])
+	if entered.size() != 2 or (owner_idx != 0 and owner_idx != 1):
+		return false
+	var snap: Dictionary = _snapshot()
+	var pat_ok: bool = (int(entered[0]) == int(target[0]) and int(entered[1]) == int(target[1]))
+	var own_ok: bool = (owner_idx == int(ap.get("s_owner_correct", 0)))
+	var mult: float = 1.0
+	if pat_ok and own_ok:
+		mult = 1.50 if has_gear("copier") else 1.35
+	else:
+		ap["mistake_made"] = true
+		mult = 0.72 if has_gear("seal_kit") else 0.50
+	_finalize_eval(ap, mult)
+	profile["active_pack"] = ap
+	if not _commit(snap):
+		return false
+	V2Audio.play("receipt_match" if (pat_ok and own_ok) else "soft_nudge")
+	return true
+
 func _grant_xp(cat: String, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -439,9 +580,16 @@ func _grant_xp(cat: String, amount: int) -> void:
 		st["xp"] = int(st["xp"]) - V2Catalog.xp_for_next_level(lv)
 		lv += 1
 		st["lv"] = lv
+		profile["tokens_777"] = get_tokens_777() + 1
 		toast_posted.emit(V2Loc.tf("lv_up_toast", [V2Loc.t("cat_" + cat + "_name"), lv]))
 	cs[cat] = st
 	profile["cat_stats"] = cs
+	var ptt: int = int(profile.get("packs_toward_token", 0)) + 1
+	if ptt >= 8:
+		ptt = 0
+		profile["tokens_777"] = get_tokens_777() + 1
+		toast_posted.emit(V2Loc.t("slot_token_earned"))
+	profile["packs_toward_token"] = ptt
 
 func sell_active_pack(pack_id: String) -> bool:
 	var ap: Dictionary = get_active_pack()
@@ -455,19 +603,32 @@ func sell_active_pack(pack_id: String) -> bool:
 	posted[op_id] = true
 	profile["posted_op_ids"] = posted
 	var payout: int = int(ap.get("final_payout", 0))
-	var net: int = int(ap.get("net_profit", payout - int(ap.get("cost", 0))))
+	var cost_p: int = int(ap.get("cost", 0))
 	var cat: String = String(ap.get("cat", "L"))
 	var item_id: String = String(ap.get("item_id", "clean_pack"))
+	if not bool(ap.get("is_rescue", false)) and int(profile.get("voucher_double", 0)) > 0:
+		payout *= 2
+		profile["voucher_double"] = int(profile["voucher_double"]) - 1
+	var net: int = payout - cost_p
 	profile["cash_rub"] = get_cash() + payout
 	if not bool(ap.get("is_rescue", false)):
 		_grant_xp(cat, 12)
+		var ds_cnt: int = int(profile.get("krsk_packs_since_dispatch", 0)) + 1
+		if ds_cnt >= 2:
+			ds_cnt = 0
+			profile["krsk_dispatches_avail"] = mini(3, int(profile.get("krsk_dispatches_avail", 3)) + 1)
+		profile["krsk_packs_since_dispatch"] = ds_cnt
 	if item_id != "clean_pack" and item_id != "dud":
 		var it: Dictionary = V2Catalog.get_item(item_id)
+		var src_tag: String = "starter_L" if bool(ap.get("is_tutorial", false)) else ("pack_" + cat)
 		profile["collection"][item_id] = {
-			"id": item_id, "cat": cat,
+			"id": item_id, "cat": cat, "source": src_tag,
 			"ru": String(it["ru"]), "en": String(it["en"]),
 			"note_ru": String(it["note_ru"]), "note_en": String(it["note_en"]),
 		}
+		if item_id == "017" and not bool((profile["story"] as Dictionary).get("krsk_unlocked", false)):
+			profile["story"]["krsk_unlocked"] = true
+			toast_posted.emit(V2Loc.t("krsk_unlocked_toast"))
 	if bool(ap.get("is_tutorial", false)):
 		profile["tutorial_step"] = 1
 	profile["last_result"] = {"payout": payout, "net": net, "is_loss": net < 0, "rev": int(profile.get("revision", 0)) + 1}
@@ -477,6 +638,170 @@ func sell_active_pack(pack_id: String) -> bool:
 	V2Audio.play("receipt_post" if net >= 0 else "soft_nudge")
 	result_pop.emit(payout, net, net < 0)
 	return true
+
+# --- KRSK Cross-City Station & Story Progression (Дело №40) ---
+func verify_krsk_017() -> bool:
+	var st: Dictionary = get_story()
+	var col: Dictionary = profile.get("collection", {})
+	if not col.has("017") or bool(st.get("krsk_017_verified", false)):
+		return false
+	var op_id: String = "krsk_verify_017"
+	if (profile["posted_op_ids"] as Dictionary).has(op_id):
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["story"]["krsk_unlocked"] = true
+	profile["story"]["krsk_017_verified"] = true
+	profile["posted_op_ids"][op_id] = true
+	profile["cash_rub"] = get_cash() + 180
+	if not _commit(snap):
+		return false
+	V2Audio.play("receipt_post")
+	toast_posted.emit(V2Loc.t("krsk_verified_toast"))
+	return true
+
+func choose_witness(w: String) -> bool:
+	if w != "L" and w != "T":
+		return false
+	var st: Dictionary = get_story()
+	if not bool(st.get("krsk_017_verified", false)) or String(st.get("witness", "")) != "":
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["story"]["witness"] = w
+	if not _commit(snap):
+		return false
+	V2Audio.play("latch_pop")
+	return true
+
+func dispatch_pack_to_krsk(cat: String) -> Dictionary:
+	var st: Dictionary = get_story()
+	var avail: int = int(profile.get("krsk_dispatches_avail", 0))
+	if not bool(st.get("krsk_017_verified", false)) or avail <= 0 or get_stack_count(cat) <= 0:
+		return {"ok": false, "payout": 0}
+	var snap: Dictionary = _snapshot()
+	var stacks: Dictionary = profile["stacks"]
+	var arr: Array = stacks[cat]
+	arr.pop_back()
+	stacks[cat] = arr
+	profile["stacks"] = stacks
+	var lv: int = int(get_cat_stat(cat)["lv"])
+	var payout: int = maxi(10, int(round(V2Catalog.get_expected_value(cat, lv, has_gear("loupe")) * 1.35)))
+	profile["cash_rub"] = get_cash() + payout
+	profile["krsk_dispatches_avail"] = avail - 1
+	profile["krsk_total_dispatched"] = int(profile.get("krsk_total_dispatched", 0)) + 1
+	_grant_xp(cat, 10)
+	if not _commit(snap):
+		return {"ok": false, "payout": 0}
+	V2Audio.play("receipt_post")
+	result_pop.emit(payout, payout - int(V2Catalog.PACK_DEFS[cat]["cost"]), false)
+	return {"ok": true, "payout": payout}
+
+func can_sync_hatch_040() -> bool:
+	var st: Dictionary = get_story()
+	var col: Dictionary = profile.get("collection", {})
+	if bool(st.get("hatch_040_synced", false)):
+		return false
+	return String(st.get("witness", "")) != "" and col.has("023") and col.has("035") and col.has("037")
+
+func sync_hatch_040(entered: Array) -> bool:
+	if not can_sync_hatch_040():
+		return false
+	if entered.size() != 2 or int(entered[0]) != 0 or int(entered[1]) != 1:
+		V2Audio.play("soft_nudge")
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["story"]["hatch_040_synced"] = true
+	var it: Dictionary = V2Catalog.get_item("040")
+	profile["collection"]["040"] = {
+		"id": "040", "cat": "KRSK", "source": "hatch_sync",
+		"ru": String(it["ru"]), "en": String(it["en"]),
+		"note_ru": String(it["note_ru"]), "note_en": String(it["note_en"]),
+	}
+	if not _commit(snap):
+		return false
+	V2Audio.play("clamp_buy")
+	return true
+
+func can_lift_crate_001() -> bool:
+	var st: Dictionary = get_story()
+	return bool(st.get("hatch_040_synced", false)) and not bool(st.get("crate_001_lifted", false))
+
+func lift_crate_001() -> bool:
+	if not can_lift_crate_001():
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["story"]["crate_001_lifted"] = true
+	var it: Dictionary = V2Catalog.get_item("001")
+	profile["collection"]["001"] = {
+		"id": "001", "cat": "KRSK", "source": "hatch_lift",
+		"ru": String(it["ru"]), "en": String(it["en"]),
+		"note_ru": String(it["note_ru"]), "note_en": String(it["note_en"]),
+	}
+	if not _commit(snap):
+		return false
+	V2Audio.play("receipt_post")
+	return true
+
+func choose_ending(code: String) -> bool:
+	if code != "A" and code != "B":
+		return false
+	var st: Dictionary = get_story()
+	if not bool(st.get("crate_001_lifted", false)):
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["story"]["ending_reached"] = code
+	profile["story"]["endings_unlocked"][code] = true
+	if not _commit(snap):
+		return false
+	V2Audio.play("receipt_post")
+	return true
+
+# --- Optional 777 Machine (strictly in-game tokens, NEVER rubles, NEVER required!) ---
+func use_777_forecast() -> bool:
+	if get_tokens_777() < 1:
+		return false
+	var snap: Dictionary = _snapshot()
+	profile["tokens_777"] = get_tokens_777() - 1
+	profile["voucher_forecast"] = int(profile.get("voucher_forecast", 0)) + 3
+	profile["slot_total_used"] = int(profile.get("slot_total_used", 0)) + 1
+	profile["slot_last_outcome"] = "forecast"
+	profile["slot_last_reels"] = [7, 1, 7]
+	if not _commit(snap):
+		return false
+	V2Audio.play("camera_click")
+	return true
+
+func spin_777() -> Dictionary:
+	if get_tokens_777() < 1:
+		return {"ok": false, "outcome": "no_tokens", "reels": [0, 0, 0]}
+	var snap: Dictionary = _snapshot()
+	profile["tokens_777"] = get_tokens_777() - 1
+	var roll: int = _next_seed() % 3
+	var outcome: String = "bust"
+	var reels: Array = [2, 0, 2]
+	if roll == 0:
+		outcome = "double"
+		reels = [7, 7, 7]
+		profile["voucher_double"] = int(profile.get("voucher_double", 0)) + 1
+	elif roll == 1:
+		outcome = "bonus_pack"
+		reels = [1, 1, 1]
+		var top_cat: String = "L"
+		for c in V2Catalog.PACK_ORDER:
+			if is_cat_unlocked(c):
+				top_cat = c
+		var stacks: Dictionary = profile["stacks"]
+		var arr: Array = stacks[top_cat]
+		var sd: int = _next_seed()
+		arr.append({"id": int(profile["next_pack_seq"]), "cat": top_cat, "seed": sd, "cost": 0})
+		stacks[top_cat] = arr
+		profile["stacks"] = stacks
+	profile["slot_total_used"] = int(profile.get("slot_total_used", 0)) + 1
+	profile["slot_last_outcome"] = outcome
+	profile["slot_last_reels"] = reels
+	if not _commit(snap):
+		return {"ok": false, "outcome": "save_error", "reels": [0, 0, 0]}
+	V2Audio.play("receipt_post" if outcome != "bust" else "soft_nudge")
+	return {"ok": true, "outcome": outcome, "reels": reels}
 
 func buy_gear(gear_id: String) -> bool:
 	if not V2Catalog.GEAR_DEFS.has(gear_id) or has_gear(gear_id):
@@ -515,7 +840,7 @@ func step_auto_opener(dt: float) -> void:
 		profile["auto_queue"] = aq
 		var cat: String = String(tok["cat"])
 		var lv: int = int(get_cat_stat(cat)["lv"])
-		var rolled: Dictionary = V2Catalog.roll_pack(int(tok["id"]), cat, lv, int(tok["seed"]), has_gear("loupe"), profile["collection"])
+		var rolled: Dictionary = V2Catalog.roll_pack(int(tok["id"]), cat, lv, int(tok["seed"]), has_gear("loupe"), profile["collection"], 0.0, _story_ctx(cat))
 		# Set story finds aside cleanly on the desk stack so player inspects them manually!
 		if String(rolled.get("rarity", "")) == "story":
 			var stacks: Dictionary = profile["stacks"]

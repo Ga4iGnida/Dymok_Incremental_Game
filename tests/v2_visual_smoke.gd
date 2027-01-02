@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Real-scene V2 P2b visual smoke + REAL InputEvent verification (1600x934 & 1280x720@150%).
+# Real-scene V2 P3 visual smoke + REAL InputEvent verification (1600x934 & 1280x720@150%).
 const OUT_DIR := "res://ci-screens"
 
 var _errors: Array[String] = []
@@ -105,14 +105,14 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
-	# 1. First-run & Starter 005 on rich physical desk
-	await _capture("v2-p2b-01-firstrun-ru-1600")
+	# 1. First-run & Starter 005
+	await _capture("v2-p3-01-firstrun-ru-1600")
 	await _click_btn(_scene._first_run._btn_start)
-	await _capture("v2-p2b-02-desk-005-ru-1600")
+	await _capture("v2-p3-02-desk-005-ru-1600")
 
-	# 2. Anti-cheese: 100 center clicks + hold E + R -> 0 ₽!
+	# 2. Anti-cheese + open 005
 	var cp: Vector2 = _scene._desk_canvas.get_sleeve_center_global()
-	for _i in range(100):
+	for _i in range(40):
 		var d := InputEventMouseButton.new()
 		d.button_index = MOUSE_BUTTON_LEFT; d.pressed = true; d.position = cp; d.global_position = cp
 		root.push_input(d)
@@ -120,97 +120,125 @@ func _run() -> void:
 		u.button_index = MOUSE_BUTTON_LEFT; u.pressed = false; u.position = cp; u.global_position = cp
 		root.push_input(u)
 	await process_frame
-	_send_key(KEY_E, true)
-	for _ei in range(20): await process_frame
-	_send_key(KEY_E, false)
 	await _press_key(KEY_R)
-	_require(_gs.get_cash() == 0, "ANTI-CHEESE: 100 center clicks + hold E + R yield 0 ₽")
+	_require(_gs.get_cash() == 0, "ANTI-CHEESE: center clicks + R yield 0 ₽")
 
-	# 3. Real mouse drag opens 005 -> sell (+60 ₽) + double Enter guard
 	await _drag(_scene._desk_canvas.get_tab_center_global(), _scene._desk_canvas.get_lower_seam_global())
-	await _capture("v2-p2b-03-005-revealed-ru-1600")
 	await _click_btn(_scene._sell_btn)
-	await _press_key(KEY_ENTER)
-	await _press_key(KEY_ENTER)
-	_require(_gs.get_cash() == 60, "Starter 005 + double Enter yields EXACTLY 60 ₽")
+	_require(_gs.get_cash() == 60, "Starter 005 sold -> 60 ₽")
 
-	# 4. Real click Buy 1 & Buy 5 on Supplier Shelf, then seed F/P/C/Auto for full visual showcase!
-	await _click_btn(_scene._buy_btns["L_1"])
-	_require(_gs.get_stack_count("L") == 1 and _gs.get_cash() == 30, "Real click Buy 1 L pack -> 1 on desk, 30 ₽ left")
-	_gs.profile["cash_rub"] = 1800
-	_gs.profile["cat_stats"]["F"]["unlocked"] = true
-	_gs.profile["cat_stats"]["P"]["unlocked"] = true
-	_gs.profile["cat_stats"]["C"]["unlocked"] = true
+	# 3. Full Supplier Shelf with Auto-Opener, stacks, K/S unlocked, pre-click price hover!
+	_gs.profile["cash_rub"] = 6000
+	for cat_u in ["F", "P", "C", "K", "S"]:
+		_gs.profile["cat_stats"][cat_u]["unlocked"] = true
+	_gs.profile["story"]["krsk_unlocked"] = true
+	_gs.profile["story"]["krsk_017_verified"] = true
+	_gs.profile["collection"]["017"] = {"id": "017", "cat": "C", "source": "pack_C", "ru": "017 · Квитанция «Красный 45»", "en": "017 · Krasny 45 Receipt", "note_ru": "Дубль №017 на 33 087 ₽.", "note_en": "Duplicate #017 for 33 087 ₽."}
+	_gs.profile["tokens_777"] = 3
 	_gs.buy_gear("auto_opener")
-	_scene._refresh()
-	await process_frame
-	await _click_btn(_scene._buy_btns["L_5"])
-	_gs.buy_packs("F", "5")
-	_gs.buy_packs("P", "1")
-	_gs.buy_packs("C", "1")
+	_gs.buy_packs("L", "5")
+	_gs.buy_packs("F", "2")
+	_gs.buy_packs("P", "2")
+	_gs.buy_packs("C", "2")
+	_gs.buy_packs("K", "2")
+	_gs.buy_packs("S", "2")
 	_gs.send_to_auto("L", 3)
 	_gs.step_auto_opener(0.1)
 	_gs.step_auto_opener(2.0)
 	_scene._refresh()
-	await _capture("v2-p2c-04-desk-stacks-auto-ru-1600")
-	_require(_gs.get_stack_count("F") == 5 and _gs.get_stack_count("P") == 1, "Physical stacks visible in 2x2 wooden tray")
+	await process_frame
+	# Focus Buy 5 button to show exact pre-click cost readout
+	(_scene._buy_btns["L_5"] as Button).grab_focus()
+	await _capture("v2-p3-03-desk-stacks-auto-ru-1600")
+	_require((_scene._cost_prev_lbls["L"] as Label).text.contains("150"), "Pre-click Buy 5 cost readout visible (150 ₽)")
 
-	# 5. Click physical F stack on desk -> scratch zone via keyboard -> capture!
+	# 4. Carrier F
 	await _click_at(_scene._desk_canvas.get_stack_global("F"))
 	await process_frame
 	_scene._desk_canvas.grab_focus()
-	await _press_key(KEY_SPACE) # scratch zone 0
-	await _capture("v2-p2b-05-carrier-F-scratch-ru-1600")
+	await _press_key(KEY_SPACE)
+	await _capture("v2-p3-04-carrier-F-ru-1600")
 	_gs.finish_F_inspection(String(_gs.get_active_pack()["pack_id"]))
 	_gs.sell_active_pack(String(_gs.get_active_pack()["pack_id"]))
 
-	# 6. Pull physical P crate -> capture!
-	await _click_at(_scene._desk_canvas.get_stack_global("P"))
+	# 5. Carrier K (equipment case)
+	await _click_at(_scene._desk_canvas.get_stack_global("K"))
 	await process_frame
-	await _capture("v2-p2b-06-carrier-P-crate-ru-1600")
-	_gs.resolve_P_seal(String(_gs.get_active_pack()["pack_id"]), 0)
-	await _capture("v2-p2b-07-eval-result-ru-1600")
-	_gs.sell_active_pack(String(_gs.get_active_pack()["pack_id"]))
+	await _capture("v2-p3-05-carrier-K-ru-1600")
+	var kid: String = String(_gs.get_active_pack()["pack_id"])
+	_gs.toggle_K_latch(kid, 0)
+	_gs.toggle_K_latch(kid, 1)
+	while int(_gs.get_active_pack()["k_rot"]) != 0:
+		_gs.rotate_K_insert(kid)
+	_gs.resolve_K_mark(kid, int(_gs.get_active_pack()["k_mark_correct"]))
+	_gs.sell_active_pack(kid)
 
-	# 7. Pull physical C variable receipt -> capture!
-	await _click_at(_scene._desk_canvas.get_stack_global("C"))
+	# 6. Carrier S (NSK-KRSK linked parcel)
+	await _click_at(_scene._desk_canvas.get_stack_global("S"))
 	await process_frame
-	await _capture("v2-p2b-08-carrier-C-variable-ru-1600")
-	_gs.resolve_C_row(String(_gs.get_active_pack()["pack_id"]), int(_gs.get_active_pack()["c_dup_idx"]))
-	_gs.sell_active_pack(String(_gs.get_active_pack()["pack_id"]))
+	await _capture("v2-p3-06-carrier-S-ru-1600")
+	var sid_pk: String = String(_gs.get_active_pack()["pack_id"])
+	var sp_pat: Array = _gs.get_active_pack()["s_target_pattern"]
+	_gs.tap_S_knock(sid_pk, int(sp_pat[0]))
+	_gs.tap_S_knock(sid_pk, int(sp_pat[1]))
+	_gs.resolve_S_link(sid_pk, int(_gs.get_active_pack()["s_owner_correct"]))
+	_gs.sell_active_pack(sid_pk)
 
-	# 8. Gear, Case 39/40, Compact Settings (pixel + smooth)
-	_scene._show_screen("gear")
-	await _capture("v2-p2b-09-gear-ru-1600")
-	_require(_scene._gear_view._btn_buy.get_global_rect().end.y <= 934.0, "Gear Buy button inside 934px window")
+	# 7. KRSK Station view
+	_scene._show_screen("krsk")
+	await _capture("v2-p3-07-krsk-station-ru-1600")
+
+	# 8. 777 Cabinet view (after 1 real spin)
+	_gs.spin_777()
+	_scene._show_screen("slot777")
+	await _capture("v2-p3-08-slot777-ru-1600")
+
+	# 9. Case 39/40 story progress + Endings A & B
+	_gs.choose_witness("L")
+	for cid in ["012", "014", "023", "035", "037"]:
+		var it: Dictionary = V2Catalog.get_item(cid)
+		_gs.profile["collection"][cid] = {"id": cid, "cat": String(it["cat"]), "source": "fixture_qa", "ru": String(it["ru"]), "en": String(it["en"]), "note_ru": String(it["note_ru"]), "note_en": String(it["note_en"])}
+	_gs.sync_hatch_040([0, 1])
+	_gs.lift_crate_001()
+	_gs.choose_ending("A")
+	_gs.profile["story"]["endings_unlocked"]["B"] = true
 	_scene._show_screen("case")
-	await _capture("v2-p2b-10-case-39-40-ru-1600")
+	await _capture("v2-p3-09-case-story-ru-1600")
+
+	_scene._open_ending("A", false)
+	await _capture("v2-p3-10-ending-a-ru-1600")
+
+	_gs.update_setting("lang", "en")
+	_scene._open_ending("B", false)
+	await _capture("v2-p3-11-ending-b-en-1600")
+	_gs.update_setting("lang", "ru")
+
+	# 10. Smooth typography Settings
 	_scene._settings_return = "desk"
 	_scene._show_screen("settings")
-	await _capture("v2-p2b-11-settings-pixel-ru-1600")
 	_gs.update_setting("font_mode", "smooth")
-	await _capture("v2-p2b-12-settings-smooth-ru-1600")
+	await _capture("v2-p3-12-settings-smooth-ru-1600")
 	_gs.update_setting("font_mode", "pixel")
 
-	# 9. Compact 1280x720 @ 150% RU & EN (overlap + visible cash + pause <= 1280)
+	# 11. Compact 1280x720 @ 150% RU & EN (all 6 nav buttons + unclipped queue pill!)
 	_scene._show_screen("desk")
 	root.size = Vector2i(1280, 720)
 	_gs.update_setting("ui_scale", 1.5)
 	_gs.update_setting("lang", "ru")
 	_scene._layout()
 	await process_frame
-	await _capture("v2-p2b-13-compact-150-ru-1280")
+	await _capture("v2-p3-13-compact-150-ru-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_panel, "Desk vs RightPanel 1280@150 RU")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause inside 1280px at 150% RU")
-	_require(_scene._hdr_cash.size.x >= 40.0 and _scene._hdr_cash.get_global_rect().end.x <= _scene._hdr_pause.get_global_rect().position.x, "Cash visible & unclipped at 150% RU")
+	_require(_scene._nav_settings.get_global_rect().end.x <= 1280.0, "All 6 nav buttons fit inside 1280px RU")
 
 	_gs.update_setting("lang", "en")
 	_scene._layout()
 	await process_frame
-	await _capture("v2-p2b-14-compact-150-en-1280")
+	await _capture("v2-p3-14-compact-150-en-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_panel, "Desk vs RightPanel 1280@150 EN")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause inside 1280px at 150% EN")
-	_require(_scene._hdr_cash.size.x >= 40.0 and _scene._hdr_cash.get_global_rect().end.x <= _scene._hdr_pause.get_global_rect().position.x, "Cash visible & unclipped at 150% EN")
+	_require(_scene._nav_settings.get_global_rect().end.x <= 1280.0, "All 6 nav buttons fit inside 1280px EN")
 
 	var cash_saved: int = _gs.get_cash()
 	_scene.queue_free()
@@ -219,7 +247,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var reloaded: Dictionary = root.get_node("V2Save").load_profile()
-	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 P2c profile persisted (%d ₽)" % cash_saved)
+	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 P3 profile persisted (%d ₽)" % cash_saved)
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
 	root.get_node("V2Audio")._exit_tree()

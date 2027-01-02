@@ -1,0 +1,140 @@
+class_name V2EndingView
+extends Control
+
+signal request_stay
+signal request_menu
+
+var _code: String = "A"
+var _is_replay: bool = false
+var _tex_a: Texture2D
+var _tex_b: Texture2D
+var _img: TextureRect
+var _panel: PanelContainer
+var _replay_lbl: Label
+var _title_lbl: Label
+var _body_lbl: Label
+var _stats_lbl: Label
+var _btn_stay: Button
+var _btn_menu: Button
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tex_a = load("res://assets/v2/ending_a_v2.png") as Texture2D if ResourceLoader.exists("res://assets/v2/ending_a_v2.png") else null
+	_tex_b = load("res://assets/v2/ending_b_v2.png") as Texture2D if ResourceLoader.exists("res://assets/v2/ending_b_v2.png") else null
+	_build()
+	resized.connect(_layout)
+	V2State.settings_changed.connect(_refresh)
+	_refresh()
+	_layout()
+
+func _exit_tree() -> void:
+	if V2State.settings_changed.is_connected(_refresh):
+		V2State.settings_changed.disconnect(_refresh)
+	_tex_a = null
+	_tex_b = null
+
+func show_ending(code: String, is_replay: bool = false) -> void:
+	_code = "B" if code == "B" else "A"
+	_is_replay = is_replay
+	_refresh()
+	_layout()
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = V2Palette.NIGHT_DEEP
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	_panel = PanelContainer.new()
+	_panel.clip_contents = true
+	_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.AMBER, 16, 2))
+	add_child(_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_panel.add_child(v)
+
+	_replay_lbl = Label.new()
+	V2Palette.style_label(_replay_lbl, V2Palette.CORAL, "small", true)
+	v.add_child(_replay_lbl)
+
+	_title_lbl = Label.new()
+	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	V2Palette.style_label(_title_lbl, V2Palette.AMBER, "header", true)
+	v.add_child(_title_lbl)
+
+	_img = TextureRect.new()
+	_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	v.add_child(_img)
+
+	_body_lbl = Label.new()
+	_body_lbl.custom_minimum_size = Vector2(260, 0)
+	_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	V2Palette.style_label(_body_lbl, V2Palette.PAPER, "body")
+	v.add_child(_body_lbl)
+
+	_stats_lbl = Label.new()
+	_stats_lbl.custom_minimum_size = Vector2(260, 0)
+	_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	V2Palette.style_label(_stats_lbl, V2Palette.CYAN, "small", true)
+	v.add_child(_stats_lbl)
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 12)
+	v.add_child(btns)
+
+	_btn_stay = Button.new()
+	_btn_stay.name = "BtnEndStay"
+	_btn_stay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_stay.custom_minimum_size = Vector2(0, 48)
+	_btn_stay.pressed.connect(func(): request_stay.emit())
+	btns.add_child(_btn_stay)
+
+	_btn_menu = Button.new()
+	_btn_menu.name = "BtnEndMenu"
+	_btn_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_menu.custom_minimum_size = Vector2(0, 48)
+	_btn_menu.pressed.connect(func(): request_menu.emit())
+	btns.add_child(_btn_menu)
+
+func _refresh() -> void:
+	if _title_lbl == null:
+		return
+	var w: String = String(V2State.get_story().get("witness", "L"))
+	if w != "L" and w != "T":
+		w = "L"
+	_img.texture = _tex_b if _code == "B" else _tex_a
+	_replay_lbl.visible = _is_replay
+	_replay_lbl.text = V2Loc.t("end_replay_tag")
+	_title_lbl.text = V2Loc.t("end_b_title" if _code == "B" else "end_a_title")
+	V2Palette.style_label(_title_lbl, V2Palette.CYAN if _code == "B" else V2Palette.AMBER, "header", true)
+	_body_lbl.text = V2Loc.t(("end_b_body_" if _code == "B" else "end_a_body_") + w)
+	var w_lbl: String = "Л." if (V2Loc.lang == "ru" and w == "L") else ("Т." if V2Loc.lang == "ru" else w + ".")
+	_stats_lbl.text = V2Loc.tf("end_stats_fmt", [
+		V2Palette.fmt_rub(V2State.get_cash()),
+		V2State.get_core_clue_count(),
+		w_lbl,
+		int(V2State.profile.get("slot_total_used", 0)),
+	])
+	_btn_stay.text = V2Loc.t("end_stay_btn")
+	_btn_menu.text = V2Loc.t("end_menu_btn")
+	V2Palette.style_button(_btn_stay, "primary", "small", true)
+	V2Palette.style_button(_btn_menu, "secondary", "small", true)
+	V2Palette.reapply_fonts_recursive(self)
+
+func _layout() -> void:
+	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var pw: float = minf(vs.x - 32.0, 1140.0)
+	var ph: float = minf(vs.y - 32.0, 820.0)
+	_panel.reset_size()
+	_panel.position = Vector2(round((vs.x - pw) * 0.5), round((vs.y - ph) * 0.5))
+	_panel.size = Vector2(pw, ph)
+
+func focus_initial() -> void:
+	if _btn_stay != null:
+		_btn_stay.grab_focus()
