@@ -70,6 +70,7 @@ func _ready() -> void:
 
 	var first_done: bool = bool(V2State.settings.get("first_run_done", false))
 	_show_screen("title" if first_done else "firstrun")
+	V2Audio.start_room_audio()
 	_layout()
 
 func _build_all() -> void:

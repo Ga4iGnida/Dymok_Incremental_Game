@@ -17,7 +17,7 @@ func _run() -> void:
 	var sm: Node = root.get_node("V2Save")
 	var gs: Node = root.get_node("V2State")
 	var au: Node = root.get_node("V2Audio")
-	au.muted = true
+	au.set_muted(true)
 
 	# 1. Version & isolated paths
 	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p1", "project.godot version is 2.0.0-p1")

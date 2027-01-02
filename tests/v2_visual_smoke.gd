@@ -95,7 +95,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	_gs = root.get_node("V2State")
 	_au = root.get_node("V2Audio")
-	_au.muted = true
+	_au.set_muted(true)
 	_gs.update_setting("muted", true)
 	_gs.update_setting("first_run_done", false)
 	_gs.update_setting("font_mode", "pixel")

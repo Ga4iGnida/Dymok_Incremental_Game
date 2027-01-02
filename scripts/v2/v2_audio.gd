@@ -29,6 +29,24 @@ func _ready() -> void:
 	_mus_player.bus = "Master"
 	add_child(_mus_player)
 	_build_banks()
+
+func set_muted(m: bool) -> void:
+	muted = m
+	apply_volumes()
+
+func start_room_audio() -> void:
+	var amb_path := "res://assets/audio/amb_desk.wav"
+	if ResourceLoader.exists(amb_path) and _amb_player.stream == null:
+		var a := load(amb_path) as AudioStreamWAV
+		if a != null:
+			a.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_amb_player.stream = a
+	var mus_path := "res://assets/audio/mus_shift.wav"
+	if ResourceLoader.exists(mus_path) and _mus_player.stream == null:
+		var m := load(mus_path) as AudioStreamWAV
+		if m != null:
+			m.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_mus_player.stream = m
 	apply_volumes()
 
 func _exit_tree() -> void:
@@ -52,19 +70,6 @@ func _build_banks() -> void:
 	_sfx["soft_nudge"] = _tone(0.08, 190.0, 150.0, 0.18)
 	_sfx["shiftmate_tick"] = _tone(0.045, 520.0, 620.0, 0.12)
 	_sfx["ui_click"] = _tone(0.03, 560.0, 420.0, 0.14)
-
-	var amb_path := "res://assets/audio/amb_desk.wav"
-	if ResourceLoader.exists(amb_path):
-		var a := load(amb_path) as AudioStreamWAV
-		if a != null:
-			a.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			_amb_player.stream = a
-	var mus_path := "res://assets/audio/mus_shift.wav"
-	if ResourceLoader.exists(mus_path):
-		var m := load(mus_path) as AudioStreamWAV
-		if m != null:
-			m.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			_mus_player.stream = m
 
 func apply_volumes() -> void:
 	if muted:
