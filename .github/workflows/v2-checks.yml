@@ -31,7 +31,7 @@ jobs:
           godot --version
           godot --headless --path . --import --quit
           godot --headless --path . --script res://tests/v2_audit_checks.gd 2>&1 | tee v2_audit.log
-          if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' v2_audit.log; then exit 1; fi
+          if grep -Eq 'SCRIPT ERROR|ERROR:|ObjectDB instances were leaked' v2_audit.log; then exit 1; fi
 
       - name: Run V2 P1 real-scene visual smoke (1600x934 & 1280x720@150%)
         shell: bash

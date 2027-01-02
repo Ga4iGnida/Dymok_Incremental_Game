@@ -226,4 +226,4 @@ func _run() -> void:
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
 	V2Palette.release_fonts()
-	quit(0 if _errors.is_empty() else 1)
+	call_deferred("quit", 0 if _errors.is_empty() else 1)

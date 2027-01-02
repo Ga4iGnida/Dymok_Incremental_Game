@@ -62,6 +62,7 @@ func _run() -> void:
 		if not miss.is_empty():
 			printerr("Missing glyphs in %s: %s" % [mode, str(miss.values())])
 		_assert(miss.is_empty(), "Font mode '%s' covers 100%% of V2Loc + Cyrillic + ё + ₽ + №" % mode)
+		f = null
 
 	# 4. Isolated clean V2 profile + full P1 vertical-slice progression
 	gs.reset_night()
@@ -143,4 +144,4 @@ func _run() -> void:
 
 	print("=== V2 P1 AUDIT SUMMARY: %d failure(s) ===" % _fails)
 	V2Palette.release_fonts()
-	quit(0 if _fails == 0 else 1)
+	call_deferred("quit", 0 if _fails == 0 else 1)
