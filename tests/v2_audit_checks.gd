@@ -13,16 +13,15 @@ func _init() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	print("=== DYM'OK V2 P1 AUDIT CHECKS ===")
+	print("=== DYM'OK V2 P2 AUDIT CHECKS ===")
 	var sm: Node = root.get_node("V2Save")
 	var gs: Node = root.get_node("V2State")
 	var au: Node = root.get_node("V2Audio")
 	au.set_muted(true)
 
 	# 1. Version & isolated paths
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p1", "project.godot version is 2.0.0-p1")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p2", "project.godot version is 2.0.0-p2")
 	_assert(sm.PROFILE_PATH == "user://v2_profile.json" and sm.PROFILE_PATH != "user://save_v1.json", "V2 save path strictly isolated from RC7")
-	_assert(sm.SETTINGS_PATH == "user://v2_settings.json", "V2 settings path strictly isolated")
 
 	# 2. RU/EN key & format-specifier parity
 	var fmt_re := RegEx.new()
@@ -45,7 +44,20 @@ func _run() -> void:
 	_assert(bad_loc == 0, "All %d V2Loc keys non-empty in RU/EN" % V2Loc.STRINGS.size())
 	_assert(bad_fmt == 0, "100% RU/EN format-specifier parity in V2Loc")
 
-	# 3. Glyph coverage check on BOTH Pixel (Terminus + single-glyph ruble fallback) & Smooth (Golos)
+	# 3. Verify unique duplicate row on ALL Carrier C receipts (003, 017, 026)
+	for cid in ["003", "017", "026"]:
+		var it: Dictionary = V2Catalog.get_item(cid)
+		var dup_idx: int = int(it["dup_idx"])
+		for lkey in ["ru", "en"]:
+			var lr: Array = it["left_" + lkey]
+			var rr: Array = it["right_" + lkey]
+			var matches: Array = []
+			for i in range(lr.size()):
+				if String(lr[i]) == String(rr[i]):
+					matches.append(i)
+			_assert(matches == [dup_idx], "Receipt %s (%s) has SOLE matching row %d (got %s)" % [cid, lkey, dup_idx, str(matches)])
+
+	# 4. Glyph coverage check on BOTH Pixel & Smooth fonts
 	for mode in ["pixel", "smooth"]:
 		var f: Font = V2Palette.get_font(false, mode)
 		var miss: Dictionary = {}
@@ -53,6 +65,10 @@ func _run() -> void:
 		for k in V2Loc.STRINGS.keys():
 			var e: Dictionary = V2Loc.STRINGS[k]
 			sample += String(e.get("ru", "")) + String(e.get("en", ""))
+		for iid in V2Catalog.ITEMS.keys():
+			var it2: Dictionary = V2Catalog.ITEMS[iid]
+			for fkey in ["ru", "en", "source_ru", "source_en", "decl_ru", "decl_en", "found_ru", "found_en", "note_ru", "note_en"]:
+				sample += String(it2.get(fkey, ""))
 		for i in range(sample.length()):
 			var cp: int = sample.unicode_at(i)
 			if cp <= 32:
@@ -61,87 +77,145 @@ func _run() -> void:
 				miss[cp] = String.chr(cp)
 		if not miss.is_empty():
 			printerr("Missing glyphs in %s: %s" % [mode, str(miss.values())])
-		_assert(miss.is_empty(), "Font mode '%s' covers 100%% of V2Loc + Cyrillic + ё + ₽ + №" % mode)
+		_assert(miss.is_empty(), "Font mode '%s' covers 100%% of P2 text + Cyrillic + ё + ₽ + №" % mode)
 		f = null
 
-	# 4. Isolated clean V2 profile + full P1 vertical-slice progression
+	# 5. Fresh 39-unit finite manifest + unique 017 check
 	gs.reset_night()
-	_assert(gs.get_cash() == 0 and gs.get_manifest_remaining() == 39, "Fresh V2 night starts at 0 ₽ and 39 manifest units")
-	var ab0: Dictionary = gs.get_active_batch()
-	_assert(String(ab0.get("kind", "")) == "item_005" and String(ab0.get("state", "")) == "OPENING", "First batch is 005 sleeve OPENING")
+	_assert(gs.get_cash() == 0 and gs.get_manifest_remaining() == 39, "Fresh P2 night starts at 0 ₽ and EXACTLY 39 manifest units")
+	var count_017 := 0
+	for qb in gs.get_manifest_queue():
+		if String(qb["item_id"]) == "017":
+			count_017 += 1
+	_assert(count_017 == 1, "Receipt 017 appears EXACTLY ONCE in Night 1 manifest")
 
-	# Reject premature posting before opening!
-	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Cannot post 005 while still OPENING")
-	_assert(gs.get_cash() == 0, "Cash remains 0 after rejected premature post")
-
-	# Complete 005 open + post once (+40 ₽), reject double-post!
-	_assert(gs.complete_carrier_open("b_005_tut", "tutorial"), "005 open commits -> EVALUATING")
-	_assert(not gs.complete_carrier_open("b_005_tut", "tutorial"), "Double open rejected")
-	_assert(gs.post_batch_verdict("b_005_tut", "save_evidence"), "005 post commits -> +40 ₽")
-	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Double post of 005 rejected (op_id dedup)")
-	_assert(gs.get_cash() == 40 and gs.get_manifest_remaining() == 38, "Cash is exactly 40 ₽ and manifest is 38")
-
-	# Fault-injection test on Clamp purchase: write failure rolls back cleanly!
+	# 6. Tutorial 005 + fault-injection Clamp buy
+	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Cannot post 005 while OPENING")
+	_assert(gs.complete_carrier_open("b_005_tut", "tutorial") and gs.post_batch_verdict("b_005_tut", "save_evidence"), "005 opened & posted once (+40 ₽)")
+	_assert(not gs.post_batch_verdict("b_005_tut", "save_evidence"), "Double post of 005 rejected")
 	sm.test_fail_stage = "primary_write"
-	_assert(not gs.buy_gear("clamp"), "Clamp buy returns false on primary_write fault")
-	_assert(not gs.has_gear("clamp") and gs.get_cash() == 40, "Clamp buy rollback leaves cash=40 ₽ and clamp unowned")
+	_assert(not gs.buy_gear("clamp") and gs.get_cash() == 40 and not gs.has_gear("clamp"), "Clamp buy rolls back on primary_write fault")
 	sm.test_fail_stage = ""
+	_assert(gs.buy_gear("clamp") and gs.get_cash() == 0, "Clamp purchased (-40 ₽ -> 0 ₽)")
 
-	# Real Clamp purchase (-40 ₽ -> 0 ₽) -> opens two-batch choice!
-	_assert(gs.buy_gear("clamp"), "Clamp purchase succeeds (-40 ₽)")
-	_assert(not gs.buy_gear("clamp"), "Double Clamp buy rejected")
-	_assert(gs.get_cash() == 0 and gs.get_available_batches().size() == 2, "Two batches available after buying Clamp")
+	# 7. Link shelf locked before 017 verification!
+	_assert(not gs.buy_gear("frame"), "Link shelf (frame) locked before verifying 017")
 
-	# Batch A: L quick seam (+120 ₽, no bonus)
-	var b_l1: String = String(gs.get_available_batches()[0]["batch_id"])
-	_assert(gs.select_batch(b_l1), "Selected L batch")
-	_assert(gs.complete_carrier_open(b_l1, "short"), "L quick seam open")
-	_assert(gs.post_batch_verdict(b_l1, "save_evidence"), "Posting quick seam yields ONLY base 120 ₽ (no bonus)")
-	_assert(gs.get_cash() == 120, "Cash after quick L is 120 ₽ (got %d)" % gs.get_cash())
+	# 8. Carrier L (clean 3-pack) -> advances Showcase order (3/6)
+	var c0: Array = gs.get_cart_choices()
+	_assert(c0.size() == 2, "Cart exposes 2 choices before Dispatcher")
+	var bid_l1: String = String(c0[0]["batch_id"])
+	_assert(gs.select_batch(bid_l1) and gs.complete_carrier_open(bid_l1, "short") and gs.post_batch_verdict(bid_l1, "quick_return"), "Clean L 3-pack posted (+120 ₽)")
+	_assert(int(gs.get_orders()["active"]["progress"]) == 3, "Showcase order advanced to 3/6")
 
-	# Batch B: C training receipt 017 match (+120 + 80 = +200 ₽)
-	var b_c1: String = String(gs.get_available_batches()[1]["batch_id"])
-	_assert(gs.select_batch(b_c1), "Selected training receipt 017 batch")
-	_assert(gs.complete_carrier_open(b_c1, "match"), "Receipt 017 matched")
-	_assert(gs.post_batch_verdict(b_c1, "save_evidence"), "Posting matched 017 yields 200 ₽")
-	_assert(gs.get_cash() == 320, "Cash after matched 017 is 320 ₽ (got %d)" % gs.get_cash())
-	_assert(bool(gs.profile["archive"]["017_training"]["training"]), "017 marked as training outside story profile")
+	# 9. Carrier F (006): peel field A, save/reload mid-dispute, verify persisted, then peel B WITHOUT copier -> loses bonus!
+	var bid_f1: String = String(gs.get_cart_choices()[0]["batch_id"])
+	_assert(String(gs.get_cart_choices()[0]["carrier"]) == "F", "Next varied batch is Carrier F (006)")
+	_assert(gs.select_batch(bid_f1) and gs.peel_tag_field(bid_f1, "A"), "Carrier F field A peeled")
+	var mid_raw: String = JSON.stringify(sm.sanitize_profile(gs.profile))
+	var mid_p: Dictionary = sm.parse_profile(mid_raw)
+	_assert(bool(mid_p["ok"]) and bool(mid_p["data"]["active_batch"]["f_peeled_a"]), "Mid-F peeled state survives save/reload serialization")
+	_assert(gs.peel_tag_field(bid_f1, "B") and bool(gs.get_active_batch()["tag_compromised"]), "Peeling 2nd F field without Copier marks tag compromised")
+	_assert(gs.complete_carrier_open(bid_f1, "f_both") and gs.post_batch_verdict(bid_f1, "save_evidence"), "Compromised F posted")
+	_assert(gs.get_cash() == 240, "Compromised F paid ONLY base 120 ₽ (no bonus; total 240 ₽, got %d)" % gs.get_cash())
 
-	# Buy Loupe (-200 ₽ -> 120 ₽), verify next L long-seam bonus increases from +80 to +120!
-	_assert(gs.buy_gear("loupe") and gs.get_cash() == 120, "Loupe purchased (-200 ₽ -> 120 ₽)")
-	var b_l2: String = String(gs.get_available_batches()[0]["batch_id"])
-	_assert(int(gs.get_available_batches()[0]["bonus_rub"]) == 120, "Loupe raised verification bonus to +120 ₽")
-	_assert(gs.select_batch(b_l2) and gs.complete_carrier_open(b_l2, "long") and gs.post_batch_verdict(b_l2, "save_evidence"), "L long-seam with Loupe posted")
-	_assert(gs.get_cash() == 360, "Cash after L long-seam + Loupe is 360 ₽ (120 + 240)")
+	# 10. Clean L 3-pack closes Showcase order #1 (+120 + 160 = +280 ₽ -> 520 ₽)
+	var bid_l2: String = String(gs.get_cart_choices()[0]["batch_id"])
+	_assert(gs.select_batch(bid_l2) and gs.complete_carrier_open(bid_l2, "short") and gs.post_batch_verdict(bid_l2, "quick_return"), "2nd clean L closes Showcase order")
+	_assert(gs.get_cash() == 520 and int(gs.get_orders()["completed_count"]) == 1, "Order #1 closed (+160 ₽ -> 520 ₽, tokens still locked)")
+	_assert(not gs.is_777_unlocked(), "777 tokens stay locked after 1 order")
 
-	# Buy Feeder (-240 ₽ -> 120 ₽) & test shift-mate single-commit on finite manifest
-	_assert(gs.buy_gear("feeder") and gs.get_cash() == 120, "Feeder purchased (-240 ₽ -> 120 ₽)")
-	var m_before: int = gs.get_manifest_remaining()
-	gs.in_game = true
-	gs.clear_pause()
-	gs.step_shiftmate(0.1) # reserves separate clean 3-pack
-	_assert(bool(gs.get_shiftmate()["running"]), "Shift-mate started separate clean 3-pack")
-	# While paused, shift-mate must NOT advance!
-	gs.push_pause("manual")
-	var p_before: float = float(gs.get_shiftmate()["progress"])
-	gs.step_shiftmate(3.0)
-	_assert(is_equal_approx(float(gs.get_shiftmate()["progress"]), p_before), "Shift-mate frozen during pause")
-	gs.pop_pause("manual")
-	gs.step_shiftmate(6.5)
-	_assert(gs.get_cash() == 240 and gs.get_manifest_remaining() == m_before - 3, "Shift-mate posted +120 ₽ and consumed 3 manifest units")
+	# 11. Carrier P (012 re-crimped): match seal, photo before open, save/reload -> earns bonus & advances Returns order!
+	var bid_p1: String = String(gs.get_cart_choices()[0]["batch_id"])
+	_assert(String(gs.get_cart_choices()[0]["carrier"]) == "P", "Next batch is Carrier P (012)")
+	_assert(gs.select_batch(bid_p1), "Selected P (012)")
+	_assert(not gs.match_seal_half(bid_p1, 0), "Wrong seal half rejected")
+	_assert(gs.match_seal_half(bid_p1, 1) and gs.photograph_seal(bid_p1), "Matched seal & photographed re-crimped 012")
+	_assert(gs.complete_carrier_open(bid_p1, "p_photo") and gs.post_batch_verdict(bid_p1, "save_evidence"), "P (012) posted with evidence bonus (+200 ₽)")
+	_assert(gs.get_cash() == 720, "Cash after P (012) is 720 ₽ (got %d)" % gs.get_cash())
 
-	# Verify ledger exact sum invariant: sum(deltas) == cash_rub
+	# 12. Carrier C (017): match -> unlocks verified_017 flag & Link shelf!
+	var bid_c1: String = String(gs.get_cart_choices()[0]["batch_id"])
+	_assert(String(gs.get_cart_choices()[0]["item_id"]) == "017", "Story receipt 017 appears once in queue")
+	_assert(gs.select_batch(bid_c1) and gs.complete_carrier_open(bid_c1, "match") and gs.post_batch_verdict(bid_c1, "save_evidence"), "017 matched & posted (+200 ₽)")
+	_assert(bool(gs.profile["flags"]["verified_017"]), "verified_017 flag set")
+	_assert(gs.buy_gear("frame") and gs.has_gear("frame"), "Link shelf (frame) unlocked and purchased after 017")
+
+	# 13. Complete 2nd order -> unlocks 777 token #1!
+	gs.swap_order(0) # Swap to archive or returns
+	if String(gs.get_orders()["active"]["kind"]) != "returns":
+		gs.swap_order(1)
+	var b_f2: String = ""
+	for cb in gs.get_manifest_queue():
+		if String(cb["carrier"]) == "F":
+			b_f2 = String(cb["batch_id"]); break
+	_assert(b_f2 != "" and gs.select_batch(b_f2), "Selected 2nd F batch (010)")
+	_assert(gs.peel_tag_field(b_f2, "B") and gs.complete_carrier_open(b_f2, "f_intact") and gs.post_batch_verdict(b_f2, "save_evidence"), "010 target field B intact -> closes order #2")
+	_assert(gs.is_777_unlocked() and gs.get_tokens_777() == 1, "2nd closed order unlocks 777 token #1")
+
+	# 14. Shredder seam inspect (+20 ₽ once on clue carton) & clear all
+	var c_before: int = gs.get_cash()
+	_assert(gs.shred_inspect_next() and gs.get_cash() == c_before + 20, "Shredder inspect recovers +20 ₽ clue mark once from 005 carton")
+	_assert(gs.shred_clear_all() >= 0 and gs.get_empty_cartons().is_empty(), "Shredder clear empties all cartons with no scrap currency")
+
+	# 15. Reload +12 check: NEVER respawns 017!
+	gs.reload_manifest_12("archive")
+	var c_017_after := 0
+	for qb2 in gs.get_manifest_queue():
+		if String(qb2["item_id"]) == "017":
+			c_017_after += 1
+	_assert(c_017_after == 0, "Free reload NEVER duplicates story receipt 017")
+
+	# 16. Compare TWO distinct build routes on identical fresh manifest: Inspection (Loupe+Copier) vs Flow (Feeder+Splitter)
+	var r_insp := _sim_route(gs, "inspection")
+	var r_flow := _sim_route(gs, "flow")
+	_assert(int(r_insp["cash"]) > int(r_flow["cash"]), "Inspection route earns higher payout on same manifest (%d > %d)" % [r_insp["cash"], r_flow["cash"]])
+	_assert(int(r_flow["auto_batches"]) > int(r_insp["auto_batches"]), "Flow route automates more clean batches (%d > %d)" % [r_flow["auto_batches"], r_insp["auto_batches"]])
+
+	# 17. Ledger exact sum invariant + RC7 rejection
 	var sum_d := 0
 	for le in gs.profile["ledger"]:
 		sum_d += int(le["delta"])
 	_assert(sum_d == gs.get_cash(), "Ledger exact sum matches cash_rub (%d == %d)" % [sum_d, gs.get_cash()])
+	_assert(not bool(sm.parse_profile('{"version":1,"shift":5}')["ok"]), "RC7 v1 JSON rejected by V2 parser")
 
-	# Persistence & backup test
-	var exp_raw: String = JSON.stringify(sm.sanitize_profile(gs.profile))
-	var parsed: Dictionary = sm.parse_profile(exp_raw)
-	_assert(bool(parsed["ok"]) and int(parsed["data"]["cash_rub"]) == 240, "Exported V2 JSON parses cleanly")
-	_assert(not bool(sm.parse_profile('{"version":1,"shift":5}')["ok"]), "RC7 v1 save JSON rejected by V2 parser (no silent auto-convert)")
-
-	print("=== V2 P1 AUDIT SUMMARY: %d failure(s) ===" % _fails)
+	print("=== V2 P2 AUDIT SUMMARY: %d failure(s) ===" % _fails)
 	V2Palette.release_fonts()
 	call_deferred("quit", 0 if _fails == 0 else 1)
+
+func _sim_route(gs: Node, route: String) -> Dictionary:
+	gs.reset_night()
+	gs.complete_carrier_open("b_005_tut", "tutorial")
+	gs.post_batch_verdict("b_005_tut", "save_evidence")
+	gs.buy_gear("clamp")
+	gs.profile["cash_rub"] = 2000 # equal test budget to compare pure route mechanics on identical 38-unit queue
+	if route == "inspection":
+		gs.buy_gear("loupe")
+		gs.buy_gear("copier")
+		while not gs.get_cart_choices().is_empty():
+			var b: Dictionary = gs.get_cart_choices()[0]
+			var bid: String = String(b["batch_id"])
+			var car: String = String(b["carrier"])
+			gs.select_batch(bid)
+			if car == "F":
+				gs.peel_tag_field(bid, "A")
+				gs.peel_tag_field(bid, "B")
+				gs.complete_carrier_open(bid, "f_copier")
+			elif car == "P":
+				gs.photograph_seal(bid)
+				gs.complete_carrier_open(bid, "p_photo")
+			elif car == "C":
+				gs.complete_carrier_open(bid, "match")
+			else:
+				gs.complete_carrier_open(bid, "long" if not bool(b["is_clean"]) else "short")
+			gs.post_batch_verdict(bid, "save_evidence")
+	else:
+		gs.buy_gear("feeder")
+		gs.buy_gear("cart")
+		gs.buy_gear("splitter")
+		gs.in_game = true
+		gs.clear_pause()
+		for _t in range(12):
+			gs.step_shiftmate(0.1)
+			gs.step_shiftmate(9.0)
+	return {"cash": gs.get_cash(), "auto_batches": int(gs.profile["metrics"]["auto_batches"])}

@@ -70,6 +70,10 @@ func _build_banks() -> void:
 	_sfx["soft_nudge"] = _tone(0.08, 190.0, 150.0, 0.18)
 	_sfx["shiftmate_tick"] = _tone(0.045, 520.0, 620.0, 0.12)
 	_sfx["ui_click"] = _tone(0.03, 560.0, 420.0, 0.14)
+	_sfx["tag_peel"] = _noise(0.11, 0.80, 0.24)
+	_sfx["camera_click"] = _tone(0.045, 1180.0, 640.0, 0.22)
+	_sfx["latch_pop"] = _tone(0.06, 260.0, 420.0, 0.24)
+	_sfx["shred_crunch"] = _noise(0.22, 0.42, 0.26)
 
 func apply_volumes() -> void:
 	if muted:

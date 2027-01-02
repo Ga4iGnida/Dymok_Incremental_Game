@@ -1,8 +1,8 @@
 {
   "product": "DYM'OK V2: Second Signature",
-  "version": "2.0.0-p1",
-  "status": "UNPUBLISHED_V2_P1_SLICE",
+  "version": "2.0.0-p2",
+  "status": "UNPUBLISHED_V2_P2_SLICE",
   "branch": "v2/second-signature",
   "base_rc7_commit": "68b05c6",
-  "notes": "P1 Vertical Slice: new pixel-art desk (400x225 palette-locked, zero photo slop), dual typography choice (Terminus TTF pixel + Golos smooth with full RU/EN/yo/ruble/No.), isolated V2 save profile (RC7 save_v1.json untouched), Carrier L (005 foil cap + quick/keep-tag 3-pack) and Carrier C (off-story training receipt 017), single-currency ruble ledger with op_id dedup, Clamp/Loupe/Feeder gear with visible desk props and finite-manifest shift-mate, anti-cheese input guard (center clicks, hold E, R, double Enter rejected), responsive 1600x934 and 1280x720@150% layouts. Unpublished CI preview artifact."
+  "notes": "P2 Economy & Loop: upgraded Bayer-dithered pixel-art backroom (lamp pool, brick mortar, pegboard, white Gazelle, tray & shredder), 39-unit finite manifest with varied L/F/P/C carriers (unique 017), 3-shelf Gear (Inspection/Flow/Link), Orders & 777 token unlock, finite-manifest Line with exception tray/splitter/shredder (no scrap currency), 16 catalog items & 9 story notes, compact centered Settings modal with Controls page, dual fonts (Terminus + Golos), RU/EN 1600x934 and 1280x720@150%. Unpublished CI preview artifact."
 }

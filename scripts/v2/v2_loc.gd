@@ -1,198 +1,277 @@
 class_name V2Loc
 extends RefCounted
 
+# DYM'OK V2 P2 Localization — 100% RU/EN key & format-specifier parity, grounded diegetic copy.
 static var lang: String = "ru"
 
 const STRINGS := {
-	# Brand & First-Run
-	"brand": {"ru": "ДЫМ’ОК", "en": "DYM’OK"},
-	"subtitle": {"ru": "Вторая подпись · срез P1", "en": "Second Signature · P1 Slice"},
+	# Brand & Global
+	"brand": {"ru": "ДЫМ'ОК", "en": "DYM'OK"},
 	"addr_full": {"ru": "Новосибирск · Немировича, 156", "en": "Novosibirsk · Nemirovicha 156"},
 	"addr_short": {"ru": "НСК", "en": "NSK"},
-	"cash_label": {"ru": "Касса · %s", "en": "Till · %s"},
+	"cash_label": {"ru": "Касса · %s", "en": "Cash · %s"},
 	"cash_short": {"ru": "%s", "en": "%s"},
-	"first_title": {"ru": "Выбери шрифт для смены", "en": "Choose Shift Typography"},
-	"first_sub": {"ru": "Оба набора полные (RU/EN, ё, ₽, №). Позже можно сменить в настройках.", "en": "Both sets are complete (RU/EN, ё, ₽, №). Change anytime in Settings."},
-	"font_pixel": {"ru": "Пиксельный (Terminus)", "en": "Pixel (Terminus)"},
-	"font_smooth": {"ru": "Гладкий (Golos)", "en": "Smooth (Golos)"},
-	"sample_head": {"ru": "Касса 3 622 ₽ · Ёж, №017", "en": "Till 3 622 ₽ · Note #017"},
-	"sample_body": {"ru": "По акту списали целый рулон. Вернули одну крышку.", "en": "Ledger wrote off a full roll. Returned one bowl cap."},
-	"scale_label": {"ru": "Масштаб текста", "en": "Text scale"},
-	"first_start": {"ru": "Выбрать и начать", "en": "Apply & Start"},
-
-	# Title
-	"title_tag": {"ru": "23:14. Белая «Газель» скинула 39 мест вместо 40 и уехала.", "en": "23:14. White van dropped 39 of 40 crates and drove off."},
-	"title_continue": {"ru": "Продолжить смену", "en": "Continue Shift"},
-	"title_start": {"ru": "Начать приёмку", "en": "Start Intake"},
-	"title_settings": {"ru": "Настройки", "en": "Settings"},
-	"title_quit": {"ru": "Выйти", "en": "Quit"},
-	"title_last_check": {"ru": "Профиль V2 · Касса: %s · Записей: %d", "en": "V2 Profile · Till: %s · Entries: %d"},
-	"title_isolated": {"ru": "Отдельный профиль V2 (сейв RC7 не трогаем)", "en": "Isolated V2 profile (RC7 save untouched)"},
-
-	# Nav & Header
-	"nav_desk": {"ru": "Стол", "en": "Desk"},
-	"nav_gear": {"ru": "Оснастка", "en": "Gear"},
-	"nav_journal": {"ru": "Журнал", "en": "Journal"},
-	"nav_settings": {"ru": "Настройки", "en": "Settings"},
-	"nav_receipts": {"ru": "Чеки", "en": "Receipts"},
-	"nav_more": {"ru": "Ещё", "en": "More"},
+	"manifest_short": {"ru": "Опись: %d", "en": "Left: %d"},
+	"tok_short": {"ru": "777: %d", "en": "777: %d"},
 	"btn_pause": {"ru": "Пауза", "en": "Pause"},
 	"btn_menu": {"ru": "Меню", "en": "Menu"},
 	"btn_back": {"ru": "Назад", "en": "Back"},
-	"btn_details": {"ru": "Подробнее", "en": "Details"},
 	"btn_close": {"ru": "Закрыть", "en": "Close"},
 
+	# First Run (Typography Choice)
+	"fr_title": {"ru": "ВЫБЕРИТЕ ШРИФТ СМЕНЫ", "en": "CHOOSE SHIFT TYPOGRAPHY"},
+	"fr_sub": {"ru": "Можно поменять позже в настройках. Оба шрифта поддерживают RU/EN, ё, ₽ и №.", "en": "Switchable anytime in Settings. Both fonts support RU/EN, ё, ₽ and №."},
+	"font_pixel": {"ru": "Пиксельный (Terminus)", "en": "Pixel (Terminus)"},
+	"font_smooth": {"ru": "Гладкий (Golos)", "en": "Smooth (Golos)"},
+	"sample_head": {"ru": "Касса 3 622 ₽ · Ёж, №017", "en": "Cash 3 622 ₽ · Check #017"},
+	"sample_body": {"ru": "По акту списали целый рулон. Вернули одну крышку.", "en": "Ledger wrote off a full roll. Returned one bowl cap."},
+	"scale_label": {"ru": "Масштаб текста", "en": "Text Scale"},
+	"fr_start": {"ru": "Выбрать и начать", "en": "Select & Start"},
+
+	# Title
+	"title_tagline": {"ru": "23:14 · Немировича, 156 · Вторая подпись", "en": "23:14 · Nemirovicha 156 · Second Signature"},
+	"title_sub": {"ru": "Белая «Газель» уехала. По накладной 40 мест, на полу 39.", "en": "The white Gazelle left. Manifest lists 40; floor has 39."},
+	"title_continue": {"ru": "Продолжить смену", "en": "Continue Shift"},
+	"title_start": {"ru": "Начать приёмку", "en": "Start Intake"},
+	"title_settings": {"ru": "Настройки", "en": "Settings"},
+
+	# Nav
+	"nav_desk": {"ru": "Стол", "en": "Desk"},
+	"nav_orders": {"ru": "Заказы", "en": "Orders"},
+	"nav_gear": {"ru": "Оснастка", "en": "Gear"},
+	"nav_line": {"ru": "Линия", "en": "Line"},
+	"nav_journal": {"ru": "Журнал", "en": "Journal"},
+	"nav_receipts": {"ru": "Чеки", "en": "Receipts"},
+	"nav_settings": {"ru": "Настройки", "en": "Settings"},
+	"nav_more": {"ru": "Ещё", "en": "More"},
+
 	# Goals
-	"goal_005_open": {"ru": "Открой возврат 005 и проверь, что списали", "en": "Open return 005 and check what was written off"},
-	"goal_005_post": {"ru": "Оформи возврат 005 · +40 ₽", "en": "Post return 005 · +40 ₽"},
-	"goal_buy_clamp": {"ru": "Купи зажим · 40 ₽ из %s", "en": "Buy Clamp · 40 ₽ of %s"},
-	"goal_pick_batch": {"ru": "Выбери следующую партию · осталось %d мест", "en": "Pick next batch · %d units left"},
-	"goal_open_L": {"ru": "Л · Потяни синий язычок к нужному шву", "en": "L · Pull blue tab to the seam end"},
-	"goal_open_C": {"ru": "Ч · Найди дубль продажи на двух чеках", "en": "C · Find the duplicate sale on both receipts"},
-	"goal_eval": {"ru": "Проверь находку и назначь расчёт", "en": "Review the item and post the receipt"},
-	"goal_reload": {"ru": "Рейс разобран · закажи догрузку +12 мест", "en": "Manifest cleared · order free +12 reload"},
+	"goal_005_open": {"ru": "Л · Потяни синий край рукава 005 и проверь списание", "en": "L · Pull the cyan edge of sleeve 005 to inspect"},
+	"goal_005_post": {"ru": "Оформи возврат 005 и получи первые 40 ₽", "en": "Post 005 return to earn your first 40 ₽"},
+	"goal_buy_clamp": {"ru": "Купи Зажим · 40 ₽ из %s — откроет партии по 3 места", "en": "Buy Clamp · 40 ₽ of %s — unlocks 3-unit batches"},
+	"goal_pick_batch": {"ru": "Выбери партию с тележки · в описи %d мест", "en": "Pick a batch from the cart · %d units left"},
+	"goal_reload": {"ru": "Опись закрыта — закажи бесплатную догрузку +12 мест", "en": "Manifest cleared — order a free +12 reload"},
+	"goal_open_L": {"ru": "Л · Короткий шов (120 ₽) или длинный с целой биркой", "en": "L · Short seam (120 ₽) or long seam to keep tag"},
+	"goal_open_F": {"ru": "Ф · Сними защитное поле на бирке возврата", "en": "F · Peel the foil window on the return tag"},
+	"goal_open_P": {"ru": "П · Сверь половину пломбы и открой защёлки ящика", "en": "P · Match the seal half and unlock crate latches"},
+	"goal_open_C": {"ru": "Ч · Найди единственную дублирующуюся строку", "en": "C · Select the sole duplicate line on both strips"},
+	"goal_eval": {"ru": "Проверь находку и проведи чек", "en": "Review the finding and post receipt"},
 
-	# Carrier L (Sleeve)
-	"l_tab_name": {"ru": "Синий язычок", "en": "Blue pull-tab"},
-	"l_end_tut": {"ru": "Конец шва", "en": "Seam end"},
-	"l_end_short": {"ru": "Быстрый шов · 120 ₽", "en": "Quick seam · 120 ₽"},
-	"l_end_long": {"ru": "Длинный шов (бирка цела) · +80 ₽", "en": "Long seam (keep tag) · +80 ₽"},
-	"l_hint_center": {"ru": "Центр не открывает пакет. Потяни синий язычок к краю.", "en": "Center won’t open the sleeve. Pull the blue tab to the seam edge."},
-	"l_hint_idle": {"ru": "Выбери синий край, затем второй конец.", "en": "Pick the blue tab, then pick the seam end."},
-	"l_hint_grabbed": {"ru": "Теперь выбери конец шва (Enter / клик). Esc — отпустить.", "en": "Now pick the seam end (Enter / click). Esc releases."},
-	"l_btn_step_tab": {"ru": "Взять синий язычок", "en": "Grab blue tab"},
-	"l_btn_step_short": {"ru": "Снять быстро (120 ₽)", "en": "Quick rip (120 ₽)"},
-	"l_btn_step_long": {"ru": "Сохранить бирку (200 ₽)", "en": "Keep tag (200 ₽)"},
-	"l_btn_release": {"ru": "Отпустить", "en": "Release"},
+	# Carrier L
+	"l_hint_center": {"ru": "Центр не открывает — возьми синий край слева.", "en": "Center won't open — grab the cyan edge on the left."},
+	"l_hint_idle": {"ru": "Выбери синий край, затем доведи до шва справа.", "en": "Pick the cyan edge, then pull to the right seam."},
+	"l_hint_grabbed": {"ru": "Край захвачен — выбери верхний (улика) или нижний (быстро) шов.", "en": "Edge grabbed — choose upper (evidence) or lower (quick) seam."},
+	"l_step_grab": {"ru": "Взять синий край", "en": "Grab cyan edge"},
+	"l_step_open": {"ru": "Открыть шов", "en": "Rip seam"},
+	"l_step_long": {"ru": "Длинный шов (улика)", "en": "Long seam (evidence)"},
+	"l_step_short": {"ru": "Короткий (быстро)", "en": "Short seam (quick)"},
+	"l_step_cancel": {"ru": "Отпустить край", "en": "Release edge"},
 
-	# Carrier C (Receipt 017 — training outside story profile)
-	"c_hdr_left": {"ru": "Касса НСК", "en": "NSK Register"},
-	"c_hdr_right": {"ru": "Копия · Красный 45", "en": "Copy · Krasny 45"},
-	"c_badge_train": {"ru": "Учебная сверка · вне сюжета", "en": "Training check · off-story"},
+	# Carrier F (Scratch Tag)
+	"f_field_a": {"ru": "Поле А · Код", "en": "Field A · Code"},
+	"f_field_b": {"ru": "Поле Б · Время", "en": "Field B · Shift"},
+	"f_hint_pick": {"ru": "Открой нужное защитное поле (А или Б). Второе без Копира снимает премию.", "en": "Peel the needed window (A or B). Peeling both without a Copier drops the bonus."},
+	"f_peel_a": {"ru": "Открыть поле А", "en": "Peel Field A"},
+	"f_peel_b": {"ru": "Открыть поле Б", "en": "Peel Field B"},
+	"f_warn_both": {"ru": "Копира нет: второе поле снимет доплату за целую бирку.", "en": "No Copier: peeling the second field drops the intact bonus."},
+	"f_copier_safe": {"ru": "Копир готов: можно открыть оба поля без потери премии.", "en": "Copier ready: both fields stay eligible for the bonus."},
+	"f_done_btn": {"ru": "К оформлению", "en": "Finish Inspection"},
+	"f_hint_found": {"ru": "Нужное поле открыто! Можно сразу оформить с премией.", "en": "Target field revealed! Ready to post with bonus."},
+	"f_hint_miss": {"ru": "Здесь только справка. Расхождение — в соседнем поле.", "en": "Routine info only. The discrepancy is in the other field."},
+
+	# Carrier P (Sealed Crate)
+	"p_seal_title": {"ru": "Пломба: %s — ?", "en": "Seal: %s — ?"},
+	"p_hint_match": {"ru": "Выбери совпадающую половину пломбы. При двойном обжиме сначала сними фото.", "en": "Pick the matching seal half. If re-crimped, shoot a photo first."},
+	"p_hint_wrong": {"ru": "Половины не сходятся. Попробуй другой код.", "en": "Seal halves don't match. Try another code."},
+	"p_hint_recrimped": {"ru": "След повторного обжима! Сними фото до открытия.", "en": "Re-crimped lead! Take a photo before opening."},
+	"p_photo_btn": {"ru": "Снять фото пломбы [P]", "en": "Photo Seal [P]"},
+	"p_photo_done": {"ru": "Фото сохранено", "en": "Photo saved"},
+	"p_open_btn": {"ru": "Снять защёлки", "en": "Unlock latches"},
+	"p_force_btn": {"ru": "Вскрыть без фото (база)", "en": "Open without photo (base)"},
+
+	# Carrier C (Receipt Match)
 	"c_btn_diff": {"ru": "Показать несовпадения", "en": "Show mismatch"},
-	"c_btn_quick": {"ru": "Быстрый возврат · 120 ₽", "en": "Quick return · 120 ₽"},
-	"c_hint_pick": {"ru": "Выбери повторяющуюся строку на обеих лентах.", "en": "Select the duplicate line appearing on both strips."},
-	"c_hint_wrong": {"ru": "Эта строка не дубль. Сверь время 03:17 и сумму.", "en": "Not a duplicate. Compare 03:17 and the amount."},
-	"c_hint_guide": {"ru": "Подсказка: отмечена строка №017 · 33 087 ₽.", "en": "Hint: highlighted line is #017 · 33 087 ₽."},
-	"c_row_1": {"ru": "01:05 · Уголь 1кг · 420 ₽", "en": "01:05 · Coal 1kg · 420 ₽"},
-	"c_row_2": {"ru": "02:18 · Мундштуки · 180 ₽", "en": "02:18 · Tips · 180 ₽"},
-	"c_row_3": {"ru": "03:17 · №017 · 33 087 ₽", "en": "03:17 · #017 · 33 087 ₽"},
-	"c_row_4": {"ru": "04:02 · Жижа Мята · 650 ₽", "en": "04:02 · Mint Juice · 650 ₽"},
-	"c_row_r1": {"ru": "01:22 · Щипцы · 390 ₽", "en": "01:22 · Tongs · 390 ₽"},
-	"c_row_r2": {"ru": "02:41 · Фольга 10м · 310 ₽", "en": "02:41 · Foil 10m · 310 ₽"},
-	"c_row_r4": {"ru": "04:19 · Чаша глина · 590 ₽", "en": "04:19 · Clay bowl · 590 ₽"},
+	"c_btn_quick": {"ru": "Быстрый возврат · %s", "en": "Quick return · %s"},
+	"c_hint_pick": {"ru": "Выбери единственную повторяющуюся строку на обеих лентах.", "en": "Select the sole duplicate line on both strips."},
+	"c_hint_wrong": {"ru": "Эта строка не дубль. Сверь время и сумму.", "en": "Not a duplicate. Compare time and amount."},
+	"c_hint_guide": {"ru": "Подсказка: дубль отмечен коралловой рамкой.", "en": "Hint: the duplicate row is highlighted in coral."},
 
-	# Items & Evaluation
-	"item_005_title": {"ru": "005 · Мятая фольга №7", "en": "005 · Crumpled Foil #7"},
-	"item_005_declared": {"ru": "Заявлено: целый рулон фольги", "en": "Declared: full foil roll"},
-	"item_005_found": {"ru": "Нашли: вырезанная крышка на чашку", "en": "Found: punched bowl cap cutout"},
-	"item_005_story": {"ru": "«По акту списали целый рулон. Вернули одну крышку».", "en": "“Ledger wrote off a full roll. Returned one bowl cap.”"},
-	"item_005_post": {"ru": "Оформить возврат · +40 ₽", "en": "Post return · +40 ₽"},
-
-	"item_clean_title": {"ru": "Расходники · 3 места", "en": "Consumables · 3 units"},
-	"item_clean_declared": {"ru": "Заявлено: 3 возврата с витрины", "en": "Declared: 3 display returns"},
-	"item_clean_found": {"ru": "Нашли: бирка цела, недостачи нет", "en": "Found: tag intact, no shortage"},
-	"item_clean_found_short": {"ru": "Нашли: товар цел, бирка срезана", "en": "Found: goods ok, tag cut"},
-	"item_clean_story": {"ru": "Обычная пачка. Без сюрпризов, но зажим берёт её за один проход.", "en": "Routine bundle. No drama; the Clamp handles it cleanly."},
-
-	"item_017_title": {"ru": "017 · Квитанция «Красный 45»", "en": "017 · Krasny 45 Receipt"},
-	"item_017_declared": {"ru": "Заявлено: одна закрытая продажа", "en": "Declared: single closed sale"},
-	"item_017_found": {"ru": "Нашли: дубль №017 на 33 087 ₽", "en": "Found: duplicate #017 for 33 087 ₽"},
-	"item_017_story": {"ru": "Учебная копия. В полной V2 после неё открывается звонок в КРСК.", "en": "Training copy. In full V2 this unlocks the call to KRSK."},
-
+	# Evaluation & Posting
 	"post_save_ev": {"ru": "Сохранить улику · +%s", "en": "Save evidence · +%s"},
 	"post_quick_ret": {"ru": "Быстро · +%s", "en": "Quick return · +%s"},
+	"item_005_post": {"ru": "Оформить возврат · +40 ₽", "en": "Post return · +40 ₽"},
 	"eval_calc": {"ru": "База: %s · Премия: %s", "en": "Base: %s · Bonus: %s"},
-	"eval_no_bonus": {"ru": "Быстрый путь: без доплаты за бирку.", "en": "Quick path: no tag bonus."},
-	"eval_saved_ev": {"ru": "Оттиск и объяснение уйдут в журнал.", "en": "Stamp & explanation logged in Journal."},
+	"eval_no_bonus": {"ru": "Быстрый путь: только базовая оплата.", "en": "Quick path: base pay only."},
+	"eval_saved_ev": {"ru": "Оттиск и запись уйдут в журнал.", "en": "Stamp & note saved to Journal."},
+	"eval_compromised": {"ru": "Открыты оба поля без Копира — премия снята.", "en": "Both fields peeled without Copier — bonus waived."},
+	"eval_no_photo": {"ru": "Пломба не сфотографирована — только база.", "en": "Seal not photographed — base pay only."},
 
-	# Batch Selection
-	"pick_title": {"ru": "Две партии на тележке", "en": "Two Batches on Cart"},
-	"pick_sub": {"ru": "Выбери следующую работу. Базовая оплата гарантирована всегда.", "en": "Pick your next job. Base pay is always guaranteed."},
-	"batch_a_title": {"ru": "Л · Возврат · 3 места", "en": "L · Return · 3 units"},
-	"batch_a_desc": {"ru": "Гарантия: %s\nЦелая бирка: +%s", "en": "Guaranteed: %s\nIntact tag: +%s"},
-	"batch_b_title": {"ru": "Ч · Сверка 017 (учебная)", "en": "C · Check 017 (training)"},
-	"batch_b_desc": {"ru": "Гарантия: %s\nНайти дубль: +%s", "en": "Guaranteed: %s\nFind dup: +%s"},
-	"batch_take": {"ru": "Взять выбранную", "en": "Take Selected"},
-	"batch_reload": {"ru": "Заказать догрузку +12 мест (бесплатно)", "en": "Order free +12 reload"},
+	# Batch Selection & Reload
+	"pick_title": {"ru": "Партии на тележке", "en": "Batches on Cart"},
+	"pick_sub": {"ru": "Выбери следующий груз. База 40 ₽ за место гарантирована.", "en": "Pick your next batch. Base 40 ₽/unit is guaranteed."},
+	"batch_line_fmt": {"ru": "%s · %d шт · %s", "en": "%s · %d u · %s"},
+	"batch_bonus_fmt": {"ru": "Сверка: +%s", "en": "Bonus: +%s"},
+	"batch_clean_tag": {"ru": "Обычная (для линии)", "en": "Clean (line-safe)"},
+	"batch_tray_tag": {"ru": "Из лотка исключений", "en": "From exception tray"},
+	"batch_take": {"ru": "Взять партию", "en": "Take Batch"},
+	"reload_title": {"ru": "Опись принята — догрузка +12 мест", "en": "Manifest cleared — reload +12 units"},
+	"reload_sub": {"ru": "Бесплатно. Выбери уклон следующей машины:", "en": "Free. Pick the next van's mix:"},
+	"reload_showcase": {"ru": "Витрина (больше Л)", "en": "Showcase (more L)"},
+	"reload_returns": {"ru": "Возвраты (Ф / П)", "en": "Returns (F / P)"},
+	"reload_archive": {"ru": "Архив (чеки Ч)", "en": "Archive (C checks)"},
 
-	# Gear (Clamp / Loupe / Feeder)
+	# Gear (1 root + 3 shelves)
 	"gear_title": {"ru": "Оснастка смены", "en": "Shift Gear"},
-	"gear_sub": {"ru": "Одна валюта — ₽. Покупка сразу появляется на столе.", "en": "Single currency: ₽. Gear mounts directly on the desk."},
-	"gear_clamp_name": {"ru": "Зажим", "en": "Clamp"},
-	"gear_clamp_desc": {"ru": "Держит край пачки: 3 места за один проход и выбор длинного/короткого шва.", "en": "Holds the bundle edge: 3 units per pass plus quick/keep-tag choice."},
-	"gear_clamp_fx": {"ru": "Было: 1 место (40 ₽)\nСтанет: 3 места (120 ₽ / +80 ₽)", "en": "Before: 1 unit (40 ₽)\nAfter: 3 units (120 ₽ / +80 ₽)"},
-	"gear_loupe_name": {"ru": "Лупа (Экспертиза)", "en": "Loupe (Inspection)"},
-	"gear_loupe_desc": {"ru": "Подсвечивает верную бирку и дубль до начала. +40 ₽ к премии за сверку.", "en": "Highlights safe seam & duplicate upfront. +40 ₽ verification bonus."},
-	"gear_loupe_fx": {"ru": "Было: премия +80 ₽\nСтанет: премия +120 ₽ + подсказка", "en": "Before: +80 ₽ bonus\nAfter: +120 ₽ bonus + preview"},
-	"gear_feeder_name": {"ru": "Подача (Поток)", "en": "Feeder (Flow)"},
-	"gear_feeder_desc": {"ru": "Сменщик сам берёт отдельную чистую тройку (120 ₽ / 6с), не трогая твой груз.", "en": "Shift-mate clears a separate clean 3-pack (120 ₽ / 6s) without touching yours."},
-	"gear_feeder_fx": {"ru": "Было: всё вручную\nСтанет: +авто-тройка 120 ₽ / 6с", "en": "Before: manual only\nAfter: +auto 3-pack 120 ₽ / 6s"},
+	"gear_sub": {"ru": "Единая валюта — ₽. Купленное сразу появляется на столе.", "en": "Single currency: ₽. Purchased gear mounts right on the desk."},
+	"shelf_root": {"ru": "База", "en": "Base"},
+	"shelf_inspection": {"ru": "Экспертиза", "en": "Inspection"},
+	"shelf_flow": {"ru": "Поток", "en": "Flow"},
+	"shelf_link": {"ru": "Связь", "en": "Link"},
 	"gear_owned": {"ru": "Есть", "en": "Owned"},
 	"gear_buy_btn": {"ru": "Купить за %s", "en": "Buy for %s"},
 	"gear_short": {"ru": "Не хватает %s", "en": "Need %s more"},
-	"gear_after_bal": {"ru": "Останется в кассе: %s", "en": "Balance after: %s"},
-	"gear_locked_clamp": {"ru": "Сначала купи Зажим (40 ₽)", "en": "Buy Clamp (40 ₽) first"},
+	"gear_after_bal": {"ru": "Остаток после покупки: %s", "en": "Balance after: %s"},
+	"gear_req_017": {"ru": "Сначала сверь 017", "en": "Verify 017 first"},
+	"gear_req_fmt": {"ru": "Нужен модуль: %s", "en": "Requires: %s"},
 
-	# Shift-mate bar
-	"sm_working": {"ru": "Сменщик принимает 3 места · %d%%", "en": "Shift-mate clearing 3 units · %d%%"},
-	"sm_idle": {"ru": "Сменщик ждёт свободную тройку", "en": "Shift-mate waiting for clean 3-pack"},
-	"sm_paused": {"ru": "Сменщик на паузе", "en": "Shift-mate paused"},
-	"sm_done_log": {"ru": "Сменщик принял 3 места · +%s", "en": "Shift-mate cleared 3 units · +%s"},
+	"gear_clamp_name": {"ru": "Зажим", "en": "Clamp"},
+	"gear_clamp_desc": {"ru": "Держит край пачки: партии по 3 места и выбор длинного/короткого шва.", "en": "Holds the bundle edge: 3-unit batches plus keep-tag seam choice."},
+	"gear_clamp_fx": {"ru": "Было: 1 место (40 ₽)\nСтанет: 3 места (120 ₽ / +80 ₽)", "en": "Before: 1 unit (40 ₽)\nAfter: 3 units (120 ₽ / +80 ₽)"},
+
+	"gear_loupe_name": {"ru": "Лупа", "en": "Loupe"},
+	"gear_loupe_desc": {"ru": "Подсвечивает риск потери бирки и повышает премию за сверку.", "en": "Highlights safe seam/window upfront and boosts check bonus."},
+	"gear_loupe_fx": {"ru": "Было: премия +80 ₽\nСтанет: премия +120 ₽ + подсказка", "en": "Before: +80 ₽ bonus\nAfter: +120 ₽ bonus + preview"},
+
+	"gear_copier_name": {"ru": "Копир", "en": "Copier"},
+	"gear_copier_desc": {"ru": "Снимает оттиск поля: можно открыть оба поля бирки Ф без потери премии.", "en": "Saves a tag impression: open both F windows without losing bonus."},
+	"gear_copier_fx": {"ru": "Было: 2-е поле Ф снимает премию\nСтанет: оба поля безопасны (+40 ₽)", "en": "Before: 2nd F field drops bonus\nAfter: both fields safe (+40 ₽)"},
+
+	"gear_stand_name": {"ru": "Стенд", "en": "Stand"},
+	"gear_stand_desc": {"ru": "Стационарный свет и упор: +40 ₽ к премии на всех ручных проверках.", "en": "Mounted lamp & jig: +40 ₽ bonus on every manual verification."},
+	"gear_stand_fx": {"ru": "Было: база +120 ₽\nСтанет: база +160 ₽ за улику", "en": "Before: +120 ₽ bonus\nAfter: +160 ₽ evidence bonus"},
+
+	"gear_feeder_name": {"ru": "Подача", "en": "Feeder"},
+	"gear_feeder_desc": {"ru": "Сменщик сам берёт обычные чистые тройки из описи. На исключениях — пауза.", "en": "Shift-mate clears clean 3-packs from manifest. Pauses on disputes."},
+	"gear_feeder_fx": {"ru": "Было: всё вручную\nСтанет: авто 3 места / 8с", "en": "Before: manual only\nAfter: auto 3 units / 8s"},
+
+	"gear_cart_name": {"ru": "Тележка", "en": "Cart"},
+	"gear_cart_desc": {"ru": "Сменщик берёт до 6 обычных мест (2 чистые тройки) за один проход.", "en": "Shift-mate clears up to 6 clean units (2 packs) per pass."},
+	"gear_cart_fx": {"ru": "Было: 3 места за проход\nСтанет: до 6 мест за проход", "en": "Before: 3 units / pass\nAfter: up to 6 units / pass"},
+
+	"gear_splitter_name": {"ru": "Разделитель", "en": "Splitter"},
+	"gear_splitter_desc": {"ru": "Откладывает спорные грузы в лоток и не останавливает чистый поток.", "en": "Moves disputes to the tray so clean packs keep flowing."},
+	"gear_splitter_fx": {"ru": "Было: пауза на исключении\nСтанет: обход в лоток (до 3)", "en": "Before: stops on dispute\nAfter: bypasses into tray (max 3)"},
+
+	"gear_frame_name": {"ru": "Рамка связи", "en": "Link Frame"},
+	"gear_frame_desc": {"ru": "Держит обе копии чека ровно и открывает ветку «Связь».", "en": "Aligns dual receipt copies and unlocks the Link shelf."},
+	"gear_frame_fx": {"ru": "Было: сверка от руки\nСтанет: +40 ₽ за чеки Ч", "en": "Before: freehand match\nAfter: +40 ₽ on C checks"},
+
+	"gear_return_run_name": {"ru": "Обратный рейс", "en": "Return Run"},
+	"gear_return_run_desc": {"ru": "Добавляет +3 чистых места к каждой догрузке и +60 ₽ за заказ «Архив».", "en": "Adds +3 clean units per reload and +60 ₽ on Archive orders."},
+	"gear_return_run_fx": {"ru": "Было: +12 / +160 ₽\nСтанет: +15 мест / +220 ₽ Архив", "en": "Before: +12 / +160 ₽\nAfter: +15 units / +220 ₽ Archive"},
+
+	"gear_dispatcher_name": {"ru": "Диспетчер", "en": "Dispatcher"},
+	"gear_dispatcher_desc": {"ru": "Показывает 3-й слот выбора на тележке и ускоряет линию на 25%.", "en": "Shows a 3rd cart choice and trims line pass time by 25%."},
+	"gear_dispatcher_fx": {"ru": "Было: 2 партии / 8с\nСтанет: 3 партии / 6с", "en": "Before: 2 choices / 8s\nAfter: 3 choices / 6s"},
+
+	# Orders & 777 Tokens
+	"ord_title": {"ru": "Заказы смены", "en": "Shift Orders"},
+	"ord_sub": {"ru": "Один активный заказ. Смена заказа бесплатна и сохраняет улики.", "en": "One active order. Swapping is free and keeps all evidence."},
+	"ord_active_hdr": {"ru": "Активный заказ · +%s", "en": "Active Order · +%s"},
+	"ord_offers_hdr": {"ru": "Альтернативы (замена бесплатно)", "en": "Alternatives (free swap)"},
+	"ord_swap_btn": {"ru": "Взять этот", "en": "Switch"},
+	"ord_go_desk": {"ru": "К столу", "en": "To Desk"},
+	"ord_done_toast": {"ru": "Заказ закрыт · +%s", "en": "Order closed · +%s"},
+	"ord_tok_hdr": {"ru": "Жетоны 777 · %d шт.", "en": "777 Tokens · %d"},
+	"ord_tok_desc": {"ru": "1 жетон выпадает за каждые 2 закрытых заказа (%d / 2). За ₽ не продаются.", "en": "1 token drops every 2 closed orders (%d / 2). Not sold for rubles."},
+	"ord_tok_locked": {"ru": "После 2 закрытых заказов откроются жетоны отключённого автомата 777 (%d / 2).", "en": "Close 2 orders to unlock tokens from the unplugged 777 machine (%d / 2)."},
+	"ord_mini_fmt": {"ru": "Заказ: %s", "en": "Order: %s"},
+
+	# Line, Exception Tray & Shredder
+	"line_title": {"ru": "Линия и шредер", "en": "Line & Shredder"},
+	"line_flow_hdr": {"ru": "Входящие → Сменщик → Чек → Пустая тара", "en": "Inbox → Shift-mate → Receipt → Empty Carton"},
+	"line_rule_auto": {"ru": "Правило: чистые Л — автоматически", "en": "Rule: clean L packs — auto"},
+	"line_rule_off": {"ru": "Правило: линия на паузе", "en": "Rule: line paused"},
+	"line_no_feeder": {"ru": "Купи «Подачу» в Оснастке (240 ₽), чтобы запустить сменщика.", "en": "Buy Feeder in Gear (240 ₽) to enable automation."},
+	"line_queue_hdr": {"ru": "Прогноз по ближайшим партиям", "en": "Next Queued Forecast"},
+	"line_fc_take": {"ru": "Примет линия", "en": "Line will clear"},
+	"line_fc_tray": {"ru": "Отложит в лоток", "en": "Pause / send to tray"},
+	"line_fc_bypass": {"ru": "В лоток (обойдёт разделитель)", "en": "To tray (bypassed)"},
+	"line_tray_hdr": {"ru": "Лоток исключений (%d / 3)", "en": "Exception Tray (%d / 3)"},
+	"line_tray_empty": {"ru": "Спорных коробок нет.", "en": "No deferred disputes."},
+	"line_take_tray": {"ru": "Взять на стол", "en": "Pull to Desk"},
+	"line_shred_hdr": {"ru": "Шредер тары · пустых коробок: %d", "en": "Carton Shredder · empties: %d"},
+	"line_shred_sub": {"ru": "Режет только уже проведённые коробки. Иногда в шве есть потерянная метка (+20 ₽).", "en": "Shreds only posted empties. Seams sometimes hold a missed mark (+20 ₽)."},
+	"line_shred_inspect": {"ru": "Осмотреть швы (1 шт)", "en": "Inspect seam (1 box)"},
+	"line_shred_clear": {"ru": "В утиль (всё)", "en": "Shred all"},
+	"line_shred_empty": {"ru": "Лоток тары пуст.", "en": "Carton tray is empty."},
+	"line_shred_found": {"ru": "Найдена скрытая метка · +20 ₽", "en": "Missed mark recovered · +20 ₽"},
+	"line_shred_cleared": {"ru": "Утилизировано коробок: %d", "en": "Boxes shredded: %d"},
+
+	# Shift-mate status
+	"sm_working": {"ru": "Линия: %d шт · %d%%", "en": "Line: %d u · %d%%"},
+	"sm_idle": {"ru": "Линия ждёт чистую Л", "en": "Line waits for clean L"},
+	"sm_paused": {"ru": "Линия на паузе", "en": "Line paused"},
+	"sm_blocked_exception": {"ru": "Пауза: исключение впереди", "en": "Paused: dispute ahead"},
+	"sm_tray_full": {"ru": "Пауза: лоток полон (3/3)", "en": "Paused: tray full (3/3)"},
+	"sm_done_log": {"ru": "Линия приняла %d шт · +%s", "en": "Line cleared %d u · +%s"},
 	"sm_toggle_on": {"ru": "Авто: ВКЛ", "en": "Auto: ON"},
 	"sm_toggle_off": {"ru": "Авто: ВЫКЛ", "en": "Auto: OFF"},
 
-	# Journal & Archive
+	# Journal
 	"j_tab_ledger": {"ru": "Чеки (%d)", "en": "Receipts (%d)"},
 	"j_tab_archive": {"ru": "Находки (%d)", "en": "Archive (%d)"},
+	"j_tab_notes": {"ru": "Записи (%d)", "en": "Notes (%d)"},
 	"j_empty": {"ru": "Пока пусто.", "en": "Nothing logged yet."},
 	"j_ev_saved": {"ru": "Улика сохранена", "en": "Evidence saved"},
 	"j_quick": {"ru": "Быстрый возврат", "en": "Quick return"},
-	"j_last_line": {"ru": "Последняя запись: %s", "en": "Latest: %s"},
 	"j_all_btn": {"ru": "Все чеки", "en": "All receipts"},
 
-	# Pause & Settings
+	# Pause & Compact Settings
 	"pause_title": {"ru": "Пауза", "en": "Paused"},
-	"pause_reason_manual": {"ru": "Смена остановлена вручную. Сменщик не работает.", "en": "Paused manually. Shift-mate frozen."},
-	"pause_reason_focus": {"ru": "Окно потеряло фокус — стол на паузе.", "en": "Window lost focus — desk paused."},
+	"pause_reason_manual": {"ru": "Смена остановлена вручную. Линия не двигается.", "en": "Paused manually. Line is frozen."},
+	"pause_reason_focus": {"ru": "Окно потеряло фокус — смена на паузе.", "en": "Window lost focus — shift paused."},
 	"pause_resume": {"ru": "Продолжить", "en": "Resume"},
 	"pause_settings": {"ru": "Настройки", "en": "Settings"},
 	"pause_title_btn": {"ru": "В меню", "en": "To Title"},
-	"set_title": {"ru": "Настройки V2", "en": "V2 Settings"},
+	"set_title": {"ru": "Настройки", "en": "Settings"},
 	"set_cat_read": {"ru": "Чтение", "en": "Reading"},
+	"set_cat_controls": {"ru": "Управление", "en": "Controls"},
 	"set_cat_audio": {"ru": "Звук", "en": "Audio"},
 	"set_cat_access": {"ru": "Доступность", "en": "Accessibility"},
-	"set_cat_save": {"ru": "Сохранения", "en": "Saves"},
+	"set_cat_save": {"ru": "Сохранение", "en": "Save"},
 	"set_lang": {"ru": "Язык", "en": "Language"},
 	"set_font": {"ru": "Шрифт", "en": "Typography"},
+	"set_ctrl_desc": {"ru": "Tab / Shift+Tab — переход между зонами.\nСтрелки — выбор шва, поля, пломбы или строки.\nEnter / Пробел — захват и подтверждение.\nP — фото пломбы до вскрытия.\nEsc — отпустить предмет, затем пауза.", "en": "Tab / Shift+Tab — move between areas.\nArrows — choose seam, field, seal, or row.\nEnter / Space — grab and confirm.\nP — photograph seal before opening.\nEsc — release item, then pause."},
 	"set_mute": {"ru": "Выключить звук", "en": "Mute all"},
 	"set_sfx": {"ru": "Эффекты", "en": "SFX"},
 	"set_amb": {"ru": "Помещение", "en": "Room"},
 	"set_mus": {"ru": "Музыка", "en": "Music"},
 	"set_reduced": {"ru": "Снижение движения", "en": "Reduced motion"},
 	"set_contrast": {"ru": "Высокий контраст", "en": "High contrast"},
-	"set_save_ok": {"ru": "Профиль V2 сохранён (рев. %d).", "en": "V2 profile saved (rev %d)."},
-	"set_save_err": {"ru": "Ошибка записи V2! Изменения не потеряны.", "en": "V2 write failed! Previous save intact."},
 	"set_export": {"ru": "Экспорт JSON", "en": "Export JSON"},
-	"set_reset": {"ru": "Сбросить смену V2", "en": "Reset V2 Night"},
-	"set_reset_confirm": {"ru": "Точно сбросить V2?", "en": "Confirm V2 reset?"},
-	"set_web_temp": {"ru": "Внимание: хранилище браузера недоступно — скачайте JSON.", "en": "Warning: browser storage unavailable — export JSON."},
+	"set_reset": {"ru": "Начать смену заново", "en": "Restart Shift"},
+	"set_reset_confirm": {"ru": "Точно сбросить? Нажми ещё раз", "en": "Confirm reset? Click again"},
+	"set_save_ok": {"ru": "Смена сохранена (рев. %d).", "en": "Shift saved (rev. %d)."},
+	"set_save_err": {"ru": "Ошибка записи — прежнее состояние сохранено.", "en": "Write failed — previous state preserved."},
 }
 
 static func t(key: String) -> String:
 	var e: Dictionary = STRINGS.get(key, {})
 	if e.is_empty():
 		return key
-	return String(e.get(lang, e.get("en", key)))
+	return String(e.get(lang, e.get("ru", key)))
 
 static func tf(key: String, args: Array) -> String:
-	return t(key) % args
+	var tmpl: String = t(key)
+	if args.is_empty():
+		return tmpl
+	return tmpl % args
 
-static func pick(ru: String, en: String) -> String:
-	return ru if lang == "ru" else en
+static func pick(ru_txt: String, en_txt: String) -> String:
+	return en_txt if lang == "en" else ru_txt
 
 static func set_lang(new_lang: String) -> void:
 	lang = "en" if new_lang == "en" else "ru"
-	TranslationServer.set_locale(lang)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.dymokSetHtmlLang && window.dymokSetHtmlLang('%s');" % lang)

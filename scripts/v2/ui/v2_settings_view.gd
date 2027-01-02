@@ -3,7 +3,7 @@ extends Control
 
 signal request_close
 
-var _cat: String = "read" # "read" | "audio" | "access" | "save"
+var _cat: String = "read" # "read" | "controls" | "audio" | "access" | "save"
 var _panel: PanelContainer
 var _title_lbl: Label
 var _btn_back: Button
@@ -28,17 +28,18 @@ func _ready() -> void:
 	call_deferred("_layout")
 
 func _build() -> void:
+	# Compact centered modal over dimmed room backdrop (no giant empty fullscreen box!)
 	var bg := ColorRect.new()
-	bg.color = V2Palette.NIGHT
+	bg.color = Color(0.04, 0.06, 0.09, 0.82)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.EDGE, 20, 2))
+	_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.EDGE, 18, 2))
 	add_child(_panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 12)
 	_panel.add_child(v)
 
 	var top := HBoxContainer.new()
@@ -50,20 +51,27 @@ func _build() -> void:
 	top.add_child(_title_lbl)
 
 	_btn_back = Button.new()
-	_btn_back.custom_minimum_size = Vector2(120, 48)
+	_btn_back.custom_minimum_size = Vector2(116, 44)
 	_btn_back.pressed.connect(func():
 		_reset_armed = false
 		request_close.emit()
 	)
 	top.add_child(_btn_back)
 
-	var cat_row := HBoxContainer.new()
-	cat_row.add_theme_constant_override("separation", 10)
-	v.add_child(cat_row)
-	for cid in ["read", "audio", "access", "save"]:
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 16)
+	v.add_child(split)
+
+	# Left category rail
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size = Vector2(190, 0)
+	rail.add_theme_constant_override("separation", 8)
+	split.add_child(rail)
+	for cid in ["read", "controls", "audio", "access", "save"]:
 		var cb := Button.new()
-		cb.custom_minimum_size = Vector2(0, 48)
-		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.custom_minimum_size = Vector2(0, 44)
+		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var c := String(cid)
 		cb.pressed.connect(func():
 			_cat = c
@@ -71,18 +79,18 @@ func _build() -> void:
 			V2Audio.play("ui_click")
 			_refresh()
 		)
-		cat_row.add_child(cb)
+		rail.add_child(cb)
 		_cat_btns[c] = cb
 
 	var sc := ScrollContainer.new()
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(sc)
+	split.add_child(sc)
 
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 14)
+	_body.add_theme_constant_override("separation", 12)
 	sc.add_child(_body)
 
 func _clear_body() -> void:
@@ -92,7 +100,7 @@ func _clear_body() -> void:
 
 func _add_row_toggle(label_txt: String, val_txt: String, on_press: Callable, variant: String = "secondary") -> Button:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 12)
 	var l := Label.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,7 +108,7 @@ func _add_row_toggle(label_txt: String, val_txt: String, on_press: Callable, var
 	V2Palette.style_label(l, V2Palette.PAPER, "body")
 	h.add_child(l)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(220, 48)
+	b.custom_minimum_size = Vector2(200, 44)
 	b.text = val_txt
 	V2Palette.style_button(b, variant, "small", true)
 	b.pressed.connect(on_press)
@@ -129,7 +137,7 @@ func _refresh() -> void:
 				V2State.update_setting("font_mode", "smooth" if V2Palette.font_mode == "pixel" else "pixel")
 			, "accent")
 			var sc_row := HBoxContainer.new()
-			sc_row.add_theme_constant_override("separation", 10)
+			sc_row.add_theme_constant_override("separation", 8)
 			var sl := Label.new()
 			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sl.text = V2Loc.t("scale_label")
@@ -137,7 +145,7 @@ func _refresh() -> void:
 			sc_row.add_child(sl)
 			for sv in [1.0, 1.25, 1.5]:
 				var sb := Button.new()
-				sb.custom_minimum_size = Vector2(96, 48)
+				sb.custom_minimum_size = Vector2(82, 44)
 				sb.text = "%d%%" % int(round(sv * 100.0))
 				var v_sc: float = sv
 				V2Palette.style_button(sb, "tab_active" if is_equal_approx(V2Palette.ui_scale, sv) else "secondary", "small", true)
@@ -145,20 +153,26 @@ func _refresh() -> void:
 				sc_row.add_child(sb)
 			_body.add_child(sc_row)
 			var sample_card := PanelContainer.new()
-			sample_card.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL_DK, V2Palette.AMBER, 16, 2))
+			sample_card.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL_DK, V2Palette.AMBER, 14, 2))
 			var svb := VBoxContainer.new()
-			svb.add_theme_constant_override("separation", 6)
+			svb.add_theme_constant_override("separation", 4)
 			sample_card.add_child(svb)
 			var sh := Label.new()
 			sh.text = V2Loc.t("sample_head")
-			V2Palette.style_label(sh, V2Palette.AMBER, "header", true)
+			V2Palette.style_label(sh, V2Palette.AMBER, "body", true)
 			svb.add_child(sh)
 			var sb_lbl := Label.new()
 			sb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sb_lbl.text = V2Loc.t("sample_body")
-			V2Palette.style_label(sb_lbl, V2Palette.PAPER, "body")
+			V2Palette.style_label(sb_lbl, V2Palette.PAPER, "small")
 			svb.add_child(sb_lbl)
 			_body.add_child(sample_card)
+		"controls":
+			var cl := Label.new()
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl.text = V2Loc.t("set_ctrl_desc")
+			V2Palette.style_label(cl, V2Palette.PAPER, "body")
+			_body.add_child(cl)
 		"audio":
 			_add_row_toggle(V2Loc.t("set_mute"), "ON" if V2Audio.muted else "OFF", func():
 				V2State.update_setting("muted", not V2Audio.muted)
@@ -186,9 +200,9 @@ func _refresh() -> void:
 			V2Palette.style_label(info, V2Palette.CORAL if _status_msg != "" else V2Palette.CYAN, "body")
 			_body.add_child(info)
 			var b_row := HBoxContainer.new()
-			b_row.add_theme_constant_override("separation", 12)
+			b_row.add_theme_constant_override("separation", 10)
 			var bexp := Button.new()
-			bexp.custom_minimum_size = Vector2(220, 48)
+			bexp.custom_minimum_size = Vector2(180, 44)
 			bexp.text = V2Loc.t("set_export")
 			V2Palette.style_button(bexp, "accent", "small", true)
 			bexp.pressed.connect(func():
@@ -198,7 +212,7 @@ func _refresh() -> void:
 			)
 			b_row.add_child(bexp)
 			var bres := Button.new()
-			bres.custom_minimum_size = Vector2(240, 48)
+			bres.custom_minimum_size = Vector2(220, 44)
 			bres.text = V2Loc.t("set_reset_confirm" if _reset_armed else "set_reset")
 			V2Palette.style_button(bres, "danger", "small", true)
 			bres.pressed.connect(func():
@@ -216,9 +230,10 @@ func _refresh() -> void:
 
 func _layout() -> void:
 	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
-	var pad: float = 24.0 if vs.x >= 1100.0 else 12.0
-	_panel.position = Vector2(pad, pad)
-	_panel.size = Vector2(maxf(320.0, vs.x - pad * 2.0), maxf(260.0, vs.y - pad * 2.0))
+	var pw: float = minf(vs.x - 24.0, 900.0)
+	var ph: float = minf(vs.y - 24.0, 560.0)
+	_panel.position = Vector2(maxf(8.0, round((vs.x - pw) * 0.5)), maxf(8.0, round((vs.y - ph) * 0.5)))
+	_panel.size = Vector2(maxf(320.0, pw), maxf(260.0, ph))
 
 func focus_initial() -> void:
 	if _btn_back != null:
