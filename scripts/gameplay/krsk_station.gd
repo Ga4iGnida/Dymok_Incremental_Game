@@ -193,9 +193,9 @@ func _process(delta: float) -> void:
 	_pipe_t += dt
 	for b in _bubbles:
 		b["y"] = float(b["y"]) - float(b["spd"]) * dt
-		if float(b["y"]) < 210.0:
-			b["y"] = 500.0
-			b["x"] = _rng.randf_range(176.0, 424.0)
+		if float(b["y"]) < 236.0:
+			b["y"] = 436.0
+			b["x"] = _rng.randf_range(0.0, 190.0)
 	if GameState.is_krsk_unlocked():
 		var p: float = float(GameState.data["krsk_pressure"])
 		var prev: Dictionary = GameState.get_krsk_condense_preview()
@@ -272,36 +272,40 @@ func _draw() -> void:
 			var px: float = 112.0 - fmod(_pipe_t * 68.0 + float(pi) * 40.0, 112.0)
 			draw_rect(Rect2(px, 326, 12, 12), pulse_col)
 
-	# 1. Mist fill & rising bubbles INSIDE sight glass cutout
-	var tx: float = 116.0
-	var ty: float = 132.0
+	# 1. Painterly frosted steel tank grounded on floor grate (y=592)!
+	var tx: float = 110.0
+	var ty: float = 92.0
+	var tw: float = 362.0
+	var th: float = 500.0
 	var p: float = clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
-	var glass_x: float = tx + 54.0
-	var glass_y: float = ty + 62.0
-	var glass_w: float = 272.0
-	var glass_h: float = 310.0
-	draw_rect(Rect2(glass_x, glass_y, glass_w, glass_h), Color(0.03, 0.05, 0.08, 0.92))
-	var fill_h: float = 28.0 + p * (glass_h - 36.0)
+	var glass_x: float = tx + 70.0
+	var glass_y: float = ty + 136.0
+	var glass_w: float = 211.0
+	var glass_h: float = 215.0
+	# Soft grounded feet contact shadow on grate
+	draw_rect(Rect2(tx + 24.0, ty + th - 14.0, tw - 48.0, 22.0), Color(0.01, 0.02, 0.04, 0.60))
+	# Dark interior chamber backdrop behind mist
+	draw_rect(Rect2(glass_x, glass_y, glass_w, glass_h), Color(0.03, 0.05, 0.09, 0.96))
+	var fill_h: float = 22.0 + p * (glass_h - 26.0)
 	var fog_col: Color = Palette.RED if p >= 0.95 else (Palette.AMBER if p >= 0.75 else Palette.CYAN)
-	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, fill_h), fog_col.darkened(0.45))
-	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, 6), fog_col)
+	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, fill_h), fog_col.darkened(0.42))
+	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, 5), fog_col.lightened(0.15))
 	for b in _bubbles:
-		var bx: float = float(b["x"])
+		var bx: float = glass_x + fmod(float(b["x"]), glass_w - 18.0) + 6.0
 		var by: float = float(b["y"])
 		if by > glass_y + glass_h - fill_h and by < glass_y + glass_h - 10.0:
-			var sz: float = float(b["sz"])
-			draw_rect(Rect2(bx, by, sz, sz), fog_col.lightened(0.28))
+			var sz: float = float(b["sz"]) * 0.85
+			draw_rect(Rect2(bx, by, sz, sz), Color(fog_col.r, fog_col.g, fog_col.b, 0.72))
 
-	# 2. Illustrated frosted steel tank shell OVER fluid!
+	# 2. Illustrated frosted steel tank shell OVER fluid so real ice crystals frame the mist!
 	if _tank_tex != null:
-		draw_texture_rect(_tank_tex, Rect2(tx, ty, 380, 440), false)
+		draw_texture_rect(_tank_tex, Rect2(tx, ty, tw, th), false)
 
-	# 3. Graduation ticks drawn IN FRONT of fluid on front glass (A6!)
+	# 3. Subtle crisp graduation ticks along left glass edge (25/50/75/95%)
 	for ti in [0.25, 0.50, 0.75, 0.95]:
-		var tick_y: float = glass_y + glass_h - (28.0 + float(ti) * (glass_h - 36.0))
-		var tcol: Color = Palette.RED_LT if ti >= 0.95 else (Palette.AMBER if ti >= 0.75 else Color(0.90, 0.96, 1.0, 0.75))
-		draw_rect(Rect2(glass_x + 6, tick_y, 24, 3), tcol)
-	draw_string(Palette.get_title_font(), Vector2(glass_x + 60, glass_y + 34), "KRSK-01", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.PAPER_LT)
+		var tick_y: float = glass_y + glass_h - (22.0 + float(ti) * (glass_h - 26.0))
+		var tcol: Color = Palette.RED_LT if ti >= 0.95 else (Palette.AMBER if ti >= 0.75 else Color(0.90, 0.96, 1.0, 0.65))
+		draw_rect(Rect2(glass_x + 6, tick_y, 16, 2), tcol)
 
 	# 4. Physical brass analog pressure gauge with trembling needle! (A6!)
 	var gx: float = 556.0

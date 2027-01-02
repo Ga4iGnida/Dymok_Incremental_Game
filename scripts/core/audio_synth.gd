@@ -273,6 +273,51 @@ func export_ci_mix_wav(abs_path: String) -> bool:
 	var wav: AudioStreamWAV = _make_wav(mix, false)
 	return wav.save_to_wav(abs_path) == OK
 
+func _measure_wav(stream: AudioStreamWAV) -> Dictionary:
+	var s: PackedFloat32Array = _extract_samples(stream)
+	if s.is_empty():
+		return {"peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
+	var peak: float = 0.0
+	var sq_sum: float = 0.0
+	for v in s:
+		var av: float = absf(v)
+		if av > peak: peak = av
+		sq_sum += v * v
+	var rms: float = sqrt(sq_sum / float(s.size()))
+	var seam: float = absf(s[0] - s[s.size() - 1])
+	var tail: float = get_tail_peak(stream)
+	return {"peak": peak, "rms": rms, "seam": seam, "tail": tail}
+
+func export_ci_audio_pack(dir_res_path: String) -> Dictionary:
+	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)
+	DirAccess.make_dir_recursive_absolute(abs_dir)
+	var stats: Dictionary = {}
+	for mk in _music_streams.keys():
+		var st: AudioStreamWAV = _music_streams[mk]
+		var fp: String = abs_dir.path_join("mus_%s.wav" % String(mk))
+		if st != null and st.save_to_wav(fp) == OK:
+			stats["mus_" + String(mk)] = _measure_wav(st)
+	for ak in _ambient_streams.keys():
+		var st2: AudioStreamWAV = _ambient_streams[ak]
+		var fp2: String = abs_dir.path_join("amb_%s.wav" % String(ak))
+		if st2 != null and st2.save_to_wav(fp2) == OK:
+			stats["amb_" + String(ak)] = _measure_wav(st2)
+	# Combined foley_pack.wav: 6 material scratch + seal + latch + open_dup + ending_a + ending_b
+	var cues := ["scratch_kraft", "scratch_foil", "scratch_twine", "scratch_tin", "scratch_folder", "scratch_steel", "seal", "latch", "open_dup", "ending_a", "ending_b"]
+	var total_n: int = int(float(cues.size()) * 0.55 * MIX_RATE) + MIX_RATE
+	var buf := PackedFloat32Array()
+	buf.resize(total_n)
+	for ci in range(cues.size()):
+		var cs: PackedFloat32Array = _extract_samples(_streams.get(cues[ci]))
+		var off: int = int(float(ci) * 0.55 * MIX_RATE)
+		for j in range(cs.size()):
+			if off + j < total_n:
+				buf[off + j] = clampf(buf[off + j] + cs[j], -0.98, 0.98)
+	var foley_wav: AudioStreamWAV = _make_wav(buf, false)
+	if foley_wav.save_to_wav(abs_dir.path_join("foley_pack.wav")) == OK:
+		stats["foley_pack"] = _measure_wav(foley_wav)
+	return stats
+
 func get_tail_peak(stream: AudioStreamWAV) -> float:
 	var s: PackedFloat32Array = _extract_samples(stream)
 	if s.is_empty():

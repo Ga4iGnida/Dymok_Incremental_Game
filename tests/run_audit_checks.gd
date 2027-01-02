@@ -582,10 +582,12 @@ func _check_import_resets_run() -> void:
 	_assert(int(_gs.data["selected_tier"]) == 0, "Imported selected tier cannot bypass unlocks")
 	_assert(_gs.save_now() and int(_sm.load_save()["selected_tier"]) == 0, "Repeated atomic save and reload succeed")
 
-func _run_sim(seed_val: int, pace_mult: float) -> Dictionary:
+func _run_sim(seed_val: int, pace_mult: float, use_belt: bool = true) -> Dictionary:
 	_reset_fixture()
 	_gs.in_game = true
 	_gs._rng.seed = seed_val
+	if not use_belt:
+		_gs.data["helper_mode"] = "preserve_seals"
 	var milestones: Dictionary = {}
 	var sim_time := 0.0
 	var dt_parcel := 4.5 * pace_mult
@@ -704,8 +706,16 @@ func _simulate_progression() -> void:
 	var casual: Dictionary = _run_sim(777, 1.25)
 	var cms: Dictionary = casual["milestones"]
 	var cgoal: float = float(cms.get("goal", 999.0))
-	print("=== CASUAL SIM (1.25x slower): goal=%.1fm packs=%d notes=%d/18 ===" % [cgoal, int(casual["opened"]), int(casual["notes"])])
+	print("=== CASUAL SIM (1.25x slower): goal=%.1fm packs=%d (man=%d auto=%d) notes=%d/18 ===" % [cgoal, int(casual["opened"]), int(casual["manual_opened"]), int(casual["auto_opened"]), int(casual["notes"])])
 	_assert(cms.has("goal") and cgoal <= 165.0, "Casual profile reaches goal <=165 min without softlock (got %.1f min)" % cgoal)
+
+	# Q5: Manual-focus strategy (helper_mode=preserve_seals, zero bulk belt)
+	_reset_fixture()
+	_gs.data["helper_mode"] = "preserve_seals"
+	var man_sim: Dictionary = _run_sim(777, 1.0, false)
+	var mgoal: float = float(man_sim["milestones"].get("goal", 999.0))
+	print("=== MANUAL-FOCUS SIM (preserve_seals, no belt): goal=%.1fm packs=%d (man=%d auto=%d) notes=%d/18 ===" % [mgoal, int(man_sim["opened"]), int(man_sim["manual_opened"]), int(man_sim["auto_opened"]), int(man_sim["notes"])])
+	_assert(man_sim["milestones"].has("goal") and int(man_sim["auto_opened"]) == 0, "Q5 manual-focus reaches goal with 0 auto-belt packs")
 
 	# Q5: Full Cycle 1 -> Ending A -> Fresh Audit+ -> Cycle 2 -> Ending B continuity trace
 	_reset_fixture()
@@ -761,9 +771,18 @@ func _check_pack3_audio_and_narrative() -> void:
 	au.muted = true
 	_assert(seq_muted == seq_unmuted, "Z5 audio playback never consumes gameplay RNG")
 
-	# Q8: export deterministic CI audio preview mix WAV
+	# Q8: export deterministic CI audio preview mix WAV + full representative audio pack
 	var wav_path: String = ProjectSettings.globalize_path("res://ci-audio-mix.wav")
 	_assert(au.export_ci_mix_wav(wav_path) and FileAccess.file_exists("res://ci-audio-mix.wav"), "Q8 exported ci-audio-mix.wav verification artifact")
+	var pack_stats: Dictionary = au.export_ci_audio_pack("res://ci-audio")
+	_assert(pack_stats.size() == 10, "Q8 exported all 10 CI audio WAVs (5 music + 4 ambient + foley_pack, got %d)" % pack_stats.size())
+	var bad_peak := 0
+	for pk in pack_stats.keys():
+		var st_d: Dictionary = pack_stats[pk]
+		print("AUDIO %s: peak=%.3f rms=%.3f seam=%.3f tail=%.3f" % [String(pk), float(st_d["peak"]), float(st_d["rms"]), float(st_d["seam"]), float(st_d["tail"])])
+		if float(st_d["peak"]) > 0.99 or float(st_d["peak"]) < 0.01:
+			bad_peak += 1
+	_assert(bad_peak == 0, "Q8/Z6 all 10 CI audio WAVs non-silent and unclipped (<0.99 peak)")
 
 func _check_pack4_features_q6_q9() -> void:
 	# N2/N5/N3: 40 object reactions, 18 note unlock hints, 6 story beats

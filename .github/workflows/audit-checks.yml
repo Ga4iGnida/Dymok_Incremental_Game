@@ -49,6 +49,7 @@ jobs:
           path: |
             ci-screens/
             ci-audio-mix.wav
+            ci-audio/
             audit.log
             visual.log
 
@@ -124,18 +125,31 @@ jobs:
             });
             console.log("WEB CANVAS:", JSON.stringify(canvasInfo));
             await page.screenshot({ path: "web-screens/web-title.png" });
-            // Enter the desk via keyboard Enter and perform an accessible E-key peel interaction
+            // Enter the desk via keyboard Enter, peel with E, toggle language L (triggers save_now!), wait for IDBFS flush
             await page.keyboard.press("Enter");
             await page.waitForTimeout(1600);
             await page.keyboard.down("KeyE");
             await page.waitForTimeout(900);
             await page.keyboard.up("KeyE");
-            await page.waitForTimeout(600);
+            await page.keyboard.press("KeyL");
+            await page.waitForTimeout(1800);
             await page.screenshot({ path: "web-screens/web-desk.png" });
-            // Verify clean reload & canvas re-initialization (Q7 persistence baseline)
+            const idbBefore = await page.evaluate(async () => {
+              if (!indexedDB || !indexedDB.databases) return [];
+              const dbs = await indexedDB.databases();
+              return dbs.map(d => d.name);
+            });
+            console.log("WEB IDB BEFORE RELOAD:", JSON.stringify(idbBefore));
+            // Verify clean reload & persistent IndexedDB + canvas re-initialization (Q7)
             await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
             await page.waitForSelector("canvas", { timeout: 25000 });
             await page.waitForTimeout(8000);
+            const idbAfter = await page.evaluate(async () => {
+              if (!indexedDB || !indexedDB.databases) return [];
+              const dbs = await indexedDB.databases();
+              return dbs.map(d => d.name);
+            });
+            console.log("WEB IDB AFTER RELOAD:", JSON.stringify(idbAfter));
             const reloadedCanvas = await page.evaluate(() => {
               const c = document.querySelector("canvas");
               return { w: c ? c.width : 0, h: c ? c.height : 0 };
@@ -148,8 +162,11 @@ jobs:
             if (canvasInfo.w < 300 || canvasInfo.h < 200 || reloadedCanvas.w < 300 || reloadedCanvas.h < 200) {
               throw new Error("Canvas did not initialize properly");
             }
-            if (pageErrors.length > 0) {
-              throw new Error("Uncaught page errors: " + pageErrors.join("; "));
+            if (!idbAfter.includes("/userfs")) {
+              throw new Error("IndexedDB /userfs persistence missing after reload: " + JSON.stringify(idbAfter));
+            }
+            if (pageErrors.length > 0 || consoleErrors.length > 0) {
+              throw new Error("Web errors: " + pageErrors.concat(consoleErrors).join("; "));
             }
           })();
           EOF

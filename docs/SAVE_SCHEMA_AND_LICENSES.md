@@ -29,4 +29,5 @@
 - **Golos Text** (`assets/fonts/GolosText.ttf`) — SIL Open Font License 1.1 (see `THIRD_PARTY_LICENSES.md`).
 - **Press Start 2P** (`assets/fonts/PressStart2P-Regular.ttf`) — SIL Open Font License 1.1 (see `THIRD_PARTY_LICENSES.md`).
 - **Room/Item/Prop Artwork** (`assets/art/**`, `assets/icon.png`) — original project assets created specifically for *DYM'OK: Night Intake*. Zero third-party game rips or external copyrighted imagery.
+  - Package 5 RGBA foreground atlases (`parcels/p0..p5_{wrap,shadow,inner}.png`, `slot_cabinet.png`, `krsk_tank.png`) were extracted from original project-generated RGBA atlases preserving full transparency, silhouette contact shadows, and recessed glass cutouts.
 - **Audio & Music** (`scripts/core/audio_synth.gd`) — 100% original procedural PCM synthesis generated at runtime (`AudioStreamWAV`). Zero external music samples or licensed recordings.

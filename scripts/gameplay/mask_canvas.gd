@@ -47,12 +47,14 @@ var _wrap_base_img: Image = null
 var _wrap_img: Image = null
 var _wrap_tex: ImageTexture = null
 var _inner_tex: Texture2D = null
+var _shadow_tex: Texture2D = null
 var _dirty: bool = false
 var _rng := RandomNumberGenerator.new()
 var _hit_cooldown: PackedFloat32Array = PackedFloat32Array()
 
 static var _wrap_img_cache: Dictionary = {}
 static var _inner_tex_cache: Dictionary = {}
+static var _shadow_tex_cache: Dictionary = {}
 static var _sym_tex_cache: Dictionary = {}
 
 func _ready() -> void:
@@ -90,6 +92,17 @@ static func _get_inner_tex(t: int) -> Texture2D:
 		var tex := load(p) as Texture2D
 		if tex != null:
 			_inner_tex_cache[t] = tex
+			return tex
+	return null
+
+static func _get_shadow_tex(t: int) -> Texture2D:
+	if _shadow_tex_cache.has(t):
+		return _shadow_tex_cache[t]
+	var p: String = "res://assets/art/parcels/p%d_shadow.png" % t
+	if ResourceLoader.exists(p):
+		var tex := load(p) as Texture2D
+		if tex != null:
+			_shadow_tex_cache[t] = tex
 			return tex
 	return null
 
@@ -142,10 +155,14 @@ func spawn_parcel(new_tier: int) -> void:
 	seal_radius = int(pdef.get("seal_radius", 7))
 	seal_max_hp = maxi(1, int(pdef["hp"]) * 2 if tier == 2 else int(pdef["hp"]))
 	seal_hp = seal_max_hp
-	seal_center = Vector2i(
-		clampi(int(pre.get("seal_x", 40)), 22, GRID_W - 22),
-		clampi(int(pre.get("seal_y", 23 if tier == 0 else 26)), 16, GRID_H - 16)
-	)
+	# Map exact physical feature center per illustrated atlas parcel!
+	match tier:
+		0: seal_center = Vector2i(40, 26) # red wax seal on kraft envelope
+		2: seal_center = Vector2i(40, 26) # hemp twine knot
+		3: seal_center = Vector2i(62, 27) # steel pull-tab ring (right)
+		4: seal_center = Vector2i(26, 12) # upper red cloth ribbon
+		5: seal_center = Vector2i(40, 25) # blue center wax seal
+		_: seal_center = Vector2i(40, 26)
 	var base_h: int = int(pdef["hp"])
 	_wrap_base_img = _get_wrap_image(tier)
 	# Silhouette-ready mask calibration: transparent outer pixels don't block 100% completion!
@@ -171,6 +188,7 @@ func spawn_parcel(new_tier: int) -> void:
 	else:
 		_wrap_tex.update(_wrap_img)
 	_inner_tex = _get_inner_tex(tier)
+	_shadow_tex = _get_shadow_tex(tier)
 	material_action_changed.emit("")
 	progress_changed.emit(0.0)
 	queue_redraw()
@@ -401,12 +419,12 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 			seal_hp -= maxi(1, power)
 			if seal_hp <= 0:
 				_break_seal()
-		# P6 dual brass latches release KRSK pressure (-12 pts each!)
+		# P6 exact physical brass latch hitboxes (left x=17, right x=62 in 80x52 grid!)
 		if tier == 5:
-			if not latch_left_open and gx >= 14 and gx <= 24 and gy >= 20 and gy <= 32:
+			if not latch_left_open and gx >= 11 and gx <= 24 and gy >= 18 and gy <= 32:
 				latch_left_open = true
 				_trigger_latch("left")
-			if not latch_right_open and gx >= 56 and gx <= 66 and gy >= 20 and gy <= 32:
+			if not latch_right_open and gx >= 55 and gx <= 69 and gy >= 17 and gy <= 31:
 				latch_right_open = true
 				_trigger_latch("right")
 		# P2 scratcher: once ~45% peeled, offer Safe Cashout vs Risk 3rd Window
@@ -501,85 +519,76 @@ func force_open() -> void:
 func _draw() -> void:
 	var w: float = float(TEX_W)
 	var h: float = float(TEX_H)
-	var pdef: Dictionary = DataRegistry.get_parcel(tier)
-	var thickness: float = 8.0 + float(tier) * 2.0
 
-	# Grounded soft contact shadow & subtle material bevel
-	draw_rect(Rect2(10, 12 + thickness * 0.5, w, h), Color(0.01, 0.02, 0.03, 0.48))
-	draw_rect(Rect2(0, h, w, thickness * 0.7), Color(String(pdef["col_dk"])).darkened(0.32))
-	draw_rect(Rect2(w, 6, 6, h + thickness * 0.7 - 6), Color(String(pdef["col_dk"])).darkened(0.42))
+	# 1. Soft silhouette contact shadow lying naturally on cutting mat (NO flat box!)
+	if _shadow_tex != null:
+		draw_texture_rect(_shadow_tex, Rect2(6, 10, w, h), false)
 
-	# --- Cohesive inner liner + REAL pre-rolled object art (A3) ---
+	# 2. Silhouette-masked dark recessed interior liner + REAL pre-rolled object art (A3)
 	var r_str: String = String(preview_obj.get("rarity", "safe"))
 	var r_col: Color = Palette.RARITY_COLOR.get(r_str, Palette.TOXIC)
 	if _inner_tex != null:
 		draw_texture_rect(_inner_tex, Rect2(0, 0, w, h), false)
-	else:
-		draw_rect(Rect2(0, 0, w, h), Palette.BG_DEEP)
 
 	if not match3_row.is_empty():
 		for i in range(3):
-			var bx: float = 68.0 + i * 128.0
-			var by: float = 92.0
+			var bx: float = 82.0 + i * 114.0
+			var by: float = 102.0
 			var s_idx: int = int(match3_row[i])
-			draw_rect(Rect2(bx, by, 104, 138), Color(0.06, 0.08, 0.12, 0.92))
-			draw_rect(Rect2(bx, by, 104, 138), Palette.GOLD, false, 2.0)
+			draw_rect(Rect2(bx, by, 88, 108), Color(0.05, 0.07, 0.11, 0.90))
+			draw_rect(Rect2(bx, by, 88, 108), Color(1.0, 0.82, 0.30, 0.55), false, 1.5)
 			var st: Texture2D = _get_sym_tex(s_idx)
 			if st != null:
-				draw_texture_rect(st, Rect2(bx + 8, by + 24, 88, 88), false)
+				draw_texture_rect(st, Rect2(bx + 8, by + 18, 72, 72), false)
 	else:
 		var font_t: Font = Palette.get_title_font()
 		var ui_f: Font = Palette.get_ui_font()
-		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
-		draw_string(font_t, Vector2(24, 38), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, r_col)
 		if preview_tex != null:
-			var box_sz: float = 196.0
+			var box_sz: float = 164.0
 			var bx: float = (w - box_sz) * 0.5
-			var by: float = (h - box_sz) * 0.5 - 4.0
-			draw_rect(Rect2(bx - 4, by - 4, box_sz + 8, box_sz + 8), Color(0, 0, 0, 0.36))
+			var by: float = (h - box_sz) * 0.5
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)
+		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
+		draw_string(font_t, Vector2(56, 72), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, r_col)
 		if bool(preview_obj.get("clue", false)):
-			draw_string(font_t, Vector2(w - 128, 38), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 108, 11, Palette.GOLD)
+			draw_string(font_t, Vector2(w - 170, 72), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 114, 10, Palette.GOLD)
 		var name_txt: String = Loc.pick(String(preview_obj.get("name_ru", "")), String(preview_obj.get("name_en", "")))
-		draw_string(ui_f, Vector2(24, h - 22), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 48, 16, Palette.WHITE)
+		draw_string(ui_f, Vector2(56, h - 56), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 112, 14, Palette.WHITE)
 
-	# --- High-resolution illustrated wrap layer with alpha holes (A3) ---
+	# 3. High-craft illustrated RGBA wrap layer with clean alpha holes (A1/A3)
 	if _wrap_tex != null:
 		draw_texture_rect(_wrap_tex, Rect2(0, 0, w, h), false)
 
-	# Subtle organic wax seal emblem & crack stages (no harsh neon ring!)
+	# 4. Subtle thin hover/focus ring ONLY over unbroken physical seal/pull-tab/latches (zero flat buttons!)
+	var sp: Vector2 = Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
 	if not seal_broken and not is_open and tier != 1:
-		var sp: Vector2 = Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
-		var s_col: Color = Palette.GOLD if is_golden else Color(String(pdef["seal_col"])).darkened(0.18)
-		var sr: float = float(seal_radius) * CELL_PX * 0.72
-		if int(GameState.data.get("opened_count", 0)) == 0 and not GameState.is_reduced_motion():
-			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
-			draw_arc(sp, sr + 8.0 + pulse * 6.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.45), 2.0)
-		draw_circle(sp + Vector2(2, 3), sr, Color(0.05, 0.03, 0.03, 0.35))
-		draw_circle(sp, sr, s_col.darkened(0.28))
-		draw_circle(sp, sr - 3.0, s_col)
-		draw_arc(sp, sr - 6.0, 0.0, TAU, 20, s_col.lightened(0.20), 1.5)
+		var sr: float = float(seal_radius) * CELL_PX * 0.62
+		var near_seal: bool = _hover_pos.distance_to(sp) <= sr + 28.0
+		if near_seal or (int(GameState.data.get("opened_count", 0)) == 0 and not GameState.is_reduced_motion()):
+			var pulse: float = 0.25 + (0.20 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)) if not GameState.is_reduced_motion() else 0.15)
+			draw_arc(sp, sr + 4.0, 0.0, TAU, 24, Color(1.0, 0.84, 0.42, pulse), 1.8)
 		if seal_hp < seal_max_hp:
-			draw_line(sp + Vector2(-sr * 0.5, -sr * 0.4), sp + Vector2(sr * 0.4, sr * 0.5), Palette.INK, 2.5)
-			draw_line(sp + Vector2(0, -sr * 0.5), sp + Vector2(-sr * 0.3, sr * 0.4), Palette.INK, 2.0)
-		draw_string(Palette.get_ui_font(), sp + Vector2(-20, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color(0.12, 0.05, 0.04, 0.85))
+			draw_line(sp + Vector2(-sr * 0.45, -sr * 0.35), sp + Vector2(sr * 0.35, sr * 0.45), Color(0.08, 0.04, 0.03, 0.85), 2.0)
 
-	# P6 dual brass latch indicators
 	if tier == 5 and not is_open:
-		var l_col: Color = Palette.TOXIC if latch_left_open else Palette.GOLD
-		var r_col2: Color = Palette.TOXIC if latch_right_open else Palette.GOLD
-		draw_rect(Rect2(94, 128, 32, 56), l_col, false, 3.0)
-		draw_rect(Rect2(354, 128, 32, 56), r_col2, false, 3.0)
+		if latch_left_open:
+			draw_arc(Vector2(104, 148), 24.0, 0.0, TAU, 18, Color(0.64, 1.0, 0.33, 0.55), 2.0)
+		elif _hover_pos.distance_to(Vector2(104, 148)) < 38.0:
+			draw_arc(Vector2(104, 148), 26.0, 0.0, TAU, 18, Color(1.0, 0.82, 0.35, 0.38), 1.6)
+		if latch_right_open:
+			draw_arc(Vector2(372, 143), 24.0, 0.0, TAU, 18, Color(0.64, 1.0, 0.33, 0.55), 2.0)
+		elif _hover_pos.distance_to(Vector2(372, 143)) < 38.0:
+			draw_arc(Vector2(372, 143), 26.0, 0.0, TAU, 18, Color(1.0, 0.82, 0.35, 0.38), 1.6)
 
-	# Distinct golden parcel corner brackets (clearly different from red-striped dangerous gold receipt, G1!)
-	if is_golden:
-		draw_rect(Rect2(0, 0, w, h), Palette.GOLD, false, 4.0)
-		for pt in [Vector2(4, 4), Vector2(w - 20, 4), Vector2(4, h - 20), Vector2(w - 20, h - 20)]:
-			draw_rect(Rect2(pt, Vector2(16, 16)), Palette.GOLD)
+	# Subtle golden glint sparkles (NO thick rectangular golden frame!)
+	if is_golden and not is_open:
+		for gpt in [Vector2(88, 72), Vector2(w - 88, 72), Vector2(96, h - 72), Vector2(w - 96, h - 72)]:
+			draw_circle(gpt, 3.0, Color(1.0, 0.86, 0.38, 0.85))
+			draw_arc(gpt, 6.0, 0.0, TAU, 8, Color(1.0, 0.86, 0.38, 0.45), 1.2)
 
 	if is_open and open_anim < 0.35 and not GameState.is_reduced_motion():
 		var a: float = (0.35 - open_anim) / 0.35
-		draw_rect(Rect2(0, 0, w, h), Color(1, 1, 1, a * 0.65))
+		draw_rect(Rect2(40, 40, w - 80, h - 80), Color(1, 1, 1, a * 0.32))
 
 	if not is_open and _hover_pos.x >= 0.0 and _hover_pos.y >= 0.0:
 		var r_px: float = GameState.get_scratch_radius() * 1.45
