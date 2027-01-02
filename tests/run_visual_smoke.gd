@@ -399,7 +399,7 @@ func _run() -> void:
 	_scene._desk.mask.spawn_parcel(1)
 	var p2_obj_id: String = String(_gs.current_parcel["obj_id"])
 	var p2_m3: Array = (_gs.current_parcel["match3_row"] as Array).duplicate()
-	var mask_p2: MaskCanvas = _scene._desk.mask
+	var mask_p2 = _scene._desk.mask
 	for _st in range(18):
 		mask_p2.scratch_circle(40.0, 26.0, 7.0, 3, false)
 		if mask_p2.awaiting_scratcher_choice:

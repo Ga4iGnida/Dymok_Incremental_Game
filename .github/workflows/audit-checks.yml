@@ -38,7 +38,7 @@ jobs:
       - name: Real scene visual smoke at desktop sizes (Dummy audio)
         shell: bash
         run: |
-          xvfb-run -a -s "-screen 0 2560x1440x24" godot --audio-driver Dummy --path . --rendering-method gl_compatibility --resolution 2560x1440 --script res://tests/run_visual_smoke.gd 2>&1 | tee visual.log
+          timeout 180 xvfb-run -a -s "-screen 0 2560x1440x24" godot --audio-driver Dummy --path . --rendering-method gl_compatibility --resolution 2560x1440 --script res://tests/run_visual_smoke.gd 2>&1 | tee visual.log
           if grep -Eq 'ObjectDB instances were leaked|SCRIPT ERROR|ERROR:' visual.log; then exit 1; fi
 
       - name: Upload visual evidence
@@ -160,9 +160,16 @@ jobs:
 
             async function uploadViaVisibleButton(filePath, label = "1280x720") {
               const exp = await verifyOverlayAligned(label);
+              const cx = exp.x + exp.width / 2;
+              const cy = exp.y + exp.height / 2;
+              const topTag = await page.evaluate(({ x, y }) => {
+                const el = document.elementFromPoint(x, y);
+                return el ? el.id || el.tagName : "null";
+              }, { x: cx, y: cy });
+              console.log(`Q7 HIT [${label}]: (${cx}, ${cy}) -> ${topTag}`);
               const [chooser] = await Promise.all([
                 page.waitForEvent("filechooser", { timeout: 10000 }),
-                page.mouse.click(exp.x + exp.width / 2, exp.y + exp.height / 2)
+                page.mouse.click(cx, cy)
               ]);
               await chooser.setFiles(filePath);
             }
@@ -223,7 +230,7 @@ jobs:
             let strayChooser = false;
             const onStray = () => { strayChooser = true; };
             page.on("filechooser", onStray);
-            await page.mouse.click(exp1440.x - 180, exp1440.y + 18); // empty area left of Download JSON
+            await page.mouse.click(exp1440.x - 420, exp1440.y + 18); // empty area far left of Download JSON
             await page.waitForTimeout(300);
             page.off("filechooser", onStray);
             if (strayChooser) throw new Error("Q7 empty space click opened filechooser!");
