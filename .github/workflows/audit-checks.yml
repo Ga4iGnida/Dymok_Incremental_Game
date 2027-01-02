@@ -417,13 +417,13 @@ jobs:
             await pageB.waitForTimeout(900);
             await pageB.keyboard.press("Enter");
             await pageB.waitForTimeout(1200);
-            // Click perk choice 0 -> inline error bar appears!
-            const p0Pos = await pageB.evaluate(() => window.dymokLogicalToClient(310, 480, 1, 1));
+            // Click perk choice 0 TAKE button (verified from web-blocked-perk-err.png @ y=422) -> inline error bar appears!
+            const p0Pos = await pageB.evaluate(() => window.dymokLogicalToClient(310, 422, 1, 1));
             await pageB.mouse.click(p0Pos.x, p0Pos.y);
             await pageB.waitForTimeout(900);
             await pageB.screenshot({ path: "web-screens/web-blocked-perk-err.png" });
-            // Click modal EXPORT JSON button (center of 960px bar @ x=640, y=624) -> real browser download!
-            const pExpPos = await pageB.evaluate(() => window.dymokLogicalToClient(630, 628, 1, 1));
+            // Click modal EXPORT JSON button (center of PerkDraftView bar @ x=625, y=618) -> real browser download!
+            const pExpPos = await pageB.evaluate(() => window.dymokLogicalToClient(625, 618, 1, 1));
             const [pDl] = await Promise.all([
               pageB.waitForEvent("download", { timeout: 10000 }),
               pageB.mouse.click(pExpPos.x, pExpPos.y)
@@ -435,21 +435,21 @@ jobs:
             if ((pDlJson.pending_perk_choices || []).length !== 3 || (pDlJson.perks || []).length !== 0) {
               throw new Error("B1 Web PerkDraft export mismatch: " + JSON.stringify(pDlJson.pending_perk_choices));
             }
-            // Click EXIT TO DESK (right button @ x=880, y=628) -> Desk active with OPEN #001
-            const pDefPos = await pageB.evaluate(() => window.dymokLogicalToClient(880, 628, 1, 1));
+            // Click EXIT TO DESK (right button @ x=874, y=618) -> Desk active with OPEN #001
+            const pDefPos = await pageB.evaluate(() => window.dymokLogicalToClient(874, 618, 1, 1));
             await pageB.mouse.click(pDefPos.x, pDefPos.y);
             await pageB.waitForTimeout(900);
             // Open #001 (_vault_btn @ 36,380 size 280,44 -> center 176,402)
             const vPos = await pageB.evaluate(() => window.dymokLogicalToClient(176, 402, 1, 1));
             await pageB.mouse.click(vPos.x, vPos.y);
             await pageB.waitForTimeout(900);
-            // Click Ending A (_btn_a @ left half of card, ~430,435)
-            const eaPos = await pageB.evaluate(() => window.dymokLogicalToClient(430, 435, 1, 1));
+            // Click Ending A (_btn_a @ left half of card, 438,454)
+            const eaPos = await pageB.evaluate(() => window.dymokLogicalToClient(438, 454, 1, 1));
             await pageB.mouse.click(eaPos.x, eaPos.y);
             await pageB.waitForTimeout(900);
             await pageB.screenshot({ path: "web-screens/web-blocked-ending-err.png" });
-            // Click modal EXPORT JSON button (EndingView bar @ 180,608 size 920,104 -> center 630,680)
-            const eExpPos = await pageB.evaluate(() => window.dymokLogicalToClient(630, 680, 1, 1));
+            // Click modal EXPORT JSON button (EndingView bar @ x=625, y=668)
+            const eExpPos = await pageB.evaluate(() => window.dymokLogicalToClient(625, 668, 1, 1));
             const [eDl] = await Promise.all([
               pageB.waitForEvent("download", { timeout: 10000 }),
               pageB.mouse.click(eExpPos.x, eExpPos.y)
@@ -461,15 +461,36 @@ jobs:
             if (eDlJson.cycle_ending_chosen !== "" || !eDlJson.vault_unlocked) {
               throw new Error("B1 Web EndingView export mismatch: " + JSON.stringify({ chosen: eDlJson.cycle_ending_chosen, vault: eDlJson.vault_unlocked }));
             }
-            // Restore storage & click RETRY (left button @ x=405, y=680) -> Ending A succeeds once!
+            // Restore storage & click RETRY (left button @ x=403, y=668) -> Ending A succeeds once!
             await pageB.evaluate(() => { window.dymokIsStorageOk = () => true; });
-            const eRetPos = await pageB.evaluate(() => window.dymokLogicalToClient(405, 680, 1, 1));
+            const eRetPos = await pageB.evaluate(() => window.dymokLogicalToClient(403, 668, 1, 1));
             await pageB.mouse.click(eRetPos.x, eRetPos.y);
             await pageB.waitForTimeout(1000);
             await pageB.keyboard.press("Escape"); // skip epilogue -> post
             await pageB.waitForTimeout(700);
             await pageB.keyboard.press("Escape"); // unified close_post -> desk
             await pageB.waitForTimeout(700);
+            // Reopen deferred CLAIM PERK button @ (176, 545) and pick card 0 ONCE!
+            const cpPos = await pageB.evaluate(() => window.dymokLogicalToClient(176, 545, 1, 1));
+            await pageB.mouse.click(cpPos.x, cpPos.y);
+            await pageB.waitForTimeout(700);
+            await pageB.mouse.click(p0Pos.x, p0Pos.y);
+            await pageB.waitForTimeout(900);
+            // Open Settings (Digit6) & download JSON to verify Ending A + p_nail committed ONCE
+            await pageB.keyboard.press("Digit6");
+            await pageB.waitForTimeout(1000);
+            const dlPosB = await pageB.evaluate(() => window.dymokLogicalToClient(528, 507, 1, 1));
+            const [fDl] = await Promise.all([
+              pageB.waitForEvent("download", { timeout: 10000 }),
+              pageB.mouse.click(dlPosB.x, dlPosB.y)
+            ]);
+            const fDlPath = path.join("/tmp", "rc7_recovered_final.json");
+            await fDl.saveAs(fDlPath);
+            const fDlJson = JSON.parse(fs.readFileSync(fDlPath, "utf-8"));
+            console.log("B1 WEB RECOVERED FINAL:", JSON.stringify({ chosen: fDlJson.cycle_ending_chosen, perks: fDlJson.perks, pending: (fDlJson.pending_perk_choices || []).length }));
+            if (fDlJson.cycle_ending_chosen !== "a" || (fDlJson.perks || []).length !== 1 || fDlJson.perks[0] !== "p_nail" || (fDlJson.pending_perk_choices || []).length !== 0) {
+              throw new Error("B1 Web recovered final mismatch: " + JSON.stringify({ chosen: fDlJson.cycle_ending_chosen, perks: fDlJson.perks, pending: fDlJson.pending_perk_choices }));
+            }
             await pageB.screenshot({ path: "web-screens/web-storage-fail.png" });
             if (bErrors.length > 0) throw new Error("Q7 blocked-storage page errors: " + bErrors.join("; "));
             await blockedCtx.close();
