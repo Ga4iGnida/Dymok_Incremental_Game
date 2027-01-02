@@ -126,6 +126,7 @@ func _build_desk_shell() -> void:
 
 	# 1. Header
 	_hdr_panel = PanelContainer.new()
+	_hdr_panel.clip_contents = true
 	_hdr_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.EDGE, 10, 2))
 	_desk_shell.add_child(_hdr_panel)
 	var hh := HBoxContainer.new()
@@ -144,11 +145,12 @@ func _build_desk_shell() -> void:
 
 	_hdr_cash = Label.new()
 	_hdr_cash.name = "HdrCash"
+	_hdr_cash.clip_text = true
 	V2Palette.style_label(_hdr_cash, V2Palette.CYAN, "header", true)
 	hh.add_child(_hdr_cash)
 
 	_hdr_pause = Button.new()
-	_hdr_pause.custom_minimum_size = Vector2(104, 44)
+	_hdr_pause.custom_minimum_size = Vector2(0, 44)
 	_hdr_pause.name = "BtnPause"
 	_hdr_pause.pressed.connect(func(): V2State.push_pause("manual"))
 	hh.add_child(_hdr_pause)
@@ -374,7 +376,10 @@ func _refresh() -> void:
 	_hdr_addr.text = V2Loc.t("addr_short" if compact else "addr_full")
 	_hdr_cash.text = V2Loc.tf("cash_short" if compact else "cash_label", [V2Palette.fmt_rub(V2State.get_cash())])
 	_hdr_pause.text = V2Loc.t("btn_menu" if compact else "btn_pause")
+	V2Palette.style_label(_hdr_brand, V2Palette.AMBER, "body" if compact else "header", true)
+	V2Palette.style_label(_hdr_cash, V2Palette.CYAN, "body" if compact else "header", true)
 	V2Palette.style_button(_hdr_pause, "secondary", "small", true)
+	_layout()
 
 	_goal_lbl.text = _get_goal_text()
 	_refresh_right_card()

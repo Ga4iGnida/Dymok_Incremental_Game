@@ -305,6 +305,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		if handle_key(event as InputEventKey):
+			accept_event()
+		return
 	var ab: Dictionary = V2State.get_active_batch()
 	if ab.is_empty() or String(ab.get("state", "")) != "OPENING" or V2State.is_paused():
 		return

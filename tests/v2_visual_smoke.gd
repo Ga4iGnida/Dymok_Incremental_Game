@@ -205,11 +205,15 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	_gs.update_setting("ui_scale", 1.5)
 	_gs.update_setting("lang", "ru")
+	_scene._layout()
+	await process_frame
 	await _capture("v2-09-compact-150-ru-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_card, "Desk vs RightCard 1280@150 RU")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause button inside 1280px at 150% RU")
 
 	_gs.update_setting("lang", "en")
+	_scene._layout()
+	await process_frame
 	await _capture("v2-10-compact-150-en-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_card, "Desk vs RightCard 1280@150 EN")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause button inside 1280px at 150% EN")
