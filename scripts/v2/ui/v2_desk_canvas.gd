@@ -508,7 +508,7 @@ func _draw_carrier_F(ap: Dictionary) -> void:
 		var r: Rect2 = _f_zone_rects[i]
 		var zt: String = String(ztypes[i])
 		if bool(sc[i]):
-			var bg: Color = V2Palette.CYAN_DK if zt == "target" else (V2Palette.CORAL_DK if zt == "trap" else V2Palette.PAPER_SH)
+			var bg: Color = V2Palette.CYAN_DK if zt == "target" else (V2Palette.CORAL_DK if zt == "trap" else V2Palette.PAPER_MUTED)
 			var lbl: String = "★" if zt == "target" else ("!" if zt == "trap" else "·")
 			draw_rect(r, bg, true)
 			draw_rect(r, V2Palette.INK, false, 2.0)

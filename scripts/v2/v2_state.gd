@@ -83,11 +83,11 @@ func get_cash() -> int:
 func get_stack_cap() -> int:
 	return 60 if has_gear("rack") else 25
 
-func get_stack(cat: String) -> Array:
+func get_pack_stack(cat: String) -> Array:
 	return (profile.get("stacks", {}) as Dictionary).get(cat, [])
 
 func get_stack_count(cat: String) -> int:
-	return get_stack(cat).size()
+	return get_pack_stack(cat).size()
 
 func get_cat_stat(cat: String) -> Dictionary:
 	return (profile.get("cat_stats", {}) as Dictionary).get(cat, {"lv": 1, "xp": 0, "opened": 0, "unlocked": cat == "L"})
