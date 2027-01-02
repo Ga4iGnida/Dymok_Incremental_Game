@@ -15,6 +15,7 @@ var _status_msg: String = ""
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 12
 	_build()
 	resized.connect(_layout)
 	V2State.settings_changed.connect(_refresh)

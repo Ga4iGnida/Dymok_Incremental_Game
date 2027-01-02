@@ -669,6 +669,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_screen(_settings_return)
 		get_viewport().set_input_as_handled()
 		return
+	if _screen == "meta" and _meta_view.is_confirm_open() and k == KEY_ESCAPE:
+		_meta_view.close_confirm()
+		get_viewport().set_input_as_handled()
+		return
 	if _screen in ["krsk", "slot777", "meta", "gear", "case"] and k == KEY_ESCAPE:
 		_show_screen("desk")
 		get_viewport().set_input_as_handled()

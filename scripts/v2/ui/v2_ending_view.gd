@@ -87,14 +87,20 @@ func _build() -> void:
 	V2Palette.style_label(_replay_lbl, V2Palette.CORAL, "small", true)
 	v.add_child(_replay_lbl)
 
+	var img_frame := PanelContainer.new()
+	img_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	img_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	img_frame.add_theme_stylebox_override("panel", V2Palette.make_panel(Color(0.04, 0.05, 0.07, 1.0), Color(0.62, 0.48, 0.26, 0.90), 6, 2))
+	v.add_child(img_frame)
+
 	_img = TextureRect.new()
-	_img.custom_minimum_size = Vector2(0, 300)
+	_img.custom_minimum_size = Vector2(0, 290)
 	_img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	v.add_child(_img)
+	img_frame.add_child(_img)
 
 	_body_lbl = Label.new()
 	_body_lbl.custom_minimum_size = Vector2(400, 0)

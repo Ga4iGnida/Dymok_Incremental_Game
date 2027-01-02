@@ -133,13 +133,13 @@ func _run_natural_economy_route(gs: Node) -> Dictionary:
 	}
 
 func _run() -> void:
-	print("=== DYM'OK V2 P4 AUDIT CHECKS ===")
+	print("=== DYM'OK V2 P5a AUDIT CHECKS ===")
 	var sm: Node = root.get_node("V2Save")
 	var gs: Node = root.get_node("V2State")
 	root.get_node("V2Audio").set_muted(true)
 
 	# 1. Version & isolated paths
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p4", "project.godot version is 2.0.0-p4")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p5a", "project.godot version is 2.0.0-p5a")
 	_assert(sm.PROFILE_PATH == "user://v2_profile.json" and sm.PROFILE_PATH != "user://save_v1.json", "V2 save path strictly isolated from RC7")
 
 	# 2. All 40 unique items (with existing PNG sprites!) & 18 notes non-empty RU/EN

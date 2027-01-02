@@ -1,4 +1,4 @@
-name: V2 P4 Checks (Test-Only)
+name: V2 P5a Checks (Test-Only)
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
           use-dotnet: false
           include-templates: false
 
-      - name: Import & run V2 P4 headless audit
+      - name: Import & run V2 P5a headless audit
         shell: bash
         run: |
           godot --version
@@ -33,7 +33,7 @@ jobs:
           godot --headless --audio-driver Dummy --path . --script res://tests/v2_audit_checks.gd 2>&1 | tee v2_audit.log
           if grep -Eq 'SCRIPT ERROR|ERROR:|ObjectDB instances were leaked' v2_audit.log; then exit 1; fi
 
-      - name: Run V2 P4 real-scene visual smoke (1600x934 & 1280x720@150%)
+      - name: Run V2 P5a real-scene visual smoke (1600x934 & 1280x720@150%)
         shell: bash
         run: |
           timeout 180 xvfb-run -a -s "-screen 0 1600x934x24" godot --verbose --audio-driver Dummy --path . --rendering-method gl_compatibility --resolution 1600x934 --script res://tests/v2_visual_smoke.gd 2>&1 | tee v2_visual.log
@@ -72,8 +72,8 @@ jobs:
           test -s build/web/index.html
           test -s build/web/index.wasm
           test -s build/web/index.pck
-          (cd build/web && zip -r ../../DYMOK-V2-P4-web-html5.zip .)
-          ls -lh build/web/index.pck build/web/index.wasm DYMOK-V2-P4-web-html5.zip
+          (cd build/web && zip -r ../../DYMOK-V2-P5a-web-html5.zip .)
+          ls -lh build/web/index.pck build/web/index.wasm DYMOK-V2-P5a-web-html5.zip
 
       - name: Setup Node & Playwright Chromium smoke
         uses: actions/setup-node@v4
@@ -128,11 +128,11 @@ jobs:
           name: v2-web-qa
           path: |
             web-screens/
-            DYMOK-V2-P4-web-html5.zip
+            DYMOK-V2-P5a-web-html5.zip
             http.log
 
   v2-builds:
-    name: Export V2 P4 (${{ matrix.target }})
+    name: Export V2 P5a (${{ matrix.target }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -141,13 +141,13 @@ jobs:
           - target: windows
             preset: "Windows Desktop"
             out_dir: build/windows
-            out_file: build/windows/DYMOK-V2-P4.exe
-            zip_name: DYMOK-V2-P4-windows-x86_64.zip
+            out_file: build/windows/DYMOK-V2-P5a.exe
+            zip_name: DYMOK-V2-P5a-windows-x86_64.zip
           - target: linux
             preset: "Linux"
             out_dir: build/linux
-            out_file: build/linux/DYMOK-V2-P4.x86_64
-            zip_name: DYMOK-V2-P4-linux-x86_64.zip
+            out_file: build/linux/DYMOK-V2-P5a.x86_64
+            zip_name: DYMOK-V2-P5a-linux-x86_64.zip
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

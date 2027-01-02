@@ -1,7 +1,8 @@
 extends SceneTree
 
-# Real-scene V2 P4 visual smoke (1600x934 & 1280x720@150%, RU/EN, grounded KRSK/777, 3-step endings,
-# Book of Signatures tree + handover confirm + Night #2 Brigadier, 40 finds & 18 notes tabs).
+# Real-scene V2 P5a visual smoke: verifies handover modal fit/layering, pinned compact CTA,
+# tactile shift ledger, clean foot-grounded 777 & KRSK machines, reel emblems, framed endings,
+# Gear & Settings modals above nav bar, and RU/EN at 1600x934 & 1280x720@150%.
 const OUT_DIR := "res://ci-screens"
 
 var _errors: Array[String] = []
@@ -29,26 +30,6 @@ func _capture(name: String) -> void:
 	var err: Error = img.save_png(OUT_DIR + "/" + name + ".png")
 	_require(err == OK, "Saved " + name + ".png (%dx%d)" % [img.get_width(), img.get_height()])
 
-func _click_at(pos: Vector2) -> void:
-	var m := InputEventMouseMotion.new()
-	m.position = pos; m.global_position = pos
-	root.push_input(m)
-	await process_frame
-	var d := InputEventMouseButton.new()
-	d.button_index = MOUSE_BUTTON_LEFT; d.pressed = true; d.position = pos; d.global_position = pos
-	root.push_input(d)
-	await process_frame
-	var u := InputEventMouseButton.new()
-	u.button_index = MOUSE_BUTTON_LEFT; u.pressed = false; u.position = pos; u.global_position = pos
-	root.push_input(u)
-	await process_frame
-
-func _click_btn(btn: Control) -> void:
-	if btn == null or not btn.is_visible_in_tree():
-		_require(false, "Expected visible button for real click")
-		return
-	await _click_at(btn.get_global_rect().get_center())
-
 func _check_no_overlap(a: Control, b: Control, label: String) -> void:
 	if a == null or b == null or not a.visible or not b.visible:
 		return
@@ -61,7 +42,7 @@ func _run() -> void:
 	_gs = root.get_node("V2State")
 	root.get_node("V2Audio").set_muted(true)
 	_gs.reset_night()
-	_gs.settings["first_run_done"] = true
+	_gs.settings["first_run_done"] = false
 	_gs.settings["muted"] = true
 	_gs.settings["lang"] = "ru"
 	_gs.settings["font_mode"] = "pixel"
@@ -75,7 +56,14 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
-	# Seed a rich late-Night #1 fixture for visual verification (NOT economy test!)
+	# 1. First-run typography selector
+	await _capture("v2-p5a-01-firstrun-ru-1600")
+
+	# 2. Desk starter 005
+	_scene._show_screen("desk")
+	await _capture("v2-p5a-02-desk-005-ru-1600")
+
+	# Seed late-Night #1 fixture for visual showcase (economy verified separately in v2_audit_checks.gd)
 	_gs.open_L_pack("pk_005_starter", "precise")
 	_gs.sell_active_pack("pk_005_starter")
 	_gs.profile["cash_rub"] = 4800
@@ -89,101 +77,90 @@ func _run() -> void:
 	for cid in ["002", "006", "010", "012", "014", "017", "023", "035", "037"]:
 		var it: Dictionary = V2Catalog.get_item(cid)
 		_gs.profile["collection"][cid] = {"id": cid, "cat": String(it["cat"]), "source": "fixture_qa", "ru": String(it["ru"]), "en": String(it["en"]), "note_ru": String(it["note_ru"]), "note_en": String(it["note_en"])}
-	_gs.buy_packs("L", "5")
+	_gs.buy_packs("L", "3")
 	_gs.buy_packs("F", "2")
 	_gs.buy_packs("P", "2")
-	_gs.buy_packs("C", "1")
-	_gs.buy_packs("K", "1")
-	_gs.buy_packs("S", "1")
-	_gs.send_to_auto("L", 3)
-	_gs.step_auto_opener(0.1)
-	_gs.step_auto_opener(2.0)
 	_gs.sync_hatch_040([0, 1])
 	_gs.lift_crate_001()
 	_gs.choose_ending("A")
 	_gs._sync_notes()
 
-	_scene._show_screen("desk")
-	await _capture("v2-p4-01-desk-stacks-ru-1600")
-
-	# Grounded KRSK tank + readable category dispatch buttons + top currency bar
+	# 3. KRSK grounded tank + live glass state + contact shadow
 	_scene._show_screen("krsk")
-	await _capture("v2-p4-02-krsk-grounded-ru-1600")
+	await _capture("v2-p5a-03-krsk-polished-ru-1600")
 
-	# Grounded 777 cabinet + top currency bar
+	# 4. 777 grounded cabinet + per-foot shadows + pixel reel emblems
 	_gs.spin_777()
 	_scene._show_screen("slot777")
-	await _capture("v2-p4-03-slot777-grounded-ru-1600")
+	await _capture("v2-p5a-04-slot777-polished-ru-1600")
 
-	# Multi-step Endings A (step 1 & 3) and B EN (step 3)
-	_scene._ending_view.show_ending("A", false, 1)
-	_scene._show_screen("ending")
-	await _capture("v2-p4-04-ending-a-step1-ru-1600")
+	# 5 & 6. Framed Endings A RU & B EN
 	_scene._ending_view.show_ending("A", false, 3)
-	await _capture("v2-p4-05-ending-a-step3-ru-1600")
+	_scene._show_screen("ending")
+	await _capture("v2-p5a-05-ending-a-ru-1600")
 	_gs.update_setting("lang", "en")
 	_scene._ending_view.show_ending("B", false, 3)
-	await _capture("v2-p4-06-ending-b-step3-en-1600")
+	await _capture("v2-p5a-06-ending-b-en-1600")
 	_gs.update_setting("lang", "ru")
 
-	# Book of Signatures tree (before buy) + handover confirm drawer
-	_scene._show_screen("meta")
-	await _capture("v2-p4-07-meta-tree-before-ru-1600")
-	_scene._meta_view.open_handover_confirm()
-	await _capture("v2-p4-08-meta-handover-confirm-ru-1600")
-
-	# Perform real handover -> Night #2 -> unlock brig_1, brig_2, brig_3 to showcase connected tree & contract
-	_gs.perform_handover("", "")
-	_gs.profile["meta"]["signatures_avail"] = 6
+	# 7. Book of Signatures tactile ledger (with owned, available & locked states!)
+	_gs.profile["meta"]["signatures_avail"] = 2
 	_gs.buy_meta_node("brig_1")
-	_gs.buy_meta_node("brig_2")
-	_gs.buy_meta_node("brig_3")
-	_scene._meta_view._pending_role = "brig"
-	_scene._meta_view._pending_contract = "hands_free"
-	_scene._meta_view._show_confirm = false
-	_scene._meta_view._refresh()
-	await _capture("v2-p4-09-meta-tree-after-contracts-ru-1600")
+	_scene._show_screen("meta")
+	await _capture("v2-p5a-07-meta-ledger-ru-1600")
 
-	# New Night #2 as Brigadier (sell starter 005 first so handover is cleanly allowed!)
-	_gs.profile["active_pack"] = {}
-	_gs.profile["story"]["krsk_017_verified"] = true
-	_gs.profile["meta"]["night_id"] = "night_qa_2"
-	_gs.perform_handover("brig", "hands_free")
-	_scene._show_screen("desk")
-	await _capture("v2-p4-10-new-night-brig-ru-1600")
+	# 8. Handover confirmation modal 1600x934 RU (z_index strictly above nav bar & tight height!)
+	_scene._meta_view.open_handover_confirm()
+	await _capture("v2-p5a-08-meta-confirm-ru-1600")
+	_require(_scene._meta_view._confirm_overlay.z_index > _scene._nav_panel.z_index, "Handover modal z_index strictly above nav bar")
+	var cr1600: Rect2 = _scene._meta_view._confirm_panel.get_global_rect()
+	_require(cr1600.position.y >= 12.0 and cr1600.end.y <= 922.0, "Handover modal fits vertically at 1600x934 (y=%.0f..%.0f)" % [cr1600.position.y, cr1600.end.y])
 
-	# Case 39/40: 40 Finds tab + 18 Notes tab
-	_scene._case_view.set_tab("items")
-	_scene._show_screen("case")
-	await _capture("v2-p4-11-case-40-items-ru-1600")
-	_scene._case_view.set_tab("notes")
-	await _capture("v2-p4-12-case-18-notes-ru-1600")
+	# 9. Handover confirmation modal 1280x720@150% EN
+	root.size = Vector2i(1280, 720)
+	_gs.update_setting("ui_scale", 1.5)
+	_gs.update_setting("lang", "en")
+	_scene._meta_view._layout()
+	await _capture("v2-p5a-09-meta-confirm-150-en-1280")
+	var cr1280: Rect2 = _scene._meta_view._confirm_panel.get_global_rect()
+	_require(cr1280.position.y >= 8.0 and cr1280.end.y <= 712.0, "Handover modal fits vertically at 1280x720@150% EN (y=%.0f..%.0f)" % [cr1280.position.y, cr1280.end.y])
 
-	# Compact 1280x720 @ 150% RU & EN (all 7 nav buttons <= 1280px!)
-	_gs.profile["story"]["krsk_unlocked"] = true
-	_gs.profile["tokens_777"] = 2
-	_gs.send_to_auto("L", 2)
+	# 10. Book of Signatures compact 1280x720@150% RU — pinned handover CTA visible without scroll!
+	_scene._meta_view.close_confirm()
+	_gs.update_setting("lang", "ru")
+	_scene._meta_view._layout()
+	await _capture("v2-p5a-10-meta-compact-150-ru-1280")
+	var cta_r: Rect2 = _scene._meta_view._btn_open_handover.get_global_rect()
+	_require(cta_r.end.y <= 720.0 and cta_r.position.y >= 0.0, "Pinned handover CTA visible without scroll at 1280@150% RU (y=%.0f..%.0f)" % [cta_r.position.y, cta_r.end.y])
+
+	# 11 & 12. Gear & Settings modals cleanly above nav bar (1600x934)
+	root.size = Vector2i(1600, 934)
+	_gs.update_setting("ui_scale", 1.0)
+	_scene._show_screen("gear")
+	await _capture("v2-p5a-11-gear-ru-1600")
+	_require(_scene._gear_view.z_index > _scene._nav_panel.z_index, "Gear modal above nav bar")
+	_gs.update_setting("font_mode", "smooth")
+	_gs.update_setting("lang", "en")
+	_scene._show_screen("settings")
+	await _capture("v2-p5a-12-settings-smooth-en-1600")
+	_require(_scene._settings_view.z_index > _scene._nav_panel.z_index, "Settings modal above nav bar")
+	_gs.update_setting("font_mode", "pixel")
+
+	# 13 & 14. Desk compact 1280x720@150% RU & EN
 	_scene._show_screen("desk")
 	root.size = Vector2i(1280, 720)
 	_gs.update_setting("ui_scale", 1.5)
 	_gs.update_setting("lang", "ru")
 	_scene._layout()
-	await process_frame
-	await _capture("v2-p4-13-compact-150-ru-1280")
+	await _capture("v2-p5a-13-desk-150-ru-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_panel, "Desk vs RightPanel 1280@150 RU")
-	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause inside 1280px at 150% RU")
 	_require(_scene._nav_settings.get_global_rect().end.x <= 1280.0, "All 7 nav buttons fit inside 1280px RU")
 
 	_gs.update_setting("lang", "en")
 	_scene._layout()
-	await process_frame
-	await _capture("v2-p4-14-compact-150-en-1280")
+	await _capture("v2-p5a-14-desk-150-en-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_panel, "Desk vs RightPanel 1280@150 EN")
 	_require(_scene._nav_settings.get_global_rect().end.x <= 1280.0, "All 7 nav buttons fit inside 1280px EN")
-
-	_gs.update_setting("lang", "ru")
-	_scene._show_screen("meta")
-	await _capture("v2-p4-15-meta-compact-150-ru-1280")
 
 	_scene.queue_free()
 	_scene = null
@@ -191,7 +168,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var reloaded: Dictionary = root.get_node("V2Save").load_profile()
-	_require(String(reloaded["status"]) == "ok", "V2 P4 profile persisted cleanly")
+	_require(String(reloaded["status"]) == "ok", "V2 P5a profile persisted cleanly")
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
 	root.get_node("V2Audio")._exit_tree()

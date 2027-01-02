@@ -101,19 +101,51 @@ func _draw_stage() -> void:
 		var rr := Rect2(round((vs.x - dsz.x) * 0.5), round((vs.y - dsz.y) * 0.5), round(dsz.x), round(dsz.y))
 		_stage.draw_texture_rect(_room_tex, rr, false)
 	if _tank_tex != null:
-		# Ground tank directly on steel grate floor with dark contact shadow ellipse!
+		# Exact clean leg & glass coordinates measured by tools/gen_v2_p5a_art.py (128x160):
+		# foot_y_norm = 0.988, feet=(0.086..0.891), glass x=(0.234..0.727) y=(0.281..0.681)
 		var left_w: float = vs.x - _panel.size.x - 36.0
 		var tw: float = clampf(left_w * 0.36, 170.0, 290.0)
 		var th: float = round(tw * (160.0 / 128.0))
-		var floor_y: float = round(vs.y * 0.875)
+		var floor_y: float = round(vs.y * 0.870)
 		var cx: float = round(maxf(tw * 0.5 + 24.0, left_w * 0.44))
-		# Layered grounded contact shadow on grate surface
-		_stage.draw_set_transform(Vector2(cx, floor_y - 4.0), 0.0, Vector2(1.0, 0.24))
-		_stage.draw_circle(Vector2.ZERO, tw * 0.52, Color(0.02, 0.03, 0.04, 0.72))
-		_stage.draw_circle(Vector2.ZERO, tw * 0.42, Color(0.01, 0.02, 0.03, 0.85))
+		var tr := Rect2(round(cx - tw * 0.5), round(floor_y - th * 0.988), tw, th)
+
+		# Diegetic translucent fluid/vapor inside tank glass reflecting real KRSK progress
+		var st: Dictionary = V2State.get_story()
+		var ver: bool = bool(st.get("krsk_017_verified", false))
+		var wit: String = String(st.get("witness", ""))
+		var synced: bool = bool(st.get("hatch_040_synced", false))
+		var gr := Rect2(
+			round(tr.position.x + tw * 0.24),
+			round(tr.position.y + th * 0.29),
+			round(tw * 0.48),
+			round(th * 0.39)
+		)
+		_stage.draw_rect(gr, Color(0.06, 0.11, 0.14, 0.52), true)
+		var fill_frac: float = 0.82 if synced else (0.58 if wit != "" else (0.34 if ver else 0.14))
+		var fh: float = round(gr.size.y * fill_frac)
+		var fcol: Color = Color(0.32, 0.84, 0.76, 0.34) if synced else Color(0.28, 0.72, 0.74, 0.26)
+		_stage.draw_rect(Rect2(gr.position.x, gr.end.y - fh, gr.size.x, fh), fcol, true)
+		_stage.draw_line(Vector2(gr.position.x, gr.end.y - fh), Vector2(gr.end.x, gr.end.y - fh), Color(0.68, 0.96, 0.92, 0.55), 2.0)
+		if synced:
+			var fb_g: Font = V2Palette.get_font(true)
+			_stage.draw_string(fb_g, Vector2(gr.position.x, gr.get_center().y + 5.0), "• —", HORIZONTAL_ALIGNMENT_CENTER, gr.size.x, V2Palette.size_for("small"), V2Palette.CYAN)
+
+		# Tight soft under-leg contact shadows flush on steel grate (no black saucer!)
+		_stage.draw_set_transform(Vector2(cx, floor_y + 2.0), 0.0, Vector2(1.0, 0.10))
+		_stage.draw_circle(Vector2.ZERO, tw * 0.44, Color(0.02, 0.04, 0.05, 0.44))
+		_stage.draw_set_transform(Vector2(tr.position.x + tw * 0.20, floor_y + 1.0), 0.0, Vector2(1.0, 0.20))
+		_stage.draw_circle(Vector2.ZERO, tw * 0.12, Color(0.01, 0.02, 0.03, 0.72))
+		_stage.draw_set_transform(Vector2(tr.position.x + tw * 0.78, floor_y + 1.0), 0.0, Vector2(1.0, 0.20))
+		_stage.draw_circle(Vector2.ZERO, tw * 0.12, Color(0.01, 0.02, 0.03, 0.72))
 		_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var tr := Rect2(round(cx - tw * 0.5), round(floor_y - th), tw, th)
 		_stage.draw_texture_rect(_tank_tex, tr, false)
+
+		# Subtle diegetic brass plate label on grate below tank
+		var plate := Rect2(round(cx - 76.0), round(floor_y + 10.0), 152.0, 22.0)
+		_stage.draw_rect(plate, Color(0.07, 0.09, 0.11, 0.86), true)
+		_stage.draw_rect(plate, Color(0.55, 0.44, 0.24, 0.85), false, 1.0)
+		_stage.draw_string(V2Palette.get_font(true), Vector2(plate.position.x + 2.0, plate.position.y + 16.0), "КРСК · ВЗЛЁТКА" if V2Loc.lang == "ru" else "KRSK · VZLETKA", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x - 4.0, 12, V2Palette.AMBER)
 
 func _add_section(title_txt: String, border: Color) -> VBoxContainer:
 	var pc := PanelContainer.new()
