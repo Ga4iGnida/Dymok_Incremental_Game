@@ -68,6 +68,13 @@
       cursor: pointer;
     }
     #dymok-retry-btn:hover { background: #A8382F; }
+    #dymok-storage-warn {
+      position: fixed; top: 8px; right: 8px; z-index: 15;
+      display: none; max-width: 360px; padding: 8px 12px;
+      background: rgba(90, 20, 18, 0.94); color: #FFD24D;
+      border: 2px solid #FF7878; font-size: 12px; line-height: 1.35;
+      pointer-events: none;
+    }
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
@@ -92,6 +99,7 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     </div>
   </div>
 
+  <div id="dymok-storage-warn" role="status" aria-live="polite">Хранилище браузера недоступно — скачивайте JSON в Опциях / Browser storage unavailable — download JSON in Opt.</div>
   <input id="dymok-file-input" type="file" accept=".json,application/json" aria-label="Upload JSON save" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;" />
   <label id="dymok-file-label" for="dymok-file-input" aria-label="Upload JSON save" style="position:fixed;opacity:0;cursor:pointer;z-index:5;display:none;left:0;top:0;width:0;height:0;"></label>
   <script src="$GODOT_URL"></script>
@@ -100,6 +108,36 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     const engine = new Engine(GODOT_CONFIG);
 
     window.__dymokOnJson = null;
+    window.__dymokStorageOk = true;
+    window.dymokIsStorageOk = function () {
+      return window.__dymokStorageOk !== false;
+    };
+    window.dymokProbeStorage = function () {
+      const warnEl = document.getElementById('dymok-storage-warn');
+      function markFail() {
+        window.__dymokStorageOk = false;
+        if (warnEl) warnEl.style.display = 'block';
+      }
+      try {
+        if (!window.indexedDB || typeof window.indexedDB.open !== 'function') {
+          markFail();
+          return;
+        }
+        const req = window.indexedDB.open('__dymok_probe', 1);
+        req.onerror = function () { markFail(); };
+        req.onsuccess = function () {
+          try {
+            if (req.result) req.result.close();
+            if (typeof window.indexedDB.deleteDatabase === 'function') {
+              window.indexedDB.deleteDatabase('__dymok_probe');
+            }
+          } catch (_e) {}
+        };
+      } catch (_err) {
+        markFail();
+      }
+    };
+    window.dymokProbeStorage();
     window.__dymokUploadRect = { visible: false, lx: 0, ly: 0, lw: 0, lh: 0 };
     window.dymokRegisterJsonCallback = function (onText) {
       window.__dymokOnJson = onText;
@@ -159,9 +197,14 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     };
     (function () {
       const inp = document.getElementById('dymok-file-input');
+      const lbl = document.getElementById('dymok-file-label');
       const canvas = document.getElementById('canvas');
       function returnFocus() {
         if (canvas) canvas.focus();
+      }
+      if (lbl) {
+        lbl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        lbl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
       }
       if (inp) {
         inp.addEventListener('change', function () {

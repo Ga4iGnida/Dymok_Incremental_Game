@@ -169,7 +169,7 @@ jobs:
               console.log(`Q7 HIT [${label}]: (${cx}, ${cy}) -> ${topTag}`);
               const [chooser] = await Promise.all([
                 page.waitForEvent("filechooser", { timeout: 10000 }),
-                page.mouse.click(cx, cy)
+                page.locator("#dymok-file-label").click()
               ]);
               await chooser.setFiles(filePath);
             }
@@ -238,11 +238,17 @@ jobs:
             await page.waitForTimeout(900);
             await page.evaluate(() => window.dymokRepositionUploadOverlay && window.dymokRepositionUploadOverlay());
 
-            // 1. Invalid JSON via REAL click on visible UPLOAD JSON button center
+            // 1. Invalid JSON via REAL click on verified overlay at 1440x900
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.waitForTimeout(700);
+            await page.evaluate(() => window.dymokRepositionUploadOverlay && window.dymokRepositionUploadOverlay());
             const badPath = path.join("/tmp", "invalid.json");
             fs.writeFileSync(badPath, JSON.stringify({ hello: 1 }), "utf-8");
-            await uploadViaVisibleButton(badPath);
+            await uploadViaVisibleButton(badPath, "1440x900");
             await page.waitForTimeout(1100);
+            await page.setViewportSize({ width: 1280, height: 720 });
+            await page.waitForTimeout(700);
+            await page.evaluate(() => window.dymokRepositionUploadOverlay && window.dymokRepositionUploadOverlay());
             await page.screenshot({ path: "web-screens/web-import-invalid.png" });
             const afterBad = await downloadSave("after_bad");
             if (afterBad.shift !== 1 || afterBad.opened_count !== base.opened_count) throw new Error("Q7 invalid JSON mutated state");
@@ -338,6 +344,40 @@ jobs:
               parcel_obj: (afterReload.current_parcel || {}).obj_id || "",
             }));
             assertRichProfile(afterReload, "after_reload");
+
+            // 7. Isolated context with blocked IndexedDB probe (simulates private-mode / storage refusal)
+            const blockedCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+            await blockedCtx.addInitScript(() => {
+              const origOpen = indexedDB.open.bind(indexedDB);
+              indexedDB.open = function (name, ver) {
+                if (name === "__dymok_probe") {
+                  throw new DOMException("Blocked by policy", "SecurityError");
+                }
+                return origOpen(name, ver);
+              };
+            });
+            const pageB = await blockedCtx.newPage();
+            const bErrors = [];
+            pageB.on("pageerror", (err) => bErrors.push(String(err)));
+            await pageB.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+            await pageB.waitForSelector("canvas", { timeout: 25000 });
+            await pageB.waitForTimeout(8000);
+            const warnVisible = await pageB.evaluate(() => {
+              const el = document.getElementById("dymok-storage-warn");
+              return !!(el && getComputedStyle(el).display !== "none");
+            });
+            console.log("Q7 STORAGE WARN VISIBLE:", warnVisible);
+            if (!warnVisible) throw new Error("Q7 storage-unavailable banner not shown when IndexedDB blocked");
+            await pageB.keyboard.press("Enter");
+            await pageB.waitForTimeout(1000);
+            await pageB.keyboard.press("Digit6");
+            await pageB.waitForTimeout(1200);
+            const saveNowPos = await pageB.evaluate(() => window.dymokLogicalToClient(1015, 196, 1, 1));
+            await pageB.mouse.click(saveNowPos.x, saveNowPos.y);
+            await pageB.waitForTimeout(1000);
+            await pageB.screenshot({ path: "web-screens/web-storage-fail.png" });
+            if (bErrors.length > 0) throw new Error("Q7 blocked-storage page errors: " + bErrors.join("; "));
+            await blockedCtx.close();
 
             await browser.close();
             console.log("PAGE ERRORS:", pageErrors.length, pageErrors);

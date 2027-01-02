@@ -604,6 +604,8 @@ func backup_current_save(fallback_snapshot: Dictionary = {}) -> bool:
 func write_save(data: Dictionary, require_backup: bool = false, fallback_backup: Dictionary = {}) -> bool:
 	if test_fail_stage == "primary_write" or test_fail_stage == "storage_readonly":
 		return false
+	if OS.has_feature("web") and not bool(JavaScriptBridge.eval("window.dymokIsStorageOk ? window.dymokIsStorageOk() : true")):
+		return false
 	var temp_path: String = SAVE_PATH + ".tmp"
 	var payload: Dictionary = sanitize(data)
 	var text: String = JSON.stringify(payload, "\t")

@@ -400,11 +400,11 @@ func _run() -> void:
 	var p2_obj_id: String = String(_gs.current_parcel["obj_id"])
 	var p2_m3: Array = (_gs.current_parcel["match3_row"] as Array).duplicate()
 	var mask_p2 = _scene._desk.mask
-	for _st in range(18):
-		mask_p2.scratch_circle(40.0, 26.0, 7.0, 3, false)
-		if mask_p2.awaiting_scratcher_choice:
-			break
-		mask_p2.scratch_circle(24.0 + float(_st) * 2.0, 20.0, 6.0, 3, false)
+	for py in [14, 24, 34, 42]:
+		for px in range(14, 68, 8):
+			mask_p2.scratch_circle(float(px), float(py), 7.0, 3, true)
+			if mask_p2.awaiting_scratcher_choice:
+				break
 		if mask_p2.awaiting_scratcher_choice:
 			break
 	_require(mask_p2.awaiting_scratcher_choice and _scene._desk._loto_bar.visible, "P1 P2 stops at 45% choice modal")
@@ -429,6 +429,41 @@ func _run() -> void:
 	_scene._start_game()
 	_require(String(_scene._desk.mask.preview_obj.get("id", "")) == p2_obj_id and _scene._desk.mask.tier == 1, "P1 P2 obj_id & tier preserved after 2 reloads")
 	_require((_scene._desk.mask.match3_row as Array) == p2_m3 and _scene._desk.mask.awaiting_scratcher_choice and _scene._desk._loto_bar.visible, "P1 P2 match3_row & awaiting choice preserved after 2 reloads")
+
+	# P1: P6 steel crate (~55% scratched, seal broken, left latch open) stays intact across tier change + 2 scene reloads!
+	_gs.data["selected_tier"] = 5
+	_gs.current_parcel = {}
+	_scene._desk.mask.spawn_parcel(5)
+	var p6_obj_id: String = String(_gs.current_parcel["obj_id"])
+	var mask_p6 = _scene._desk.mask
+	mask_p6.scratch_circle(40.0, 25.0, 7.0, 6, true) # break center blue seal
+	mask_p6.scratch_circle(17.0, 25.0, 4.0, 6, true) # release left brass latch
+	for py6 in [14, 24, 34]:
+		for px6 in range(14, 62, 10):
+			if mask_p6.get_effective_progress() >= 0.55:
+				break
+			mask_p6.scratch_circle(float(px6), float(py6), 6.0, 6, true)
+	var p6_prog: float = mask_p6.get_effective_progress()
+	_require(mask_p6.seal_broken and mask_p6.latch_left_open and p6_prog >= 0.45, "P1 P6 setup seal_broken + latch_left_open + >=45% (got %.2f)" % p6_prog)
+	_scene._desk._change_tier(-1) # queue batch 5 for next parcel — active P6 must NOT reset!
+	_require(int(_gs.data["selected_tier"]) == 4 and mask_p6.tier == 5 and String(mask_p6.preview_obj.get("id", "")) == p6_obj_id, "P1 changing tier while P6 started queues next batch without resetting P6")
+	_gs.save_now()
+	for _rl6 in range(2):
+		_scene.queue_free()
+		await process_frame
+		await process_frame
+		var re_d6: Dictionary = root.get_node("SaveManager").load_save()
+		_gs.data = re_d6
+		_gs._restore_volatile_from_data()
+		_gs.in_game = false
+		_gs.recalc_stats()
+		_scene = load("res://scenes/main.tscn").instantiate()
+		root.add_child(_scene)
+		await process_frame
+		_require(String(_gs.current_parcel.get("obj_id", "")) == p6_obj_id and int(_gs.current_parcel.get("tier", -1)) == 5, "P1 Title reload %d preserves P6 parcel obj_id" % (_rl6 + 1))
+	_scene._start_game()
+	_require(_scene._desk.mask.tier == 5 and String(_scene._desk.mask.preview_obj.get("id", "")) == p6_obj_id, "P1 P6 tier & obj_id preserved after 2 reloads")
+	_require(_scene._desk.mask.seal_broken and _scene._desk.mask.latch_left_open and _scene._desk.mask.get_effective_progress() >= 0.45, "P1 P6 seal_broken, latch_left_open & progress preserved after 2 reloads")
 
 	# P0 #2: Reload with pending_perk_choices (11 owned + consumables) opens exact draft once after Title!
 	var p11: Array = []
