@@ -30,7 +30,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for br in V2Catalog.META_BRANCHES:
-		var p := "res://assets/v2/seal_" + br + ".png"
+		var p: String = "res://assets/v2/seal_" + String(br) + ".png"
 		if ResourceLoader.exists(p):
 			_seal_tex[br] = load(p) as Texture2D
 	_build()
