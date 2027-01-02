@@ -8,6 +8,7 @@ var _code: String = "A"
 var _is_replay: bool = false
 var _tex_a: Texture2D
 var _tex_b: Texture2D
+var _bg: ColorRect
 var _img: TextureRect
 var _panel: PanelContainer
 var _replay_lbl: Label
@@ -43,10 +44,10 @@ func show_ending(code: String, is_replay: bool = false) -> void:
 	call_deferred("_layout")
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = V2Palette.NIGHT_DEEP
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = V2Palette.NIGHT_DEEP
+	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg)
 
 	_panel = PanelContainer.new()
 	_panel.clip_contents = true
@@ -67,7 +68,8 @@ func _build() -> void:
 	v.add_child(_title_lbl)
 
 	_img = TextureRect.new()
-	_img.custom_minimum_size = Vector2(0, 260)
+	_img.custom_minimum_size = Vector2(0, 320)
+	_img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -135,9 +137,11 @@ func _layout() -> void:
 		vs = size
 	position = Vector2.ZERO
 	size = vs
+	if _bg != null:
+		_bg.position = Vector2.ZERO
+		_bg.size = vs
 	var pw: float = minf(vs.x - 32.0, 1140.0)
 	var ph: float = minf(vs.y - 32.0, 820.0)
-	_panel.reset_size()
 	_panel.position = Vector2(round((vs.x - pw) * 0.5), round((vs.y - ph) * 0.5))
 	_panel.size = Vector2(pw, ph)
 
