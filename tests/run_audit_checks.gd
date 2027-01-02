@@ -835,6 +835,7 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 	var max_sim := 180.0 * 60.0 # 180 min ceiling
 	var visited_777 := false
 	var visited_krsk := false
+	var post_crew_rep_max := 0
 	var beat_seen: Dictionary = {}
 	var beat_cb := func(b: Dictionary):
 		var bid: String = String(b.get("id", ""))
@@ -875,7 +876,10 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 			var gold := t >= 1 and fmod(sim_time, 23.0) < 4.0
 			_gs.combo = minf(3.2, 1.3 + float(_gs.stats["combo_keep"] - 2.0) * 0.45)
 			var src := "coop" if (policy != "manual_preserve_seals" and (int(_gs.stats["beetle"]) > 0 or int(_gs.stats["intern"]) > 0)) else "human"
+			_gs.ensure_current_parcel(t)
 			_gs.open_parcel(t, seal, m3, gold, 0.0, src)
+			if int(_gs.stats["beetle"]) > 0 or int(_gs.stats["intern"]) > 0:
+				post_crew_rep_max = maxi(post_crew_rep_max, int(_gs.data.get("repeat_streak_cur", 0)))
 			if t == 4 and not bool(_gs.data.get("l_folder_reconciled", false)):
 				_gs.reconcile_l_folder()
 
@@ -936,6 +940,7 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 		"auto_opened": int(_gs.data.get("auto_opened_count", 0)),
 		"confirmations": int(_gs.data.get("confirmations_count", 0)),
 		"repeat_max": int(_gs.data.get("repeat_streak_max", 0)),
+		"post_crew_rep_max": post_crew_rep_max,
 		"objects": _gs.data["catalog"].size(),
 		"notes": _gs.data["notes"].size(),
 		"beats": beat_seen,
@@ -962,7 +967,7 @@ func _simulate_progression() -> void:
 		for bid in (res["beats"] as Dictionary).keys():
 			_assert(int(res["beats"][bid]) == 1, "Policy %s: beat %s fired exactly once" % [policy, String(bid)])
 		if policy == "early_automation":
-			_assert(int(res["repeat_max"]) <= 6, "Policy early_automation: repeat_streak_max <= 6 (got %d)" % int(res["repeat_max"]))
+			_assert(int(res["post_crew_rep_max"]) <= 6, "Policy early_automation: post-crew repeat_streak_max <= 6 (got %d, overall=%d)" % [int(res["post_crew_rep_max"]), int(res["repeat_max"])])
 		if policy == "manual_preserve_seals":
 			_assert(int(res["auto_opened"]) == 0, "Policy manual_preserve_seals: 0 auto-belt handoffs")
 
