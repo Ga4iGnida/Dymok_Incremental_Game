@@ -439,6 +439,16 @@ const STRINGS := {
 	"hud_shift_timer": {"ru": "%s · %dс", "en": "%s · %ds"},
 	"cat_notes_unread": {"ru": "ЗАПИСКИ (%d/%d · +%d)", "en": "NOTES (%d/%d · +%d)"},
 	"cat_note_read_hint": {"ru": "[Enter / Клик — отметить прочитанной]", "en": "[Enter / Click — mark read]"},
+
+	# RC7: Write-failure recovery modals & localized HUD mute label
+	"save_modal_err_msg": {"ru": "Не удалось сохранить выбор в память. Повторите попытку, скачайте JSON-профиль или выйдите к столу — выбор сохранится в ожидании.", "en": "Failed to save choice to storage. Retry, export your JSON profile, or exit to desk — your pending choice stays safe."},
+	"save_modal_retry": {"ru": "ПОВТОРИТЬ", "en": "RETRY"},
+	"save_modal_export": {"ru": "СКАЧАТЬ JSON", "en": "EXPORT JSON"},
+	"save_modal_defer": {"ru": "НА СТОЛ (ПОЗЖЕ)", "en": "EXIT TO DESK"},
+	"save_modal_exported": {"ru": "JSON-профиль выгружен.", "en": "JSON profile exported."},
+	"desk_pending_perk_btn": {"ru": "ЗАБРАТЬ ПЕРК (%d)", "en": "CLAIM PERK (%d)"},
+	"hud_sfx_on": {"ru": "ЗВУК", "en": "SFX"},
+	"hud_sfx_off": {"ru": "ВЫКЛ", "en": "OFF"},
 }
 
 static func t(key: String) -> String:

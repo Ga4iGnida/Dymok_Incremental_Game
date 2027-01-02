@@ -1436,13 +1436,6 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 		note_found = _grant_story_note("n10")
 	elif tier == 4 and not (data["notes"] as Array).has("n15"):
 		note_found = _grant_story_note("n15")
-	if is_new or not note_found.is_empty() or bool(obj.get("clue", false)):
-		data["confirmations_count"] = int(data.get("confirmations_count", 0)) + 1
-		data["repeat_streak_cur"] = 0
-	else:
-		var st_now: int = int(data.get("repeat_streak_cur", 0)) + 1
-		data["repeat_streak_cur"] = st_now
-		data["repeat_streak_max"] = maxi(int(data.get("repeat_streak_max", 0)), st_now)
 	if note_found.is_empty() and _rng.randf() < float(pdef["note_chance"]) + float(stats["note_bonus"]):
 		var missing: Array = []
 		for n in DataRegistry.NOTES:
@@ -1451,6 +1444,17 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 				missing.append(n)
 		if not missing.is_empty():
 			note_found = _grant_story_note(String(missing[0]["id"]))
+	# Q5: Match DeskStation._on_parcel_opened exactly (mandatory card only on is_new or note_found)
+	var show_card: bool = is_new or not note_found.is_empty()
+	if bool(obj.get("clue", false)):
+		data["clue_events_count"] = int(data.get("clue_events_count", 0)) + 1
+	if show_card:
+		data["confirmations_count"] = int(data.get("confirmations_count", 0)) + 1
+		data["repeat_streak_cur"] = 0
+	else:
+		var st_now: int = int(data.get("repeat_streak_cur", 0)) + 1
+		data["repeat_streak_cur"] = st_now
+		data["repeat_streak_max"] = maxi(int(data.get("repeat_streak_max", 0)), st_now)
 	var got_token: bool = false
 	if is_slot_unlocked() and _rng.randf() < float(stats["token_chance"]):
 		data["tokens_777"] = int(data["tokens_777"]) + 1
@@ -1965,6 +1969,17 @@ func preview_import(raw: String) -> Dictionary:
 	var parsed: Dictionary = SaveManager.parse_save_candidate(raw)
 	parsed["current"] = get_current_summary()
 	return parsed
+
+func export_current_json_now() -> bool:
+	var raw: String = export_save()
+	if raw.is_empty():
+		return false
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(raw.to_utf8_buffer(), "dymok_save.json", "application/json")
+	else:
+		DisplayServer.clipboard_set(raw)
+	toast_posted.emit(Loc.t("save_modal_exported"), Palette.CYAN)
+	return true
 
 func import_save(raw: String) -> bool:
 	var parsed: Dictionary = SaveManager.parse_save_candidate(raw)

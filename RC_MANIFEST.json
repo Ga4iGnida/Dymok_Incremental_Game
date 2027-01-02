@@ -1,7 +1,7 @@
 {
   "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc6",
-  "status": "UNPUBLISHED_RC6_PACK3_VERIFIED",
+  "version": "1.2.0-rc7",
+  "status": "UNPUBLISHED_RC7_OWNER_PREVIEW",
   "branch": "polish/quality-overhaul",
-  "notes": "Package 3 (Astra RC3 §5/§7.3): unified 125/150% text scaling + dynamic reapply across all scenes/overlays, exact P4-P6 & protocol directives, CatalogView cached 40-button grid & focusable keyboard-read notes without forced mode switch, queued non-clobbering toasts with true note numbers & bottom-center beat banner, Fresh Audit+ title recognition, reduced-motion 6.5s CCTV window, parcel lamp tint response, 777 animated lever/blur/glint & KRSK steam/conduit feedback, semantic painterly art patches (dym_001/017/026/037), L3-L6 localization/format-parity/glyph audit, Z1 shred hum resonance, Z3 dual alarm voices & muted-safe import, Z6 wrap-boundary loop metrics, hidden desk/slot idle skip, Web .pck error overlay CI proof, real Q2 keyboard/mouse routes, and Q9 full-scene 120-frame profiler. Not merged to main, tagged, or published to Pages."
+  "notes": "Final limited RC7 package per Astra RC6 final audit: (1) P0 inline persistent write-failure recovery in PerkDraftView & EndingView (Retry / Export JSON / Exit to Desk without losing pending choice or ending); (2) P1 unified pending_perk_choices resume across ALL Settings exit paths (Back, Esc, Digit1-5, HUD tab click); (3) P1 scoped reading pause only when Desk card is visible + always-populated KRSK live readouts/condense button; (4) P1 unclipped HUD Pause & RU/EN Sound buttons at 100/125/150% ± CCTV + clipped desk left-rail buttons clear of discovery modal; (5) Z4 unified Ending Esc/Stay audio restoration; (6) Q5 simulation clock/double-payout/minimal-tree/card-vs-clue telemetry fixes without altering economy prices; (7) Q9 unpaused active-shift 120-frame profiling and honest Q2 real-input vs prepared-fixture reporting. Not merged to main, tagged, or published to Pages."
 }

@@ -152,21 +152,24 @@ static func reapply_scale_recursive(node: Node) -> void:
 		return
 	if node is Button and node.has_meta("_base_fs"):
 		var bfs: int = int(node.get_meta("_base_fs"))
-		(node as Button).add_theme_font_size_override("font_size", scaled_fs(bfs, 1.50))
+		var bcap: float = float(node.get_meta("_fs_cap", 1.50))
+		(node as Button).add_theme_font_size_override("font_size", scaled_fs(bfs, bcap))
 	elif node is Label and node.has_meta("_base_fs"):
 		var lfs: int = int(node.get_meta("_base_fs"))
-		(node as Label).add_theme_font_size_override("font_size", scaled_fs(lfs, 1.50))
+		var lcap: float = float(node.get_meta("_fs_cap", 1.50))
+		(node as Label).add_theme_font_size_override("font_size", scaled_fs(lfs, lcap))
 	elif node is TextEdit:
 		(node as TextEdit).add_theme_font_size_override("font_size", scaled_fs(13, 1.35))
 	for ch in node.get_children():
 		reapply_scale_recursive(ch)
 
-static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEEL_LT, text_col: Color = PAPER_LT, font_size: int = 14, use_title_font: bool = false) -> void:
+static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEEL_LT, text_col: Color = PAPER_LT, font_size: int = 14, use_title_font: bool = false, fs_cap: float = 1.50) -> void:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.set_meta("_base_fs", font_size)
+	btn.set_meta("_fs_cap", fs_cap)
 	btn.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	btn.add_theme_font_size_override("font_size", scaled_fs(font_size, 1.50))
+	btn.add_theme_font_size_override("font_size", scaled_fs(font_size, fs_cap))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", WHITE)
 	btn.add_theme_color_override("font_pressed_color", GOLD)
@@ -178,10 +181,11 @@ static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEE
 	btn.add_theme_stylebox_override("focus", make_focus_style(CYAN))
 	btn.add_theme_stylebox_override("disabled", make_btn_style(BG_ROOM, CONCRETE, 0))
 
-static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, use_title_font: bool = false) -> void:
+static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, use_title_font: bool = false, fs_cap: float = 1.50) -> void:
 	lbl.set_meta("_base_fs", font_size)
+	lbl.set_meta("_fs_cap", fs_cap)
 	lbl.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	lbl.add_theme_font_size_override("font_size", scaled_fs(font_size, 1.50))
+	lbl.add_theme_font_size_override("font_size", scaled_fs(font_size, fs_cap))
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.05, 0.72))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)

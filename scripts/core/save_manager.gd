@@ -114,6 +114,7 @@ func default_data() -> Dictionary:
 		"auto_opened_count": 0,
 		"new_discoveries_count": 0,
 		"confirmations_count": 0,
+		"clue_events_count": 0,
 		"repeat_streak_cur": 0,
 		"repeat_streak_max": 0,
 		"shred_queue": 0,
@@ -528,7 +529,7 @@ func sanitize(raw: Dictionary) -> Dictionary:
 	# Story / vault / B3 / N1 invariants (S7 + B3 + N1)
 	out["protocol_stage"] = clampi(int(out.get("protocol_stage", 0)), 0, 3)
 	out["l_folder_reconciled"] = bool(out.get("l_folder_reconciled", false))
-	for ck in ["human_opened_count", "coop_opened_count", "new_discoveries_count", "confirmations_count", "repeat_streak_cur", "repeat_streak_max"]:
+	for ck in ["human_opened_count", "coop_opened_count", "new_discoveries_count", "confirmations_count", "clue_events_count", "repeat_streak_cur", "repeat_streak_max"]:
 		out[ck] = maxi(0, int(out.get(ck, 0)))
 	var clean_gt: Array = []
 	var raw_gt: Variant = out.get("pending_gold_tiers", [])

@@ -2,6 +2,7 @@ class_name EndingView
 extends Control
 
 signal closed
+signal deferred_closed
 signal prestiged
 
 const SCENE_A_PATH := "res://assets/art/ending_a_scene.png"
@@ -41,6 +42,12 @@ var _pres_confirm_box: HBoxContainer
 var _pres_confirm_lbl: Label
 var _btn_pres_cancel: Button
 var _btn_pres_yes: Button
+var _save_err_bar: PanelContainer
+var _save_err_lbl: Label
+var _btn_err_retry: Button
+var _btn_err_export: Button
+var _btn_err_defer: Button
+var _failed_action: String = "" # "a" | "b" | "prestige"
 
 var _epi_beats: Array = []
 var _epi_idx: int = 0
@@ -242,10 +249,7 @@ func _ready() -> void:
 	_btn_keep = Button.new()
 	_btn_keep.custom_minimum_size = Vector2(280, 48)
 	Palette.style_button(_btn_keep, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 13)
-	_btn_keep.pressed.connect(func():
-		visible = false
-		closed.emit()
-	)
+	_btn_keep.pressed.connect(close_post)
 	_post_box.add_child(_btn_keep)
 
 	_btn_pres = Button.new()
@@ -287,15 +291,94 @@ func _ready() -> void:
 	Palette.style_button(_btn_pres_yes, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
 	_btn_pres_yes.pressed.connect(func():
 		if GameState.trigger_prestige():
+			_failed_action = ""
+			_save_err_bar.visible = false
 			_pres_confirm_box.visible = false
 			visible = false
 			prestiged.emit()
 		else:
-			GameState.toast_posted.emit(Loc.t("set_save_failed"), Palette.RED_LT)
+			_failed_action = "prestige"
+			_refresh_save_err()
+			_save_err_bar.visible = true
+			_btn_err_retry.grab_focus()
 	)
 	_pres_confirm_box.add_child(_btn_pres_yes)
 
+	# RC7 Blocker 1: Inline write-failure recovery bar for Ending A/B & Prestige
+	_save_err_bar = PanelContainer.new()
+	_save_err_bar.position = Vector2(180, 608)
+	_save_err_bar.size = Vector2(920, 104)
+	_save_err_bar.visible = false
+	_save_err_bar.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.18, 0.05, 0.06, 0.96), Palette.RED_LT, 10, 6))
+	add_child(_save_err_bar)
+
+	var ev := VBoxContainer.new()
+	ev.add_theme_constant_override("separation", 6)
+	_save_err_bar.add_child(ev)
+
+	_save_err_lbl = Label.new()
+	_save_err_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_save_err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_save_err_lbl, Palette.RED_LT, 12, false, 1.20)
+	ev.add_child(_save_err_lbl)
+
+	var erow := HBoxContainer.new()
+	erow.alignment = BoxContainer.ALIGNMENT_CENTER
+	erow.add_theme_constant_override("separation", 12)
+	ev.add_child(erow)
+
+	_btn_err_retry = Button.new()
+	_btn_err_retry.custom_minimum_size = Vector2(200, 36)
+	Palette.style_button(_btn_err_retry, Palette.MAT, Palette.GOLD, Palette.WHITE, 12, true, 1.20)
+	_btn_err_retry.pressed.connect(func():
+		if _failed_action == "prestige":
+			if GameState.trigger_prestige():
+				_failed_action = ""
+				_save_err_bar.visible = false
+				_pres_confirm_box.visible = false
+				visible = false
+				prestiged.emit()
+		elif _failed_action in ["a", "b"]:
+			_pick(_failed_action)
+	)
+	erow.add_child(_btn_err_retry)
+
+	_btn_err_export = Button.new()
+	_btn_err_export.custom_minimum_size = Vector2(220, 36)
+	Palette.style_button(_btn_err_export, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 12, true, 1.20)
+	_btn_err_export.pressed.connect(func(): GameState.export_current_json_now())
+	erow.add_child(_btn_err_export)
+
+	_btn_err_defer = Button.new()
+	_btn_err_defer.custom_minimum_size = Vector2(230, 36)
+	Palette.style_button(_btn_err_defer, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 12, true, 1.20)
+	_btn_err_defer.pressed.connect(defer_close)
+	erow.add_child(_btn_err_defer)
+
 	GameState.lang_changed.connect(_on_lang_changed)
+
+func _refresh_save_err() -> void:
+	if _save_err_bar == null:
+		return
+	_save_err_lbl.text = Loc.t("save_modal_err_msg")
+	_btn_err_retry.text = Loc.t("save_modal_retry")
+	_btn_err_export.text = Loc.t("save_modal_export")
+	_btn_err_defer.text = Loc.t("save_modal_defer")
+
+func has_save_error() -> bool:
+	return _save_err_bar != null and _save_err_bar.visible
+
+func defer_close() -> void:
+	_save_err_bar.visible = false
+	_failed_action = ""
+	visible = false
+	deferred_closed.emit()
+
+func close_post() -> void:
+	_save_err_bar.visible = false
+	_failed_action = ""
+	visible = false
+	closed.emit()
 
 func _process(delta: float) -> void:
 	if not visible or not _scene_art.visible:
@@ -362,6 +445,9 @@ func _on_lang_changed() -> void:
 			_render_pres_confirm()
 			_pres_confirm_box.visible = true
 
+	if _save_err_bar != null and _save_err_bar.visible:
+		_refresh_save_err()
+
 func _render_pres_confirm() -> void:
 	var cur_mult: float = GameState.get_prestige_mult()
 	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
@@ -387,6 +473,8 @@ func _render_choice() -> void:
 	_update_summary()
 
 func open_ending() -> void:
+	_save_err_bar.visible = false
+	_failed_action = ""
 	var already_chosen: String = String(GameState.data.get("cycle_ending_chosen", ""))
 	if already_chosen in ["a", "b"]:
 		_epi_ending = already_chosen
@@ -434,7 +522,14 @@ func can_close_post() -> bool:
 
 func _pick(ending_id: String) -> void:
 	if not GameState.choose_ending(ending_id):
+		if String(GameState.data.get("cycle_ending_chosen", "")) == "":
+			_failed_action = ending_id
+			_refresh_save_err()
+			_save_err_bar.visible = true
+			_btn_err_retry.grab_focus()
 		return
+	_failed_action = ""
+	_save_err_bar.visible = false
 	_epi_ending = ending_id
 	_epi_idx = 0
 	_mode = "epilogue"

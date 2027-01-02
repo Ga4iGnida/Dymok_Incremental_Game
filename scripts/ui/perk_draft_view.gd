@@ -2,10 +2,17 @@ class_name PerkDraftView
 extends Control
 
 signal picked
+signal deferred_closed
 
 var _header: Label
 var _sub: Label
 var _cards_row: HBoxContainer
+var _save_err_bar: PanelContainer
+var _save_err_lbl: Label
+var _btn_err_retry: Button
+var _btn_err_export: Button
+var _btn_err_defer: Button
+var _failed_perk_id: String = ""
 var _mode: String = "none" # "none" | "choice" | "receipt" | "fallback"
 var _last_choices: Array = []
 var _last_fail_info: Dictionary = {}
@@ -41,7 +48,77 @@ func _ready() -> void:
 	_cards_row.add_theme_constant_override("separation", 28)
 	add_child(_cards_row)
 
+	# RC7 Blocker 1: Inline write-failure recovery bar (Retry / Export JSON / Exit to Desk)
+	_save_err_bar = PanelContainer.new()
+	_save_err_bar.position = Vector2(160, 548)
+	_save_err_bar.size = Vector2(960, 118)
+	_save_err_bar.visible = false
+	_save_err_bar.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.18, 0.05, 0.06, 0.96), Palette.RED_LT, 12, 6))
+	add_child(_save_err_bar)
+
+	var ev := VBoxContainer.new()
+	ev.add_theme_constant_override("separation", 8)
+	_save_err_bar.add_child(ev)
+
+	_save_err_lbl = Label.new()
+	_save_err_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_save_err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_save_err_lbl, Palette.RED_LT, 13, false, 1.25)
+	ev.add_child(_save_err_lbl)
+
+	var erow := HBoxContainer.new()
+	erow.alignment = BoxContainer.ALIGNMENT_CENTER
+	erow.add_theme_constant_override("separation", 14)
+	ev.add_child(erow)
+
+	_btn_err_retry = Button.new()
+	_btn_err_retry.custom_minimum_size = Vector2(210, 38)
+	Palette.style_button(_btn_err_retry, Palette.MAT, Palette.GOLD, Palette.WHITE, 12, true, 1.20)
+	_btn_err_retry.pressed.connect(func():
+		if _failed_perk_id != "" and GameState.pick_perk(_failed_perk_id):
+			_failed_perk_id = ""
+			_save_err_bar.visible = false
+			visible = false
+			_mode = "none"
+			_clear_cards()
+			picked.emit()
+		else:
+			_refresh_save_err()
+	)
+	erow.add_child(_btn_err_retry)
+
+	_btn_err_export = Button.new()
+	_btn_err_export.custom_minimum_size = Vector2(230, 38)
+	Palette.style_button(_btn_err_export, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 12, true, 1.20)
+	_btn_err_export.pressed.connect(func(): GameState.export_current_json_now())
+	erow.add_child(_btn_err_export)
+
+	_btn_err_defer = Button.new()
+	_btn_err_defer.custom_minimum_size = Vector2(240, 38)
+	Palette.style_button(_btn_err_defer, Palette.CONCRETE, Palette.STEEL_LT, Palette.WHITE, 12, true, 1.20)
+	_btn_err_defer.pressed.connect(defer_close)
+	erow.add_child(_btn_err_defer)
+
 	GameState.lang_changed.connect(_on_lang_changed)
+
+func _refresh_save_err() -> void:
+	if _save_err_bar == null:
+		return
+	_save_err_lbl.text = Loc.t("save_modal_err_msg")
+	_btn_err_retry.text = Loc.t("save_modal_retry")
+	_btn_err_export.text = Loc.t("save_modal_export")
+	_btn_err_defer.text = Loc.t("save_modal_defer")
+
+func has_save_error() -> bool:
+	return _save_err_bar != null and _save_err_bar.visible
+
+func defer_close() -> void:
+	_save_err_bar.visible = false
+	_failed_perk_id = ""
+	visible = false
+	_mode = "none"
+	_clear_cards()
+	deferred_closed.emit()
 
 func _clear_cards() -> void:
 	_action_btns.clear()
@@ -73,14 +150,22 @@ func pick_by_index(idx: int) -> bool:
 func _on_lang_changed() -> void:
 	if not visible:
 		return
+	var had_err: bool = _save_err_bar != null and _save_err_bar.visible
+	var prev_failed: String = _failed_perk_id
 	if _mode == "choice":
 		show_choices(_last_choices)
 	elif _mode == "receipt":
 		show_failure_receipt(_last_fail_info)
 	elif _mode == "fallback":
 		show_choices([])
+	if had_err:
+		_failed_perk_id = prev_failed
+		_refresh_save_err()
+		_save_err_bar.visible = true
 
 func show_failure_receipt(info: Dictionary) -> void:
+	_save_err_bar.visible = false
+	_failed_perk_id = ""
 	_last_fail_info = info.duplicate(true)
 	_mode = "receipt"
 	_clear_cards()
@@ -119,6 +204,8 @@ func show_failure_receipt(info: Dictionary) -> void:
 	btn.grab_focus()
 
 func show_choices(choices: Array) -> void:
+	_save_err_bar.visible = false
+	_failed_perk_id = ""
 	_last_choices = choices.duplicate(true)
 	_clear_cards()
 	if choices.is_empty():
@@ -172,10 +259,17 @@ func show_choices(choices: Array) -> void:
 		var pid: String = String(p.get("id", ""))
 		btn.pressed.connect(func():
 			if GameState.pick_perk(pid):
+				_failed_perk_id = ""
+				_save_err_bar.visible = false
 				visible = false
 				_mode = "none"
 				_clear_cards()
 				picked.emit()
+			else:
+				_failed_perk_id = pid
+				_refresh_save_err()
+				_save_err_bar.visible = true
+				_btn_err_retry.grab_focus()
 		)
 		v.add_child(btn)
 		_action_btns.append(btn)

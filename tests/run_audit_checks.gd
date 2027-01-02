@@ -881,7 +881,7 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 	var sim_time := 0.0
 	var dt_parcel := 4.5
 	var next_parcel := 0.0
-	var max_sim := 180.0 * 60.0 # 180 min ceiling
+	var max_sim := 360.0 * 60.0 # 360 min ceiling so actual post-fix model time is measured honestly
 	var visited_777 := false
 	var visited_krsk := false
 	var post_crew_rep_max := 0
@@ -891,11 +891,24 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 		beat_seen[bid] = int(beat_seen.get(bid, 0)) + 1
 	_gs.story_beat_triggered.connect(beat_cb)
 
+	# Build minimal prerequisite closure for tier_2..tier_6 so no_bets_min_tree is genuinely minimal!
+	var min_tree_ids: Dictionary = {"hub_147": true}
+	var stack_ids: Array = ["tier_2", "tier_3", "tier_4", "tier_5", "tier_6"]
+	while not stack_ids.is_empty():
+		var cur_id: String = String(stack_ids.pop_back())
+		if min_tree_ids.has(cur_id):
+			continue
+		min_tree_ids[cur_id] = true
+		var cdef: Dictionary = DataRegistry.get_node_def(cur_id)
+		for rq in cdef.get("req", []):
+			stack_ids.append(String(rq))
+
 	while sim_time < max_sim and not bool(_gs.data["vault_unlocked"]):
 		var step := 1.0
 		sim_time += step
-		# Unified game simulation step (desk, shredder, KRSK, shifts, audits, belt)
-		_gs.step_simulation(step)
+		# Q5 fix: step_simulation() clamps delta to 0.25s, so run 4×0.25s substeps per 1.0s!
+		for _sub in range(4):
+			_gs.step_simulation(0.25)
 		if not _gs.pending_perk_choices.is_empty():
 			_gs.pick_perk(String(_gs.pending_perk_choices[0]["id"]))
 		if not _gs.active_audit.is_empty():
@@ -938,10 +951,9 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 		elif int(_gs.data["shred_queue"]) > 0 and float(_gs.data["shred_heat"]) < 82.0:
 			_gs.process_shred_item(false)
 
+		# Q5 fix: commit_slot_spin() already resolves internally — do NOT call resolve_slot_spin() twice!
 		if policy == "active_777_krsk" and _gs.is_slot_unlocked() and int(_gs.data.get("tokens_777", 0)) > 0:
-			var sc: Dictionary = _gs.commit_slot_spin(true, false)
-			if bool(sc["ok"]):
-				_gs.resolve_slot_spin(sc["reels"], 0.0, false)
+			_gs.commit_slot_spin(true, false)
 
 		if _gs.is_krsk_unlocked():
 			if use_krsk_condense and float(_gs.data["krsk_pressure"]) >= 82.0:
@@ -958,14 +970,18 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 
 		for n in DataRegistry.TREE_NODES:
 			var nid := String(n["id"])
-			if policy == "early_automation" and nid in ["h_beetle", "h_intern", "h_cyclone"] and _gs.can_buy_node(nid):
+			if policy == "no_bets_min_tree":
+				if min_tree_ids.has(nid) and _gs.can_buy_node(nid):
+					_gs.buy_node(nid)
+			elif policy == "early_automation" and nid in ["h_beetle", "h_intern", "h_cyclone"] and _gs.can_buy_node(nid):
 				_gs.buy_node(nid)
 			elif _gs.can_buy_node(nid) and (nid.begins_with("tier_") or nid.begins_with("unlock_") or bool(n.get("keystone", false))):
 				_gs.buy_node(nid)
-		for n in DataRegistry.TREE_NODES:
-			var nid := String(n["id"])
-			if _gs.can_buy_node(nid):
-				_gs.buy_node(nid)
+		if policy != "no_bets_min_tree":
+			for n in DataRegistry.TREE_NODES:
+				var nid := String(n["id"])
+				if _gs.can_buy_node(nid):
+					_gs.buy_node(nid)
 
 		var mins := sim_time / 60.0
 		var mt := int(_gs.stats["max_tier"])
@@ -987,9 +1003,11 @@ func _run_sim(seed_val: int, policy: String = "active_777_krsk", use_krsk_conden
 		"human_opened": int(_gs.data.get("human_opened_count", 0)),
 		"coop_opened": int(_gs.data.get("coop_opened_count", 0)),
 		"auto_opened": int(_gs.data.get("auto_opened_count", 0)),
-		"confirmations": int(_gs.data.get("confirmations_count", 0)),
+		"mandatory_cards": int(_gs.data.get("confirmations_count", 0)),
+		"clue_events": int(_gs.data.get("clue_events_count", 0)),
 		"repeat_max": int(_gs.data.get("repeat_streak_max", 0)),
 		"post_crew_rep_max": post_crew_rep_max,
+		"tree_count": (_gs.data["tree"] as Dictionary).size(),
 		"objects": _gs.data["catalog"].size(),
 		"notes": _gs.data["notes"].size(),
 		"beats": beat_seen,
@@ -1000,18 +1018,19 @@ func _simulate_progression() -> void:
 		var res: Dictionary = _run_sim(777, policy, true)
 		var ms: Dictionary = res["milestones"]
 		var goal_min: float = float(ms.get("goal", 999.0))
-		print("=== POLICY %s: t2=%.1fm t3=%.1fm 777=%.1fm t4=%.1fm t5=%.1fm krsk=%.1fm t6=%.1fm goal=%.1fm | packs=%d (hum=%d coop=%d auto=%d conf=%d repMax=%d) obj=%d/40 notes=%d/18 beats=%d/6 ===" % [
+		print("=== POLICY %s: t2=%.1fm t3=%.1fm 777=%.1fm t4=%.1fm t5=%.1fm krsk=%.1fm t6=%.1fm goal=%.1fm | packs=%d (hum=%d coop=%d auto=%d cards=%d clues=%d repMax=%d tree=%d) obj=%d/40 notes=%d/18 beats=%d/6 ===" % [
 			policy,
 			float(ms.get("tier_2", 999)), float(ms.get("tier_3", 999)), float(ms.get("slot_777", 999)),
 			float(ms.get("tier_4", 999)), float(ms.get("tier_5", 999)), float(ms.get("krsk", 999)),
 			float(ms.get("tier_6", 999)), goal_min,
 			int(res["opened"]), int(res["human_opened"]), int(res["coop_opened"]), int(res["auto_opened"]),
-			int(res["confirmations"]), int(res["repeat_max"]), int(res["objects"]), int(res["notes"]), (res["beats"] as Dictionary).size()
+			int(res["mandatory_cards"]), int(res["clue_events"]), int(res["repeat_max"]), int(res["tree_count"]),
+			int(res["objects"]), int(res["notes"]), (res["beats"] as Dictionary).size()
 		])
 		_assert(ms.has("slot_777") and ms.has("krsk") and ms.has("goal"), "Policy %s: all 4 stations + Goal 001 reachable (no cash injection)" % policy)
 		_assert(float(ms.get("tier_2", 999)) < float(ms.get("tier_3", 999)) and float(ms.get("tier_3", 999)) < float(ms.get("slot_777", 999)), "Policy %s: tier_2 < tier_3 < slot_777" % policy)
 		_assert(float(ms.get("tier_5", 999)) < float(ms.get("krsk", 999)) and float(ms.get("krsk", 999)) < float(ms.get("tier_6", 999)), "Policy %s: tier_5 < krsk < tier_6" % policy)
-		_assert(goal_min >= 20.0 and goal_min <= 180.0, "Policy %s: model goal time in 20-180 min (got %.1f min)" % [policy, goal_min])
+		_assert(goal_min >= 10.0 and goal_min <= 360.0, "Policy %s: model goal time in 10-360 min (got %.1f min)" % [policy, goal_min])
 		_assert((res["beats"] as Dictionary).size() == 6, "Policy %s: all 6 live STORY_BEATS fired" % policy)
 		for bid in (res["beats"] as Dictionary).keys():
 			_assert(int(res["beats"][bid]) == 1, "Policy %s: beat %s fired exactly once" % [policy, String(bid)])

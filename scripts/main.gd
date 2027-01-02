@@ -49,6 +49,7 @@ var _shake: float = 0.0
 var _cur_tab: String = "desk"
 var _return_to_pause: bool = false
 var _settings_from_title: bool = false
+var _perk_draft_deferred: bool = false
 var _rng := RandomNumberGenerator.new()
 
 func _fit_full(c: Control) -> void:
@@ -71,6 +72,10 @@ func _ready() -> void:
 	)
 	_desk.request_open_tree.connect(_open_tree_node)
 	_desk.request_open_krsk.connect(func(): _switch_tab("krsk"))
+	_desk.request_open_pending_perk.connect(func():
+		_perk_draft_deferred = false
+		_sync_pending_perk_modal()
+	)
 	_stage.add_child(_desk)
 	_fit_full(_desk)
 
@@ -152,9 +157,15 @@ func _ready() -> void:
 	_perk_draft = PerkDraftView.new()
 	_perk_draft.visible = false
 	_perk_draft.picked.connect(func():
+		_perk_draft_deferred = false
 		_recompute_pause_reasons()
 		if _desk.is_result_open():
 			_desk._result_next_btn.grab_focus()
+	)
+	_perk_draft.deferred_closed.connect(func():
+		_perk_draft_deferred = true
+		_recompute_pause_reasons()
+		_desk._refresh()
 	)
 	add_child(_perk_draft)
 	_fit_full(_perk_draft)
@@ -163,7 +174,11 @@ func _ready() -> void:
 	_ending.visible = false
 	_ending.closed.connect(func():
 		_recompute_pause_reasons()
-		AudioSynth.set_scene_audio("climax" if bool(GameState.data.get("vault_unlocked", false)) else _cur_tab)
+		_restore_scene_audio_after_ending()
+	)
+	_ending.deferred_closed.connect(func():
+		_recompute_pause_reasons()
+		_restore_scene_audio_after_ending()
 	)
 	_ending.prestiged.connect(func():
 		_recompute_pause_reasons()
@@ -195,6 +210,7 @@ func _ready() -> void:
 			_show_toast(Loc.t("save_warn_banner"), Palette.RED_LT)
 	)
 	GameState.audit_finished.connect(func(survived: bool, choices: Array):
+		_perk_draft_deferred = false
 		if survived:
 			_perk_draft.show_choices(choices)
 		else:
@@ -214,6 +230,7 @@ func _ready() -> void:
 	GameState.run_replaced.connect(func():
 		_pause_layer.visible = false
 		_perk_draft.visible = false
+		_perk_draft_deferred = false
 		_ending.visible = false
 		_return_to_pause = false
 		_refresh_title()
@@ -557,10 +574,17 @@ func _show_recovery(_info: Dictionary) -> void:
 	if _rec_btn_bak != null:
 		_rec_btn_bak.grab_focus()
 
+func _restore_scene_audio_after_ending() -> void:
+	var climax_active: bool = bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == ""
+	AudioSynth.set_scene_audio("climax" if climax_active else _cur_tab)
+
 func _recompute_pause_reasons() -> void:
-	if _desk != null and _desk.is_result_open() and GameState.in_game:
+	if _desk != null and _desk.is_result_open() and _cur_tab == "desk" and GameState.in_game:
+		GameState.combo_paused = true
 		GameState.push_pause_reason("reading")
 	else:
+		if _desk != null and _desk.is_result_open():
+			GameState.combo_paused = false
 		GameState.pop_pause_reason("reading")
 	var modal_up: bool = (_perk_draft != null and _perk_draft.visible) \
 		or (_ending != null and _ending.visible) \
@@ -576,6 +600,8 @@ func _recompute_pause_reasons() -> void:
 		GameState.pop_pause_reason("menu_tab")
 
 func _sync_pending_perk_modal() -> void:
+	if _perk_draft_deferred:
+		return
 	if not GameState.in_game or _title_layer.visible or _recovery_layer.visible or _settings.visible or _ending.visible:
 		return
 	if not GameState.pending_perk_choices.is_empty() and not _perk_draft.visible:
@@ -650,7 +676,8 @@ func _switch_tab(tab_id: String) -> void:
 	else:
 		GameState.push_pause_reason("menu_tab")
 	if tab_id in ["desk", "777", "krsk"]:
-		AudioSynth.set_scene_audio("climax" if (tab_id == "desk" and bool(GameState.data.get("vault_unlocked", false))) else tab_id)
+		var climax_active: bool = tab_id == "desk" and bool(GameState.data.get("vault_unlocked", false)) and String(GameState.data.get("ending_seen", "")) == ""
+		AudioSynth.set_scene_audio("climax" if climax_active else tab_id)
 	GameState.notify_station_visited(tab_id)
 	_hud.set_active_tab(tab_id)
 	var views: Dictionary = {
@@ -675,6 +702,11 @@ func _switch_tab(tab_id: String) -> void:
 			v.queue_redraw()
 		else:
 			v.visible = false
+	_recompute_pause_reasons()
+	if tab_id != "settings" and not _pause_layer.visible:
+		_sync_pending_perk_modal()
+	if tab_id == "desk" and _desk.is_result_open() and not _perk_draft.visible and not _pause_layer.visible:
+		_desk._result_next_btn.grab_focus()
 	AudioSynth.play("tab", 1.0, -10.0)
 
 func _show_toast(text: String, col: Color) -> void:
@@ -763,20 +795,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameState.set_paused(false)
 		return
 	if _perk_draft.visible:
-		if _perk_draft.is_dismissible() and (k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE or k == KEY_ESCAPE):
+		if _perk_draft.has_save_error() and k == KEY_ESCAPE:
+			_perk_draft.defer_close()
+		elif _perk_draft.is_dismissible() and (k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE or k == KEY_ESCAPE):
 			_perk_draft.dismiss()
 		elif k == KEY_1 or k == KEY_2 or k == KEY_3:
 			_perk_draft.pick_by_index(k - KEY_1)
 		return
 	if _ending.visible:
-		if _ending._epi_box.visible:
+		if _ending.has_save_error() and k == KEY_ESCAPE:
+			_ending.defer_close()
+		elif _ending._epi_box.visible:
 			if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
 				_ending.advance_epilogue()
 			elif k == KEY_ESCAPE:
 				_ending.skip_epilogue()
 		elif k == KEY_ESCAPE and _ending.can_close_post():
-			_ending.visible = false
-			_recompute_pause_reasons()
+			_ending.close_post()
 		return
 	# First-discovery Result Card absorbs Enter/Space & allows P/Esc pause cleanly (U1/U4)
 	if _cur_tab == "desk" and _desk.is_result_open():

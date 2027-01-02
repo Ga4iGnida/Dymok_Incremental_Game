@@ -213,6 +213,37 @@ func handle_key(keycode: int) -> bool:
 		return true
 	return false
 
+func _update_live_readouts() -> void:
+	if not GameState.is_krsk_unlocked():
+		return
+	var p: float = float(GameState.data["krsk_pressure"])
+	var prev: Dictionary = GameState.get_krsk_condense_preview()
+	_rate_lbl.text = Loc.tf("krsk_mist_rate", [GameState.get_krsk_mist_rate()])
+	if bool(prev["in_danger"]):
+		_pres_lbl.text = Loc.t("krsk_danger_zone")
+		_pres_lbl.add_theme_color_override("font_color", Palette.RED_LT)
+	elif bool(prev["in_redline"]):
+		_pres_lbl.text = Loc.tf("krsk_overdrive_lbl", [int(p)])
+		_pres_lbl.add_theme_color_override("font_color", Palette.AMBER)
+	else:
+		_pres_lbl.text = "%s: %d%%" % [Loc.t("krsk_pressure"), int(p)]
+		_pres_lbl.add_theme_color_override("font_color", Palette.CYAN)
+	if not bool(prev["can_condense"]):
+		_btn_condense.text = Loc.tf("krsk_need_more", [int(prev["need_more"])])
+		_btn_condense.disabled = true
+	else:
+		_btn_condense.disabled = false
+		if bool(prev["in_redline"]):
+			_btn_condense.text = Loc.tf("krsk_surge_key", [Palette.fmt_num(float(prev["est_mist"]))])
+			if _last_condense_style != "surge":
+				_last_condense_style = "surge"
+				Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
+		else:
+			_btn_condense.text = Loc.tf("krsk_condense_key", [Palette.fmt_num(float(prev["est_mist"]))])
+			if _last_condense_style != "normal":
+				_last_condense_style = "normal"
+				Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -230,34 +261,7 @@ func _process(delta: float) -> void:
 		if float(b["y"]) < 236.0:
 			b["y"] = 436.0
 			b["x"] = _rng.randf_range(0.0, 190.0)
-	if GameState.is_krsk_unlocked():
-		var p: float = float(GameState.data["krsk_pressure"])
-		var prev: Dictionary = GameState.get_krsk_condense_preview()
-		_rate_lbl.text = Loc.tf("krsk_mist_rate", [GameState.get_krsk_mist_rate()])
-		if bool(prev["in_danger"]):
-			_pres_lbl.text = Loc.t("krsk_danger_zone")
-			_pres_lbl.add_theme_color_override("font_color", Palette.RED_LT)
-		elif bool(prev["in_redline"]):
-			_pres_lbl.text = Loc.tf("krsk_overdrive_lbl", [int(p)])
-			_pres_lbl.add_theme_color_override("font_color", Palette.AMBER)
-		else:
-			_pres_lbl.text = "%s: %d%%" % [Loc.t("krsk_pressure"), int(p)]
-			_pres_lbl.add_theme_color_override("font_color", Palette.CYAN)
-		if not bool(prev["can_condense"]):
-			_btn_condense.text = Loc.tf("krsk_need_more", [int(prev["need_more"])])
-			_btn_condense.disabled = true
-		else:
-			_btn_condense.disabled = false
-			if bool(prev["in_redline"]):
-				_btn_condense.text = Loc.tf("krsk_surge_key", [Palette.fmt_num(float(prev["est_mist"]))])
-				if _last_condense_style != "surge":
-					_last_condense_style = "surge"
-					Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
-			else:
-				_btn_condense.text = Loc.tf("krsk_condense_key", [Palette.fmt_num(float(prev["est_mist"]))])
-				if _last_condense_style != "normal":
-					_last_condense_style = "normal"
-					Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
+	_update_live_readouts()
 	queue_redraw()
 
 func _refresh() -> void:
@@ -304,6 +308,7 @@ func _refresh() -> void:
 		_btn_valve.disabled = float(GameState.data["ash"]) < c2
 		_btn_sync.text = Loc.tf("krsk_upg_link", [int(GameState.data["krsk_sync_lv"]), Palette.fmt_num(c3)])
 		_btn_sync.disabled = float(GameState.data["mist"]) < c3
+		_update_live_readouts()
 
 func _draw() -> void:
 	var w: float = maxf(1280.0, size.x)

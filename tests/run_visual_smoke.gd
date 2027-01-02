@@ -415,6 +415,9 @@ func _run() -> void:
 	_gs.toggle_lang()
 	await _tab("tree", "12c-tree-1280-scale150-ru")
 	# Q6/Q9: Overloaded desk + smoke audit + 150% text scale in RU & EN at 1280x720 + 120-frame full-scene profile!
+	# RC7 Q9 fix: dismiss any open discovery card FIRST so overload profiling runs on an ACTIVE unpaused shift!
+	if _scene._desk.is_result_open():
+		_scene._desk.dismiss_result_if_open()
 	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 25.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
 	_gs.audit_started.emit(_gs.active_audit)
 	_gs.set_ui_scale(1.50)
@@ -423,7 +426,38 @@ func _run() -> void:
 	_gs.toggle_lang()
 	await _capture_verified("31b-heavy-150-en-1280", "en", "desk", 1.50)
 	_gs.toggle_lang()
+	# RC7 Blocker 4: Verify _fan_btn NEVER overlaps _result_panel at 150% RU & EN 1280x720
+	_require(_scene._desk._fan_btn.get_global_rect().end.x < _scene._desk._result_panel.get_global_rect().position.x, "Blocker4 _fan_btn clears _result_panel at 150%% (fan.end=%.1f vs panel.x=%.1f)" % [_scene._desk._fan_btn.get_global_rect().end.x, _scene._desk._result_panel.get_global_rect().position.x])
+	# RC7 Blocker 4: Verify ALL 12 HUD combinations (ru/en x 1.0/1.25/1.5 x CCTV off/on) keep Mute & Pause inside 1280px!
+	for _lg in ["ru", "en"]:
+		if Loc.lang != _lg:
+			_gs.toggle_lang()
+		for _sc in [1.0, 1.25, 1.5]:
+			_gs.set_ui_scale(_sc)
+			for _cctv in [false, true]:
+				if _cctv:
+					_gs.active_audit = {"id": "curator_eye", "name_ru": "КАМЕРА НАД КАССОЙ", "name_en": "OFFICE CCTV", "left": 25.0, "dur": 30.0, "curator_open": true, "curator_cd": 6.0, "fines": 0, "ok_actions": 0, "clip_pulled": false}
+				else:
+					_gs.active_audit = {}
+				_scene._hud._process(0.05)
+				_scene._hud._refresh()
+				await process_frame
+				await process_frame
+				var _m_end: float = _scene._hud._btn_mute.get_global_rect().end.x
+				var _p_end: float = _scene._hud._btn_pause.get_global_rect().end.x
+				_require(_m_end <= 1280.0 and _p_end <= 1280.0, "Blocker4 HUD %s %.2f cctv=%s mute.end=%.1f pause.end=%.1f <= 1280" % [_lg, _sc, str(_cctv), _m_end, _p_end])
+				if _sc == 1.5 and _cctv:
+					await _capture("31c-hud-cctv-150-ru-1280" if _lg == "ru" else "31d-hud-cctv-150-en-1280")
+					await _click_control(_scene._hud._btn_pause)
+					_require(_scene._pause_layer.visible and _gs.paused, "Blocker4 real click opens Pause at 150%% %s with CCTV" % _lg)
+					await _click_control(_scene._pause_resume)
+					_require(not _scene._pause_layer.visible and not _gs.paused, "Blocker4 Resume closes Pause at 150%% %s" % _lg)
+	if Loc.lang != "ru":
+		_gs.toggle_lang()
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 25.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_gs.audit_started.emit(_gs.active_audit)
 	_gs.set_ui_scale(1.0)
+	_require(not _gs.is_paused(), "Q9 active shift must be unpaused before 120-frame profile")
 	var frame_us: Array[int] = []
 	for _fi in range(120):
 		var ft0: int = Time.get_ticks_usec()
@@ -641,7 +675,130 @@ func _run() -> void:
 	_require("Ревизия+1" in _scene._title_meta.text and "НОВАЯ РЕВИЗИЯ+" in _scene._title_btn.text, "U12 Fresh Audit+ recognized on Title before parcel #1")
 	await _capture("01c-title-audit-plus-ru")
 
-	# --- Q2 ROUTE 1: KEYBOARD-ONLY E2E (Title -> Desk -> Tree -> Catalog -> Pause -> Shift 2 + Incident + Perk) ---
+	print("PASS Q9 ACTIVE-SHIFT PROFILE (unpaused)")
+
+	# --- RC7 ACCEPTANCE: Blocker 1 (Desktop Fault Recovery), Blocker 2 (All 4 Settings Exits), Blocker 3 (Hidden Card + 777/KRSK), Z4 (Esc vs Stay Audio) ---
+	var _sm: Node = root.get_node("SaveManager")
+	var _au: Node = root.get_node("AudioSynth")
+	_gs.wipe_all()
+	_gs.data["muted"] = true
+	_gs.data["lifetime_tugriki"] = 50000000.0
+	for _tn_b in DataRegistry.TREE_NODES:
+		var _tid_b: String = String(_tn_b["id"])
+		if not (_tid_b in ["h_beetle", "h_intern", "h_cyclone"]):
+			_gs.data["tree"][_tid_b] = 1
+	_gs.data["tokens_777"] = 5
+	_gs.data["krsk_pressure"] = 60.0
+	_gs.data["vault_unlocked"] = true
+	_gs.data["protocol_stage"] = 3
+	_gs.data["cycle_ending_chosen"] = ""
+	_gs.data["ending_seen"] = ""
+	_gs.recalc_stats()
+	_scene._start_game()
+	await process_frame
+
+	# Blocker 3: Hidden discovery card pauses ONLY on Desk, NEVER freezes 777 or KRSK!
+	_scene._desk.mask.spawn_parcel(0)
+	_scratch_open_mask()
+	await process_frame
+	if _scene._desk.is_result_open():
+		_require(_gs.is_paused(), "Blocker3 open discovery card pauses while on Desk")
+		_scene._switch_tab("777")
+		await process_frame
+		_require(not _gs.is_paused(), "Blocker3 switching to 777 unpauses hidden reading card")
+		_scene._slot._on_spin_pressed(true)
+		var _sp_guard := 0
+		while _scene._slot._spinning and _sp_guard < 240:
+			await process_frame
+			_sp_guard += 1
+		_require(not _scene._slot._spinning, "Blocker3 777 spin completes while Desk card waits hidden")
+		_scene._switch_tab("krsk")
+		await process_frame
+		_require(not _gs.is_paused(), "Blocker3 switching to KRSK unpauses hidden reading card")
+		_require(_scene._krsk._rate_lbl.text != "" and _scene._krsk._pres_lbl.text != "" and _scene._krsk._btn_condense.text != "", "Blocker3 KRSK rate/pressure/condense labels ALWAYS populated")
+		_scene._switch_tab("desk")
+		await process_frame
+		_require(_scene._desk.is_result_open() and _gs.is_paused(), "Blocker3 returning to Desk preserves waiting card & resumes reading pause")
+		_scene._desk.dismiss_result_if_open()
+		await process_frame
+	print("PASS BLOCKER 3 (HIDDEN READING CARD + 777 + KRSK)")
+
+	# Blocker 1a: Persistent write refusal on PerkDraftView -> Error Bar -> Export -> Defer -> Reopen -> Retry ONCE!
+	_gs.pending_perk_choices = [DataRegistry.PERKS[0], DataRegistry.get_consumable_perk_def("c_tokens"), DataRegistry.get_consumable_perk_def("c_ash")]
+	_scene._perk_draft_deferred = false
+	_scene._sync_pending_perk_modal()
+	await process_frame
+	_sm.test_fail_stage = "storage_readonly"
+	_scene._perk_draft._action_btns[0].pressed.emit()
+	await process_frame
+	_require(_scene._perk_draft.visible and _scene._perk_draft.has_save_error() and (_gs.data["perks"] as Array).is_empty(), "Blocker1 PerkDraft shows inline error bar without granting perk on write refusal")
+	_scene._perk_draft._btn_err_export.pressed.emit()
+	await process_frame
+	_scene._perk_draft._btn_err_defer.pressed.emit()
+	await process_frame
+	_require(not _scene._perk_draft.visible and _scene._desk._pending_perk_btn.visible and _gs.pending_perk_choices.size() == 3, "Blocker1 Defer exits to Desk with CLAIM PERK button & pending choices intact")
+	_sm.test_fail_stage = ""
+	_scene._desk._pending_perk_btn.pressed.emit()
+	await process_frame
+	_require(_scene._perk_draft.visible and _scene._perk_draft._action_btns.size() == 3, "Blocker1 Reopening CLAIM PERK shows exact 3 options")
+	_scene._perk_draft._action_btns[0].pressed.emit()
+	await process_frame
+	_require(not _scene._perk_draft.visible and (_gs.data["perks"] as Array).size() == 1 and _gs.pending_perk_choices.is_empty(), "Blocker1 Retry after storage recovery grants perk ONCE")
+
+	# Blocker 1b: Persistent write refusal on EndingView -> Error Bar -> Export -> Defer -> Reopen -> Retry ONCE!
+	_scene._ending.open_ending()
+	await process_frame
+	_sm.test_fail_stage = "storage_readonly"
+	_scene._ending._btn_a.pressed.emit()
+	await process_frame
+	_require(_scene._ending.visible and _scene._ending.has_save_error() and String(_gs.data.get("cycle_ending_chosen", "")) == "", "Blocker1 EndingView shows inline error bar without locking ending on write refusal")
+	_scene._ending._btn_err_export.pressed.emit()
+	await process_frame
+	_scene._ending._btn_err_defer.pressed.emit()
+	await process_frame
+	_require(not _scene._ending.visible and bool(_gs.data["vault_unlocked"]) and String(_gs.data.get("cycle_ending_chosen", "")) == "", "Blocker1 Ending defer leaves vault unlocked for retry")
+	_sm.test_fail_stage = ""
+	_scene._ending.open_ending()
+	await process_frame
+	_scene._ending._btn_a.pressed.emit()
+	await process_frame
+	_require(String(_gs.data.get("cycle_ending_chosen", "")) == "a" and _gs.has_ending("a"), "Blocker1 Ending A commits ONCE after storage recovery")
+	_scene._ending.skip_epilogue()
+	await process_frame
+	# Z4: Unified Ending Exit via Esc AND via Stay restores "desk" audio (NOT "climax" or "end_a")!
+	_press_key(KEY_ESCAPE)
+	await process_frame
+	_require(not _scene._ending.visible and _au._cur_scene == "desk", "Z4 Esc from post-ending restores desk scene audio (got %s)" % _au._cur_scene)
+	_scene._ending.open_ending()
+	await process_frame
+	_scene._ending._btn_keep.pressed.emit()
+	await process_frame
+	_require(not _scene._ending.visible and _au._cur_scene == "desk", "Z4 Stay button from post-ending restores desk scene audio (got %s)" % _au._cur_scene)
+	print("PASS BLOCKER 1 (DESKTOP FAULT RECOVERY) + Z4 (UNIFIED ENDING EXIT)")
+
+	# Blocker 2: In-game import with pending_perk_choices resumes across ALL 4 Settings exits (Back, Esc, Digit1, HUD tab click)!
+	for _exit_mode in ["back", "esc", "digit1", "hud_click"]:
+		_gs.pending_perk_choices = []
+		_scene._switch_tab("settings")
+		await process_frame
+		var _imp_d: Dictionary = JSON.parse_string(_gs.export_save())
+		_imp_d["pending_perk_choices"] = ["p_nail", "c_tokens", "c_ash"]
+		_imp_d["perks"] = []
+		_require(_gs.import_save(JSON.stringify(_imp_d)), "Blocker2 in-game import (%s)" % _exit_mode)
+		await process_frame
+		match _exit_mode:
+			"back": _scene._handle_settings_back()
+			"esc": _press_key(KEY_ESCAPE)
+			"digit1": _press_key(KEY_1)
+			"hud_click": await _click_control(_scene._hud._tab_btns["desk"])
+		await process_frame
+		_require(_scene._perk_draft.visible and _scene._perk_draft._action_btns.size() == 3, "Blocker2 exit via %s shows pending 3-choice draft" % _exit_mode)
+		_scene._perk_draft._action_btns[1].pressed.emit()
+		await process_frame
+		_require(not _scene._perk_draft.visible and _gs.pending_perk_choices.is_empty(), "Blocker2 pick after %s clears draft" % _exit_mode)
+	print("PASS BLOCKER 2 (ALL 4 SETTINGS EXIT PATHS)")
+
+	# --- Q2 ROUTE 1: KEYBOARD-ONLY E2E (Title -> Real E-hold Scratch -> Tree -> Catalog -> Pause -> Shift 2 + Incident + Perk) ---
 	root.size = Vector2i(1280, 720)
 	_gs.wipe_all()
 	_gs.data["muted"] = true
@@ -653,50 +810,60 @@ func _run() -> void:
 	await process_frame
 	_press_key(KEY_ENTER)
 	await process_frame
-	_require(_gs.in_game and _scene._cur_tab == "desk", "Q2-KB Title Enter starts shift")
+	_require(_gs.in_game and _scene._cur_tab == "desk", "Q2-KB [REAL_INPUT] Title Enter starts shift")
+	# Real Input.parse_input_event KEY_E hold processed through Godot's real frame loop!
+	var _ev_e_down := InputEventKey.new()
+	_ev_e_down.keycode = KEY_E
+	_ev_e_down.physical_keycode = KEY_E
+	_ev_e_down.pressed = true
+	Input.parse_input_event(_ev_e_down)
 	var _kb_guard := 0
-	while int(_gs.data["opened_count"]) == 0 and _kb_guard < 160:
-		_scene._desk.mask._process(0.06)
-		_scene._desk.mask.keyboard_scratch_step(0.06)
+	while int(_gs.data["opened_count"]) == 0 and _kb_guard < 360:
+		await process_frame
 		_kb_guard += 1
+	var _ev_e_up := InputEventKey.new()
+	_ev_e_up.keycode = KEY_E
+	_ev_e_up.physical_keycode = KEY_E
+	_ev_e_up.pressed = false
+	Input.parse_input_event(_ev_e_up)
 	await process_frame
-	_require(int(_gs.data["opened_count"]) >= 1 and _scene._desk.is_result_open(), "Q2-KB E-step opens parcel #1 & shows card")
+	_require(int(_gs.data["opened_count"]) >= 1 and _scene._desk.is_result_open(), "Q2-KB [REAL_INPUT] held KEY_E opens parcel #1 & shows card (frames=%d)" % _kb_guard)
 	_press_key(KEY_ENTER)
 	await process_frame
-	_require(not _scene._desk.is_result_open(), "Q2-KB Enter closes discovery card")
-	_gs.add_tugriki(30.0)
+	_require(not _scene._desk.is_result_open(), "Q2-KB [REAL_INPUT] Enter closes discovery card")
+	_gs.add_tugriki(30.0) # [PREPARED_FIXTURE]
 	_press_key(KEY_4)
 	await process_frame
-	_require(_scene._cur_tab == "tree", "Q2-KB Digit4 opens Tree")
+	_require(_scene._cur_tab == "tree", "Q2-KB [REAL_INPUT] Digit4 opens Tree")
 	_scene._tree.focus_node("d_rad1")
 	_press_key(KEY_ENTER)
 	await process_frame
-	_require(int(_gs.data["tree"].get("d_rad1", 0)) >= 1, "Q2-KB Enter buys d_rad1")
+	_require(int(_gs.data["tree"].get("d_rad1", 0)) >= 1, "Q2-KB [REAL_INPUT] Enter buys d_rad1")
 	_press_key(KEY_5)
 	await process_frame
-	_require(_scene._cur_tab == "catalog", "Q2-KB Digit5 opens Catalog")
+	_require(_scene._cur_tab == "catalog", "Q2-KB [REAL_INPUT] Digit5 opens Catalog")
 	_press_key(KEY_1)
 	await process_frame
 	_press_key(KEY_P)
 	await process_frame
-	_require(_scene._pause_layer.visible and _gs.paused, "Q2-KB P pauses")
+	_require(_scene._pause_layer.visible and _gs.paused, "Q2-KB [REAL_INPUT] P pauses")
 	_press_key(KEY_P)
 	await process_frame
-	_require(not _scene._pause_layer.visible and not _gs.paused, "Q2-KB P resumes")
-	_gs.data["shift_time"] = DataRegistry.SHIFT_DURATION - 0.05
+	_require(not _scene._pause_layer.visible and not _gs.paused, "Q2-KB [REAL_INPUT] P resumes")
+	_gs.data["shift_time"] = DataRegistry.SHIFT_DURATION - 0.05 # [PREPARED_FIXTURE]
 	_gs.step_simulation(0.1)
-	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 5.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 5.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false} # [PREPARED_FIXTURE]
 	_press_key(KEY_F)
 	await process_frame
-	_require(int(_gs.active_audit.get("smoke_cleared", 0)) >= 1, "Q2-KB F clears smoke")
+	_require(int(_gs.active_audit.get("smoke_cleared", 0)) >= 1, "Q2-KB [REAL_INPUT] F clears smoke")
 	_gs.active_audit["left"] = 0.0
 	_gs._finish_audit()
 	await process_frame
-	_require(_scene._perk_draft.visible, "Q2-KB perk draft visible")
+	_require(_scene._perk_draft.visible, "Q2-KB [PREPARED_FIXTURE] perk draft visible")
 	_press_key(KEY_1)
 	await process_frame
-	_require(not _scene._perk_draft.visible and int(_gs.data["shift"]) >= 2 and (_gs.data["perks"] as Array).size() >= 1, "Q2-KB Digit1 picks perk on Shift 2")
-	print("PASS Q2 KEYBOARD-ONLY E2E")
+	_require(not _scene._perk_draft.visible and int(_gs.data["shift"]) >= 2 and (_gs.data["perks"] as Array).size() >= 1, "Q2-KB [REAL_INPUT] Digit1 picks perk on Shift 2")
+	print("PASS Q2 KEYBOARD-ONLY E2E (REAL_INPUT + marked PREPARED_FIXTURE steps)")
 
 	# --- Q2 ROUTE 2: MOUSE-ONLY E2E (Title -> Scratch -> Feed -> Tree -> Clip Jam -> Perk -> Ending A -> Prestige -> Ending B) ---
 	_gs.wipe_all()

@@ -4,6 +4,7 @@ extends Control
 signal request_ending
 signal request_open_tree(node_id: String)
 signal request_open_krsk
+signal request_open_pending_perk
 
 const ROOM_EARLY_PATH := "res://assets/art/desk_room_early.png"
 const ROOM_LATE_PATH := "res://assets/art/desk_room_late.png"
@@ -48,6 +49,7 @@ var _stamp_btn: Button
 var _crew_btn: Button
 var _protocol_btn: Button
 var _vault_btn: Button
+var _pending_perk_btn: Button
 var _loto_bar: HBoxContainer
 var _loto_cashout_btn: Button
 var _loto_risk_btn: Button
@@ -258,6 +260,7 @@ func _build_scene() -> void:
 	_mat_action_btn = Button.new()
 	_mat_action_btn.position = Vector2(36, 434)
 	_mat_action_btn.size = Vector2(280, 38)
+	_mat_action_btn.clip_text = true
 	_mat_action_btn.visible = false
 	Palette.style_button(_mat_action_btn, Palette.TOXIC_DK, Palette.GOLD, Palette.WHITE, 11, true)
 	_mat_action_btn.pressed.connect(func(): mask.trigger_material_action())
@@ -266,6 +269,7 @@ func _build_scene() -> void:
 	_fan_btn = Button.new()
 	_fan_btn.position = Vector2(36, 480)
 	_fan_btn.size = Vector2(280, 38)
+	_fan_btn.clip_text = true
 	_fan_btn.visible = false
 	Palette.style_button(_fan_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 11, true)
 	_fan_btn.pressed.connect(func():
@@ -279,10 +283,20 @@ func _build_scene() -> void:
 	_writeoff_btn = Button.new()
 	_writeoff_btn.position = Vector2(36, 480)
 	_writeoff_btn.size = Vector2(280, 36)
+	_writeoff_btn.clip_text = true
 	_writeoff_btn.visible = false
 	Palette.style_button(_writeoff_btn, Palette.CONCRETE, Palette.GOLD, Palette.PAPER_LT, 11)
 	_writeoff_btn.pressed.connect(func(): GameState.writeoff_gold_receipt())
 	add_child(_writeoff_btn)
+
+	_pending_perk_btn = Button.new()
+	_pending_perk_btn.position = Vector2(36, 526)
+	_pending_perk_btn.size = Vector2(280, 38)
+	_pending_perk_btn.clip_text = true
+	_pending_perk_btn.visible = false
+	Palette.style_button(_pending_perk_btn, Palette.RUST, Palette.GOLD, Palette.WHITE, 11, true)
+	_pending_perk_btn.pressed.connect(func(): request_open_pending_perk.emit())
+	add_child(_pending_perk_btn)
 
 	_hint_lbl = Label.new()
 	_hint_lbl.position = Vector2(310, 566)
@@ -356,6 +370,7 @@ func _build_scene() -> void:
 	_crew_btn = Button.new()
 	_crew_btn.position = Vector2(36, 336)
 	_crew_btn.size = Vector2(280, 34)
+	_crew_btn.clip_text = true
 	_crew_btn.visible = false
 	Palette.style_button(_crew_btn, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 11)
 	_crew_btn.pressed.connect(func(): GameState.toggle_helper_mode())
@@ -364,6 +379,7 @@ func _build_scene() -> void:
 	_protocol_btn = Button.new()
 	_protocol_btn.position = Vector2(36, 380)
 	_protocol_btn.size = Vector2(280, 42)
+	_protocol_btn.clip_text = true
 	_protocol_btn.visible = false
 	Palette.style_button(_protocol_btn, Palette.RUST, Palette.CYAN, Palette.WHITE, 11, true)
 	_protocol_btn.pressed.connect(func():
@@ -378,6 +394,7 @@ func _build_scene() -> void:
 	_vault_btn = Button.new()
 	_vault_btn.position = Vector2(36, 380)
 	_vault_btn.size = Vector2(280, 44)
+	_vault_btn.clip_text = true
 	_vault_btn.visible = false
 	Palette.style_button(_vault_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 12, true)
 	_vault_btn.pressed.connect(func(): request_ending.emit())
@@ -563,11 +580,12 @@ func _on_parcel_opened(res: Dictionary) -> void:
 	if show_card:
 		_last_result_data = res.duplicate(true)
 		_result_pending_new = true
-		GameState.combo_paused = true
-		GameState.push_pause_reason("reading")
 		_render_result_card()
 		_result_panel.visible = true
-		_result_next_btn.grab_focus()
+		if is_visible_in_tree():
+			GameState.combo_paused = true
+			GameState.push_pause_reason("reading")
+			_result_next_btn.grab_focus()
 	else:
 		_push_dup_receipt(obj, float(res["cash"]), float(res["ash"]))
 		_dup_next_timer = 0.35
@@ -917,6 +935,11 @@ func _refresh() -> void:
 		_protocol_btn.visible = false
 	_vault_btn.visible = vault_open
 	_vault_btn.text = Loc.t("desk_open_vault")
+	if _pending_perk_btn != null:
+		var pp_n: int = GameState.pending_perk_choices.size()
+		_pending_perk_btn.visible = (pp_n > 0)
+		if pp_n > 0:
+			_pending_perk_btn.text = Loc.tf("desk_pending_perk_btn", [pp_n])
 	var is_smoke: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "smoke_leak"
 	_fan_btn.visible = is_smoke
 	if is_smoke:
