@@ -344,7 +344,7 @@ const STRINGS := {
 	"dir_to_rad1": {"ru": "Первый апгрейд: «Широкий скребок» (%s / 25₮ %s).", "en": "First upgrade: 'Wide Scraper' (%s / 25₮ %s)."},
 	"dir_to_tier2_ex": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮ %s).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮ %s)."},
 	"cat_mark_all_read": {"ru": "ПРОЧИТАТЬ ВСЕ", "en": "MARK ALL READ"},
-	"cat_unread_dot": {"ru": "● ", "en": "● "},
+	"cat_unread_dot": {"ru": "• ", "en": "• "},
 
 	# Package 2: Material choices, crew modes, single-lever 777, KRSK gauge, honest incidents, N1 joint protocol
 	"slot_pull_lever": {"ru": "ДЁРНУТЬ РЫЧАГ (%s) [ENTER]", "en": "PULL LEVER (%s) [ENTER]"},

@@ -48,8 +48,8 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(96, 56)
-	panel.size = Vector2(1088, 650)
+	panel.position = Vector2(96, 62)
+	panel.size = Vector2(1088, 636)
 	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 18, 6))
 	add_child(panel)
 
@@ -205,7 +205,7 @@ func _ready() -> void:
 	mus_row.add_child(_amb_slider)
 
 	_json_box = TextEdit.new()
-	_json_box.custom_minimum_size = Vector2(0, 124)
+	_json_box.custom_minimum_size = Vector2(0, 148)
 	_json_box.placeholder_text = Loc.t("set_json_placeholder")
 	_json_box.add_theme_font_override("font", Palette.get_ui_font())
 	_json_box.add_theme_font_size_override("font_size", 13)
