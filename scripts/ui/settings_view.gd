@@ -48,8 +48,8 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(96, 62)
-	panel.size = Vector2(1088, 636)
+	panel.position = Vector2(160, 62)
+	panel.size = Vector2(960, 632)
 	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 18, 6))
 	add_child(panel)
 

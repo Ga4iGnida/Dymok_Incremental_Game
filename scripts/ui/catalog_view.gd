@@ -319,7 +319,7 @@ func _refresh() -> void:
 					v.add_child(body)
 					_notes_list.add_child(p)
 			if restore_btn != null:
-				restore_btn.call_deferred("grab_focus")
+				call_deferred("_focus_note_if_alive", restore_btn)
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 		_detail_meta.text = Loc.tf("cat_crates_summary", [
@@ -350,6 +350,10 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 		_detail_title.add_theme_color_override("font_color", Palette.STEEL_LT)
 		_detail_meta.text = "[%s]" % Loc.t("class_" + r)
 		_detail_desc.text = Loc.t("cat_unknown")
+
+func _focus_note_if_alive(btn: Button) -> void:
+	if btn != null and is_instance_valid(btn) and btn.is_inside_tree() and btn.is_visible_in_tree():
+		btn.grab_focus()
 
 func _exit_tree() -> void:
 	if _grid != null and not _grid.is_inside_tree():

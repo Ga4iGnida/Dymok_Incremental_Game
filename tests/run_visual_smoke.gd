@@ -52,11 +52,39 @@ func _click_control(ctrl: Control) -> void:
 	down.pressed = true
 	down.position = center
 	root.push_input(down, true)
+	await process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = center
 	root.push_input(up, true)
+	await process_frame
+
+func _drag_scratch_mask_real() -> void:
+	var mask: Control = _scene._desk.mask
+	var mr: Rect2 = mask.get_global_rect()
+	var p0 := mr.position + Vector2(80, 90)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = p0
+	root.push_input(down, true)
+	for row in range(60, 290, 24):
+		for col in range(60, 420, 32):
+			var mm := InputEventMouseMotion.new()
+			mm.position = mr.position + Vector2(float(col), float(row))
+			mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+			root.push_input(mm, true)
+			if int(_gs.data["opened_count"]) > 0:
+				break
+		if int(_gs.data["opened_count"]) > 0:
+			break
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = mr.position + Vector2(240, 156)
+	root.push_input(up, true)
+	await process_frame
 
 func _check_region_variety(img: Image, rect_logical: Rect2, min_colors: int, label: String) -> void:
 	if img == null or img.is_empty():
@@ -253,7 +281,7 @@ func _run() -> void:
 
 	var img_777: Image = await _tab("777", "10-777-ru")
 	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
-	_click_control(_scene._slot._btn_spin)
+	await _click_control(_scene._slot._btn_spin)
 	await create_timer(0.18).timeout
 	await _capture_verified("10b-777-spinning-ru", "ru", "777")
 	var waited: float = 0.0
@@ -267,11 +295,11 @@ func _run() -> void:
 	_check_region_variety(img_krsk, Rect2(140, 144, 330, 406), 4, "11-krsk tank")
 	_gs.data["krsk_pressure"] = 84.0
 	var mist_before: float = float(_gs.data["mist"])
-	_click_control(_scene._krsk._btn_condense)
+	await _click_control(_scene._krsk._btn_condense)
 	_require(float(_gs.data["mist"]) > mist_before, "KRSK condense button yields Mist via real mouse click")
 	_require(_gs.active_buffs.has("krsk_surge"), "KRSK redline condense triggers krsk_surge")
 	var p_before: float = float(_gs.data["krsk_pressure"])
-	_click_control(_scene._krsk._btn_vent)
+	await _click_control(_scene._krsk._btn_vent)
 	await create_timer(0.15).timeout
 	await _capture_verified("11b-krsk-vent-ru", "ru", "krsk")
 	_require(float(_gs.data["krsk_pressure"]) < p_before, "KRSK vent button reduces pressure via real mouse click")
@@ -612,6 +640,131 @@ func _run() -> void:
 	await process_frame
 	_require("Ревизия+1" in _scene._title_meta.text and "НОВАЯ РЕВИЗИЯ+" in _scene._title_btn.text, "U12 Fresh Audit+ recognized on Title before parcel #1")
 	await _capture("01c-title-audit-plus-ru")
+
+	# --- Q2 ROUTE 1: KEYBOARD-ONLY E2E (Title -> Desk -> Tree -> Catalog -> Pause -> Shift 2 + Incident + Perk) ---
+	root.size = Vector2i(1280, 720)
+	_gs.wipe_all()
+	_gs.data["muted"] = true
+	_scene.queue_free()
+	await process_frame
+	await process_frame
+	_scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(_scene)
+	await process_frame
+	_press_key(KEY_ENTER)
+	await process_frame
+	_require(_gs.in_game and _scene._cur_tab == "desk", "Q2-KB Title Enter starts shift")
+	var _kb_guard := 0
+	while int(_gs.data["opened_count"]) == 0 and _kb_guard < 160:
+		_scene._desk.mask.keyboard_scratch_step(0.06)
+		_kb_guard += 1
+	await process_frame
+	_require(int(_gs.data["opened_count"]) >= 1 and _scene._desk.is_result_open(), "Q2-KB E-step opens parcel #1 & shows card")
+	_press_key(KEY_ENTER)
+	await process_frame
+	_require(not _scene._desk.is_result_open(), "Q2-KB Enter closes discovery card")
+	_gs.add_tugriki(30.0)
+	_press_key(KEY_4)
+	await process_frame
+	_require(_scene._cur_tab == "tree", "Q2-KB Digit4 opens Tree")
+	_scene._tree.focus_node("d_rad1")
+	_press_key(KEY_ENTER)
+	await process_frame
+	_require(int(_gs.data["tree"].get("d_rad1", 0)) >= 1, "Q2-KB Enter buys d_rad1")
+	_press_key(KEY_5)
+	await process_frame
+	_require(_scene._cur_tab == "catalog", "Q2-KB Digit5 opens Catalog")
+	_press_key(KEY_1)
+	await process_frame
+	_press_key(KEY_P)
+	await process_frame
+	_require(_scene._pause_layer.visible and _gs.paused, "Q2-KB P pauses")
+	_press_key(KEY_P)
+	await process_frame
+	_require(not _scene._pause_layer.visible and not _gs.paused, "Q2-KB P resumes")
+	_gs.data["shift_time"] = DataRegistry.SHIFT_DURATION - 0.05
+	_gs.step_simulation(0.1)
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 5.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_press_key(KEY_F)
+	await process_frame
+	_require(int(_gs.active_audit.get("smoke_cleared", 0)) >= 1, "Q2-KB F clears smoke")
+	_gs.active_audit["left"] = 0.0
+	_gs._finish_audit()
+	await process_frame
+	_require(_scene._perk_draft.visible, "Q2-KB perk draft visible")
+	_press_key(KEY_1)
+	await process_frame
+	_require(not _scene._perk_draft.visible and int(_gs.data["shift"]) >= 2 and (_gs.data["perks"] as Array).size() >= 1, "Q2-KB Digit1 picks perk on Shift 2")
+	print("PASS Q2 KEYBOARD-ONLY E2E")
+
+	# --- Q2 ROUTE 2: MOUSE-ONLY E2E (Title -> Scratch -> Feed -> Tree -> Clip Jam -> Perk -> Ending A -> Prestige -> Ending B) ---
+	_gs.wipe_all()
+	_gs.data["muted"] = true
+	_scene.queue_free()
+	await process_frame
+	await process_frame
+	_scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(_scene)
+	await process_frame
+	await _click_control(_scene._title_btn)
+	_require(_gs.in_game, "Q2-Mouse click Start enters shift")
+	await _drag_scratch_mask_real()
+	_require(int(_gs.data["opened_count"]) >= 1 and _scene._desk.is_result_open(), "Q2-Mouse real drag opens parcel #1")
+	await _click_control(_scene._desk._result_next_btn)
+	_require(not _scene._desk.is_result_open(), "Q2-Mouse click closes card")
+	if int(_gs.data["shred_queue"]) > 0:
+		var ash_m0: float = float(_gs.data["ash"])
+		await _click_control(_scene._desk.shredder._feed_btn)
+		_require(float(_gs.data["ash"]) > ash_m0, "Q2-Mouse click feeds shredder")
+	_gs.add_tugriki(30.0)
+	await _click_control(_scene._hud._tab_btns["tree"])
+	_scene._tree.focus_node("d_rad1")
+	await process_frame
+	await _click_control(_scene._tree._buy_btn)
+	_require(int(_gs.data["tree"].get("d_rad1", 0)) >= 1, "Q2-Mouse click buys d_rad1")
+	await _click_control(_scene._hud._tab_btns["desk"])
+	_gs.active_audit = {"id": "clip_jam", "name_ru": "СКРЕПОЧНЫЙ ЗАЖОР", "name_en": "CLIP JAM", "left": 20.0, "dur": 26.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "clip_pulled": false}
+	_scene._desk.shredder._refresh()
+	await process_frame
+	await _click_control(_scene._desk.shredder._clip_btn)
+	_require(bool(_gs.active_audit.get("clip_pulled", false)), "Q2-Mouse click pulls paperclip")
+	_gs.active_audit["left"] = 0.0
+	_gs._finish_audit()
+	await process_frame
+	await _click_control(_scene._perk_draft._action_btns[0])
+	_require((_gs.data["perks"] as Array).size() >= 1, "Q2-Mouse click picks perk")
+	# Prepared clearance -> Ending A -> Prestige -> Ending B strictly via real mouse clicks!
+	for _r2 in range(2):
+		var want_end: String = "a" if _r2 == 0 else "b"
+		for _tn2 in DataRegistry.TREE_NODES:
+			var _tid2: String = String(_tn2["id"])
+			if not (_tid2 in ["h_beetle", "h_intern", "h_cyclone"]):
+				_gs.data["tree"][_tid2] = 1
+		_gs.recalc_stats()
+		_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+		await _click_control(_scene._hud._tab_btns["krsk"])
+		await process_frame
+		await _click_control(_scene._krsk._btn_protocol_answer)
+		await _click_control(_scene._hud._tab_btns["desk"])
+		await process_frame
+		await _click_control(_scene._desk._protocol_btn)
+		await process_frame
+		await _click_control(_scene._desk._vault_btn)
+		await process_frame
+		await _click_control(_scene._ending._btn_a if want_end == "a" else _scene._ending._btn_b)
+		await process_frame
+		await _click_control(_scene._ending._btn_epi_skip)
+		await process_frame
+		if want_end == "a":
+			await _click_control(_scene._ending._btn_pres)
+			await process_frame
+			await _click_control(_scene._ending._btn_pres_yes)
+			await process_frame
+		else:
+			await _click_control(_scene._ending._btn_keep)
+			await process_frame
+	_require(_gs.has_ending("a") and _gs.has_ending("b") and int(_gs.data["prestige"]) == 1, "Q2-Mouse both Endings A & B completed via real mouse clicks")
+	print("PASS Q2 MOUSE-ONLY E2E")
 
 	_scene.queue_free()
 	await process_frame

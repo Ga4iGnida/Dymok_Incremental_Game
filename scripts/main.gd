@@ -113,8 +113,8 @@ func _ready() -> void:
 	add_child(_hud)
 
 	_toast_panel = PanelContainer.new()
-	_toast_panel.position = Vector2(280, 668)
-	_toast_panel.size = Vector2(720, 38)
+	_toast_panel.position = Vector2(220, 622)
+	_toast_panel.size = Vector2(840, 38)
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.visible = false
 	_toast_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.GOLD, 8, 4))
@@ -127,18 +127,13 @@ func _ready() -> void:
 	Palette.style_label(_toast_lbl, Palette.GOLD, 13, false)
 	_toast_panel.add_child(_toast_lbl)
 
-	# Non-blocking cinematic Story Beat accent banner (bottom-center so it never overlaps KRSK fog rate or HUD!)
+	# Non-blocking cinematic Story Beat subtitle strip (bottom edge, MOUSE_FILTER_IGNORE so it never eats clicks!)
 	_beat_panel = PanelContainer.new()
-	_beat_panel.position = Vector2(240, 592)
-	_beat_panel.size = Vector2(800, 68)
+	_beat_panel.position = Vector2(220, 666)
+	_beat_panel.size = Vector2(840, 48)
 	_beat_panel.visible = false
-	_beat_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_beat_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.04, 0.05, 0.09, 0.92), Palette.CYAN, 10, 4))
-	_beat_panel.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
-			_beat_panel.visible = false
-			_beat_timer = 0.0
-	)
+	_beat_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_beat_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.04, 0.05, 0.09, 0.92), Palette.CYAN, 8, 4))
 	add_child(_beat_panel)
 
 	var bv := VBoxContainer.new()
