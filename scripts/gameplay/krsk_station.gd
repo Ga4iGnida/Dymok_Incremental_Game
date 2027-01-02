@@ -51,6 +51,7 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	visibility_changed.connect(_refresh)
 	_refresh()
 
 func _build_ui() -> void:

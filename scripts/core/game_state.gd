@@ -919,6 +919,7 @@ func _check_protocol_ready() -> void:
 			AudioSynth.play("coax_knock", 1.0, -2.0)
 		toast_posted.emit(Loc.t("coax_knock_toast"), Palette.CYAN)
 		coax_knocked.emit()
+		state_changed.emit()
 
 func answer_krsk_protocol() -> bool:
 	# N1: Always-accessible co-op valve answer in KRSK (works at 0% pressure & 0 upgrades, no timer!)
