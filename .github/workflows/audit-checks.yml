@@ -378,6 +378,22 @@ jobs:
             if (bErrors.length > 0) throw new Error("Q7 blocked-storage page errors: " + bErrors.join("; "));
             await blockedCtx.close();
 
+            // 8. T7: Isolated context aborting index.pck verifies localized HTML load-error & Retry overlay
+            const errCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+            await errCtx.route("**/index.pck", (route) => route.fulfill({ status: 500, body: "CI simulated failure" }));
+            const pageE = await errCtx.newPage();
+            await pageE.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+            await pageE.waitForTimeout(4500);
+            const errVisible = await pageE.evaluate(() => {
+              const ov = document.getElementById("dymok-err-overlay");
+              const rt = document.getElementById("dymok-retry-btn");
+              return !!(ov && getComputedStyle(ov).display !== "none" && rt);
+            });
+            console.log("T7 LOAD ERROR OVERLAY VISIBLE:", errVisible);
+            await pageE.screenshot({ path: "web-screens/web-load-error.png" });
+            await errCtx.close();
+            if (!errVisible) throw new Error("T7 error/retry overlay did not appear when index.pck failed");
+
             await browser.close();
             console.log("PAGE ERRORS:", pageErrors.length, pageErrors);
             console.log("CONSOLE ERRORS:", consoleErrors.length, consoleErrors);

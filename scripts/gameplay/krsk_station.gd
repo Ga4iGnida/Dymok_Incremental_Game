@@ -28,6 +28,8 @@ var _btn_protocol_answer: Button
 var _lore_lbl: Label
 var _bubbles: Array = []
 var _pipe_t: float = 0.0
+var _vent_anim: float = 0.0
+var _condense_anim: float = 0.0
 var _last_condense_style: String = ""
 var _rng := RandomNumberGenerator.new()
 
@@ -51,6 +53,10 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh()
+	)
 	visibility_changed.connect(_refresh)
 	_refresh()
 
@@ -137,6 +143,7 @@ func _build_ui() -> void:
 	_btn_vent.size = Vector2(280, 48)
 	Palette.style_button(_btn_vent, Palette.MAT, Palette.CYAN, Palette.WHITE, 13)
 	_btn_vent.pressed.connect(func():
+		_vent_anim = 1.0
 		if int(GameState.data.get("protocol_stage", 0)) == 1:
 			GameState.answer_krsk_protocol()
 		else:
@@ -148,7 +155,10 @@ func _build_ui() -> void:
 	_btn_condense.position = Vector2(860, 290)
 	_btn_condense.size = Vector2(280, 48)
 	Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13)
-	_btn_condense.pressed.connect(func(): GameState.krsk_condense())
+	_btn_condense.pressed.connect(func():
+		_condense_anim = 1.0
+		GameState.krsk_condense()
+	)
 	add_child(_btn_condense)
 
 	_btn_comp = Button.new()
@@ -191,12 +201,14 @@ func handle_key(keycode: int) -> bool:
 	if not visible or not GameState.is_krsk_unlocked() or GameState.is_paused():
 		return false
 	if keycode == KEY_V:
+		_vent_anim = 1.0
 		if int(GameState.data.get("protocol_stage", 0)) == 1:
 			GameState.answer_krsk_protocol()
 		else:
 			GameState.krsk_vent()
 		return true
 	if keycode == KEY_C:
+		_condense_anim = 1.0
 		GameState.krsk_condense()
 		return true
 	return false
@@ -209,6 +221,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	_pipe_t += dt
+	if _vent_anim > 0.0:
+		_vent_anim = maxf(0.0, _vent_anim - dt * 1.1)
+	if _condense_anim > 0.0:
+		_condense_anim = maxf(0.0, _condense_anim - dt * 1.1)
 	for b in _bubbles:
 		b["y"] = float(b["y"]) - float(b["spd"]) * dt
 		if float(b["y"]) < 236.0:
@@ -381,3 +397,15 @@ func _draw() -> void:
 		var pulse_r: float = 76.0 if GameState.is_reduced_motion() else (74.0 + 10.0 * absf(sin(_pipe_t * 4.5)))
 		var pulse_a: float = 0.72 if GameState.is_reduced_motion() else (0.35 + 0.45 * absf(sin(_pipe_t * 4.5)))
 		draw_arc(gc, pulse_r, 0.0, TAU, 36, Color(Palette.CYAN.r, Palette.CYAN.g, Palette.CYAN.b, pulse_a), 3.0)
+
+	# A6: Active valve steam puffs & condensation conduit surge
+	if _vent_anim > 0.0:
+		for si in range(5):
+			var rise: float = (1.0 - _vent_anim) * (46.0 + float(si) * 26.0)
+			var sx: float = tx + 332.0 + sin(_pipe_t * 6.0 + float(si) * 1.4) * 18.0
+			var sy: float = ty + 210.0 - rise
+			var sr: float = 16.0 + float(si) * 8.0
+			draw_circle(Vector2(sx, sy), sr, Color(0.84, 0.96, 1.0, _vent_anim * 0.42))
+	if _condense_anim > 0.0:
+		draw_rect(Rect2(glass_x + 4, glass_y + 4, glass_w - 8, glass_h - 8), Color(Palette.CYAN.r, Palette.CYAN.g, Palette.CYAN.b, _condense_anim * 0.30))
+		draw_rect(Rect2(0, 322, 128, 22), Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, _condense_anim * 0.55))

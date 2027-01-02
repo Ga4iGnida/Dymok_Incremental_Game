@@ -34,6 +34,7 @@ func _run() -> void:
 	_check_pack2_mechanics_q4()
 	_check_pack2_story_and_economy()
 	_check_pack3_audio_and_narrative()
+	_check_pack3_audio_fixes()
 	_check_pack4_features_q6_q9()
 	_check_endings_and_prestige()
 	_check_import_resets_run()
@@ -139,7 +140,55 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc5", "project.godot config/version aligned to 1.2.0-rc5")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc6", "project.godot config/version aligned to 1.2.0-rc6")
+	# L6: Format-specifier parity across ALL Loc.STRINGS RU vs EN
+	var fmt_re := RegEx.new()
+	fmt_re.compile("%\\+?(?:\\.\\d+)?[dsf]")
+	var bad_fmt := 0
+	for fk in Loc.STRINGS.keys():
+		var fe: Dictionary = Loc.STRINGS[fk]
+		var ru_m: Array = []
+		var en_m: Array = []
+		for rm in fmt_re.search_all(String(fe.get("ru", ""))):
+			ru_m.append(rm.get_string())
+		for em in fmt_re.search_all(String(fe.get("en", ""))):
+			en_m.append(em.get_string())
+		if ru_m != en_m:
+			bad_fmt += 1
+			printerr("L6 format mismatch '%s': RU=%s EN=%s" % [String(fk), str(ru_m), str(en_m)])
+	_assert(bad_fmt == 0, "L6 RU/EN format-specifier parity across all %d Loc keys" % Loc.STRINGS.size())
+	# L6: UI font glyph coverage across ALL player-facing text
+	var ui_font: Font = Palette.get_ui_font()
+	var missing_glyphs: Dictionary = {}
+	var sample_chunks: Array[String] = []
+	for gk in Loc.STRINGS.keys():
+		var ge: Dictionary = Loc.STRINGS[gk]
+		sample_chunks.append(String(ge.get("ru", "")))
+		sample_chunks.append(String(ge.get("en", "")))
+	for o in DataRegistry.OBJECTS:
+		sample_chunks.append(String(o["name_ru"]) + String(o["name_en"]) + String(o["desc_ru"]) + String(o["desc_en"]))
+	for n in DataRegistry.NOTES:
+		sample_chunks.append(String(n["title_ru"]) + String(n["title_en"]) + String(n["ru"]) + String(n["en"]))
+	for t in DataRegistry.TREE_NODES:
+		sample_chunks.append(String(t["name_ru"]) + String(t["name_en"]) + String(t["desc_ru"]) + String(t["desc_en"]))
+	for p in DataRegistry.PARCELS:
+		sample_chunks.append(String(p["name_ru"]) + String(p["name_en"]))
+	for a in DataRegistry.AUDITS:
+		sample_chunks.append(String(a["name_ru"]) + String(a["name_en"]))
+	for pk in DataRegistry.PERKS:
+		sample_chunks.append(String(pk["name_ru"]) + String(pk["name_en"]) + String(pk["desc_ru"]) + String(pk["desc_en"]))
+	for sb in DataRegistry.STORY_BEATS:
+		sample_chunks.append(String(sb.get("title_ru", "")) + String(sb.get("title_en", "")) + String(sb.get("ru", "")) + String(sb.get("en", "")))
+	for chunk in sample_chunks:
+		for ci in range(chunk.length()):
+			var cp: int = chunk.unicode_at(ci)
+			if cp <= 32 or cp == 10 or cp == 13 or cp == 9:
+				continue
+			if not ui_font.has_char(cp):
+				missing_glyphs[String.chr(cp)] = cp
+	if not missing_glyphs.is_empty():
+		printerr("L6 missing glyphs in UI font: ", missing_glyphs)
+	_assert(missing_glyphs.is_empty(), "L6 UI font has zero missing glyphs across all player text")
 	# L1/L6: format_code translates LOT- prefix cleanly in EN
 	Loc.set_lang("en")
 	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
@@ -1058,11 +1107,14 @@ func _check_pack3_audio_and_narrative() -> void:
 	var bad_peak := 0
 	var bad_dur := 0
 	var bad_seam := 0
+	var bad_wrap := 0
 	for pk in pack_stats.keys():
 		var st_d: Dictionary = pack_stats[pk]
 		var dur_s: float = float(st_d.get("dur_s", 0.0))
 		var seam_v: float = float(st_d["seam"])
-		print("AUDIO %s: dur=%.1fs peak=%.3f rms=%.3f seam=%.4f tail=%.3f" % [String(pk), dur_s, float(st_d["peak"]), float(st_d["rms"]), seam_v, float(st_d["tail"])])
+		var wjump: float = float(st_d.get("wrap_jump", 0.0))
+		var wrms: float = float(st_d.get("wrap_rms_diff", 0.0))
+		print("AUDIO %s: dur=%.1fs peak=%.3f rms=%.3f seam=%.4f wrap_jump=%.4f wrap_rms=%.4f tail=%.3f" % [String(pk), dur_s, float(st_d["peak"]), float(st_d["rms"]), seam_v, wjump, wrms, float(st_d["tail"])])
 		if float(st_d["peak"]) > 0.99 or float(st_d["peak"]) < 0.01:
 			bad_peak += 1
 		if String(pk).begins_with("mus_") and dur_s < 30.0:
@@ -1071,9 +1123,62 @@ func _check_pack3_audio_and_narrative() -> void:
 			bad_dur += 1
 		if seam_v > 0.08:
 			bad_seam += 1
+		if not String(pk).begins_with("foley") and (wjump > 0.16 or wrms > 0.08):
+			bad_wrap += 1
 	_assert(bad_peak == 0, "Q8/Z6 all 10 CI audio WAVs non-silent and unclipped (<0.99 peak)")
 	_assert(bad_dur == 0, "Z1/Z6 all 5 music tracks >=30s & 4 ambient beds >=15s")
 	_assert(bad_seam == 0, "Z6 all 10 CI audio WAVs have clean loop seams (<0.08)")
+	_assert(bad_wrap == 0, "Z6 all 9 music/ambient loops pass wrap-boundary continuity")
+
+func _check_pack3_audio_fixes() -> void:
+	var au: Node = root.get_node("AudioSynth")
+	# Z1: Shred activity modulates desk ambient pitch & hum
+	au.muted = false
+	au.set_scene_audio("desk")
+	au.notify_shred_activity(1.2)
+	au._process(0.12)
+	_assert(au.get_ambient_pitch() > 1.01, "Z1 shred activity raises desk ambient hum pitch (got %.3f)" % au.get_ambient_pitch())
+	au._shred_hum_timer = 0.0
+	for _i in range(25):
+		au._process(0.10)
+	_assert(au.get_ambient_pitch() < 1.02, "Z1 desk ambient hum pitch settles back toward 1.0")
+
+	# Z3: Dual priority alarm voices do not truncate simultaneous alarms
+	au._last_key_ms.clear()
+	au.play("jam", 1.0, -4.0)
+	au.play("audit", 1.0, -4.0)
+	_assert(au._alarm_players.size() == 2, "Z3 dual priority alarm players configured")
+	_assert(au._alarm_players[0].stream != null and au._alarm_players[1].stream != null and au._alarm_players[0].stream != au._alarm_players[1].stream, "Z3 simultaneous jam + audit assigned to distinct alarm players")
+
+	# Z4: Importing a muted save applies mute cleanly; returning from Ending B restores desk bed
+	au.set_scene_audio("end_b")
+	au.set_scene_audio("desk")
+	_assert(au._cur_scene == "desk" and au._music_player.stream == au._music_streams["shift"] and au._ambient_player.stream == au._ambient_streams["desk"], "Z4 return from end_b restores shift music & desk ambient")
+	_reset_fixture()
+	_gs.import_save(JSON.stringify({"version": 1, "muted": true, "tugriki": 100.0}))
+	_assert(au.muted, "Z4 importing muted save applies AudioSynth.muted = true")
+	au.muted = true
+
+	# U9: Note toast uses actual note number (e.g. #9), not sequential array size (1)
+	_reset_fixture()
+	var seen_toast := [""]
+	var tcb := func(txt: String, _c: Color): seen_toast[0] = txt
+	_gs.toast_posted.connect(tcb)
+	_gs._grant_story_note("n09")
+	_gs.toast_posted.disconnect(tcb)
+	_assert("#9" in String(seen_toast[0]), "U9 note toast reports actual note #9 (got '%s')" % String(seen_toast[0]))
+
+	# U14: Reduced-motion CCTV reaction window >= 6.5s vs normal 4.2s
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.set_reduced_motion(true)
+	_gs.active_audit = {"id": "curator_eye", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 30.0, "curator_open": false, "curator_cd": 0.01, "fines": 0, "ok_actions": 0}
+	_gs.step_simulation(0.05)
+	_assert(bool(_gs.active_audit["curator_open"]) and float(_gs.active_audit["curator_cd"]) >= 6.4, "U14 reduced_motion gives >=6.5s CCTV window")
+	_gs.set_reduced_motion(false)
+	_gs.active_audit = {"id": "curator_eye", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 30.0, "curator_open": false, "curator_cd": 0.01, "fines": 0, "ok_actions": 0}
+	_gs.step_simulation(0.05)
+	_assert(bool(_gs.active_audit["curator_open"]) and float(_gs.active_audit["curator_cd"]) <= 4.3, "U14 normal motion uses 4.2s CCTV window")
 
 func _check_pack4_features_q6_q9() -> void:
 	# N2/N5/N3: 40 object reactions, 18 note unlock hints, 6 story beats

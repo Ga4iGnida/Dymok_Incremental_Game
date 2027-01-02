@@ -42,6 +42,7 @@ var _active_beat: Dictionary = {}
 var _toast_panel: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
+var _toast_queue: Array[Dictionary] = []
 var _flash_rect: ColorRect
 var _flash_alpha: float = 0.0
 var _shake: float = 0.0
@@ -126,10 +127,10 @@ func _ready() -> void:
 	Palette.style_label(_toast_lbl, Palette.GOLD, 13, false)
 	_toast_panel.add_child(_toast_lbl)
 
-	# Non-blocking cinematic Story Beat accent banner (N3)
+	# Non-blocking cinematic Story Beat accent banner (bottom-center so it never overlaps KRSK fog rate or HUD!)
 	_beat_panel = PanelContainer.new()
-	_beat_panel.position = Vector2(260, 102)
-	_beat_panel.size = Vector2(760, 68)
+	_beat_panel.position = Vector2(240, 592)
+	_beat_panel.size = Vector2(800, 68)
 	_beat_panel.visible = false
 	_beat_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_beat_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.04, 0.05, 0.09, 0.92), Palette.CYAN, 10, 4))
@@ -236,6 +237,7 @@ func _ready() -> void:
 	)
 	GameState.story_beat_triggered.connect(_show_story_beat)
 	GameState.coax_knocked.connect(func(): _trigger_fx(4.0, Palette.CYAN))
+	GameState.settings_changed.connect(func(): Palette.reapply_scale_recursive(self))
 	GameState.recovery_needed.connect(_show_recovery)
 
 	GameState.ending_triggered.connect(func(eid: String):
@@ -425,8 +427,18 @@ func _refresh_title() -> void:
 	if logo != null:
 		logo.text = Loc.t("game_title")
 	_title_sub.text = Loc.t("title_tagline")
-	var has_progress: bool = int(GameState.data.get("opened_count", 0)) > 0 or int(GameState.data.get("prestige", 0)) > 0
-	if has_progress:
+	var prestige_n: int = int(GameState.data.get("prestige", 0))
+	var opened_n: int = int(GameState.data.get("opened_count", 0))
+	var has_progress: bool = opened_n > 0 or prestige_n > 0
+	var is_fresh_audit: bool = prestige_n > 0 and opened_n == 0
+	if is_fresh_audit:
+		_title_meta.visible = true
+		_title_meta.text = Loc.tf("title_audit_plus_meta", [
+			prestige_n,
+			(GameState.data.get("catalog", {}) as Dictionary).size(),
+			(GameState.data.get("notes", []) as Array).size(),
+		])
+	elif has_progress:
 		_title_meta.visible = true
 		_title_meta.text = Loc.tf("title_continue_meta", [
 			int(GameState.data.get("shift", 1)),
@@ -437,7 +449,7 @@ func _refresh_title() -> void:
 		_title_meta.visible = false
 	_title_backup_lbl.visible = (GameState.load_status == "recovered_backup")
 	_title_backup_lbl.text = Loc.t("title_backup_note")
-	_title_btn.text = Loc.t("btn_continue") if has_progress else Loc.t("btn_start")
+	_title_btn.text = Loc.t("btn_new_shift_plus") if is_fresh_audit else (Loc.t("btn_continue") if has_progress else Loc.t("btn_start"))
 	_title_settings_btn.text = Loc.t("title_settings")
 	_title_lang.text = "RU / EN  (" + Loc.lang.to_upper() + ")"
 
@@ -635,8 +647,6 @@ func _open_tree_node(node_id: String) -> void:
 
 func _switch_tab(tab_id: String) -> void:
 	_cur_tab = tab_id
-	_toast_panel.visible = false
-	_toast_timer = 0.0
 	_flash_alpha = 0.0
 	_flash_rect.color = Color(1, 1, 1, 0)
 	# Freeze timers on non-live menu tabs (U1!)
@@ -644,8 +654,6 @@ func _switch_tab(tab_id: String) -> void:
 		GameState.pop_pause_reason("menu_tab")
 	else:
 		GameState.push_pause_reason("menu_tab")
-	if tab_id == "catalog":
-		_catalog.open_with_mode("notes" if GameState.unread_notes > 0 else "objects", GameState.unread_notes)
 	if tab_id in ["desk", "777", "krsk"]:
 		AudioSynth.set_scene_audio("climax" if (tab_id == "desk" and bool(GameState.data.get("vault_unlocked", false))) else tab_id)
 	GameState.notify_station_visited(tab_id)
@@ -675,6 +683,13 @@ func _switch_tab(tab_id: String) -> void:
 	AudioSynth.play("tab", 1.0, -10.0)
 
 func _show_toast(text: String, col: Color) -> void:
+	if _toast_panel.visible and _toast_timer > 0.35:
+		if _toast_queue.size() < 5:
+			_toast_queue.append({"text": text, "col": col})
+		return
+	_display_toast(text, col)
+
+func _display_toast(text: String, col: Color) -> void:
 	_toast_lbl.text = text
 	_toast_lbl.add_theme_color_override("font_color", col)
 	_toast_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, col, 8, 4))
@@ -682,9 +697,10 @@ func _show_toast(text: String, col: Color) -> void:
 	_toast_timer = 2.6
 
 func _trigger_fx(shake: float, flash_col: Color) -> void:
-	if _cur_tab != "desk" or GameState.is_reduced_motion():
+	if not (_cur_tab in ["desk", "777", "krsk"]) or GameState.is_reduced_motion():
 		return
-	_shake = maxf(_shake, minf(shake, 6.0))
+	if _cur_tab == "desk":
+		_shake = maxf(_shake, minf(shake, 6.0))
 	_flash_rect.color = Color(flash_col.r, flash_col.g, flash_col.b, 0.16)
 	_flash_alpha = 0.16
 
@@ -702,7 +718,11 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= dt
 		if _toast_timer <= 0.0:
-			_toast_panel.visible = false
+			if not _toast_queue.is_empty():
+				var nxt: Dictionary = _toast_queue.pop_front()
+				_display_toast(String(nxt["text"]), nxt["col"])
+			else:
+				_toast_panel.visible = false
 	if _beat_timer > 0.0:
 		_beat_timer -= dt
 		if _beat_timer <= 0.0:

@@ -78,6 +78,10 @@ func _ready() -> void:
 	_build_scene()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh()
+	)
 	GameState.parcel_opened.connect(_on_parcel_opened)
 	GameState.auto_dup_batch.connect(_push_belt_receipt)
 	GameState.audit_started.connect(_on_audit_started)
@@ -676,6 +680,8 @@ func _gui_input(event: InputEvent) -> void:
 					puff["vel"] = (puff["pos"] - mm.position).normalized() * 140.0
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	var dt: float = minf(delta, 0.05)
 	if GameState.is_paused():
 		queue_redraw()
@@ -786,6 +792,11 @@ func _get_directive_text() -> String:
 	var opened_n: int = int(GameState.data.get("opened_count", 0))
 	if bool(GameState.data.get("vault_unlocked", false)):
 		return Loc.t("dir_breach_vault")
+	var pstage: int = int(GameState.data.get("protocol_stage", 0))
+	if pstage == 1:
+		return Loc.t("dir_answer_krsk")
+	if pstage == 2:
+		return Loc.t("dir_raise_001")
 	if opened_n == 0:
 		return Loc.t("dir_first_pack")
 	if opened_n <= 2 and float(GameState.data.get("ash", 0.0)) < 12.0 and int(GameState.data.get("shred_queue", 0)) > 0:
@@ -799,7 +810,10 @@ func _get_directive_text() -> String:
 		"ms_t2": return Loc.tf("dir_to_tier2_ex", [cur_s, mode_txt])
 		"ms_t3": return Loc.tf("dir_to_tier3", [cur_s])
 		"ms_777": return Loc.tf("dir_to_777", [cur_s])
+		"ms_t4": return Loc.tf("dir_to_tier4", [cur_s, mode_txt])
+		"ms_t5": return Loc.tf("dir_to_tier5", [cur_s, mode_txt])
 		"ms_krsk": return Loc.tf("dir_to_krsk", [cur_s])
+		"ms_t6": return Loc.tf("dir_to_tier6", [cur_s, mode_txt])
 		_: return Loc.tf("dir_to_vault", [Palette.fmt_num(float(GameState.data.get("lifetime_tugriki", 0.0)))])
 
 func _update_hint_text() -> void:
@@ -935,6 +949,19 @@ func _draw() -> void:
 	var late_t: float = _get_late_blend()
 	if _room_late_tex != null and late_t > 0.01:
 		draw_texture_rect(_room_late_tex, bg_rect, false, Color(1.0, 1.0, 1.0, late_t))
+	# A2: Subtle desk-lamp light response tinted by active parcel state
+	var lamp_col := Color(1.0, 0.80, 0.44, 0.08)
+	if mask != null:
+		if mask.is_golden:
+			lamp_col = Color(1.0, 0.86, 0.34, 0.16)
+		elif int(GameState.data.get("protocol_stage", 0)) >= 1 or mask.tier >= 5:
+			lamp_col = Color(0.31, 0.85, 0.91, 0.13)
+		elif mask.tier == 4:
+			lamp_col = Color(0.75, 0.56, 0.92, 0.10)
+		elif mask.tier == 2:
+			lamp_col = Color(0.95, 0.48, 0.28, 0.11)
+	draw_circle(Vector2(600, 354), 248.0, lamp_col)
+	draw_circle(Vector2(600, 354), 165.0, Color(lamp_col.r, lamp_col.g, lamp_col.b, lamp_col.a * 0.7))
 	if not GameState.is_reduced_motion():
 		for d in _dust:
 			var sz: float = float(d["sz"])

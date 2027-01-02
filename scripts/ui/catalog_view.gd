@@ -18,6 +18,9 @@ var _detail_desc: Label
 var _prog_bar: ProgressBar
 var _prog_lbl: Label
 var _unread_note_ids: Array = []
+var _obj_cells: Dictionary = {} # oid -> {"btn", "icon", "lbl", "obj"}
+var _last_notes_key: String = ""
+var _focus_note_id: String = ""
 var _render_key: String = ""
 var _selected_id: String = ""
 
@@ -27,6 +30,11 @@ func _ready() -> void:
 	_build()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_render_key = ""
+		_refresh()
+	)
 	visibility_changed.connect(_refresh)
 	_refresh()
 
@@ -111,6 +119,33 @@ func _build() -> void:
 	_grid.add_theme_constant_override("v_separation", 10)
 	_scroll.add_child(_grid)
 
+	# T6: Build 40 object cell Buttons ONCE and update properties in-place!
+	for obj in DataRegistry.OBJECTS:
+		var oid := String(obj["id"])
+		var cell := Button.new()
+		cell.custom_minimum_size = Vector2(118, 92)
+		var ic := TextureRect.new()
+		ic.position = Vector2(35, 10)
+		ic.size = Vector2(48, 48)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(ic)
+		var lb := Label.new()
+		lb.position = Vector2(4, 62)
+		lb.size = Vector2(110, 22)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Palette.style_label(lb, Palette.STEEL, 10)
+		cell.add_child(lb)
+		var obj_ref: Dictionary = obj
+		cell.pressed.connect(func():
+			var found_now: bool = (GameState.data.get("catalog", {}) as Dictionary).has(oid)
+			_show_object(obj_ref, found_now)
+		)
+		_grid.add_child(cell)
+		_obj_cells[oid] = {"btn": cell, "icon": ic, "lbl": lb, "obj": obj_ref}
+
 	_notes_list = VBoxContainer.new()
 	_notes_list.add_theme_constant_override("separation", 10)
 	_notes_list.custom_minimum_size = Vector2(740, 0)
@@ -172,12 +207,12 @@ func _refresh() -> void:
 		return
 	var cat: Dictionary = GameState.data.get("catalog", {})
 	var notes: Array = GameState.data.get("notes", [])
-	var key := JSON.stringify([Loc.lang, _mode, _filter, cat, notes, _unread_note_ids])
+	var key := JSON.stringify([Loc.lang, _mode, _filter, cat, notes, GameState.data.get("read_notes", []), Palette.font_scale])
 	if key == _render_key:
 		return
 	_render_key = key
 	_btn_objs.text = Loc.tf("cat_objects", [cat.size(), DataRegistry.OBJECTS.size()])
-	_btn_notes.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
+	_btn_notes.text = Loc.tf("cat_notes_unread", [notes.size(), DataRegistry.NOTES.size(), GameState.unread_notes]) if GameState.unread_notes > 0 else Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 	if _btn_mark_read != null:
 		_btn_mark_read.visible = (_mode == "notes" and GameState.unread_notes > 0)
 		_btn_mark_read.text = Loc.pick("Прочитать все (%d)" % GameState.unread_notes, "Mark all read (%d)" % GameState.unread_notes)
@@ -201,40 +236,26 @@ func _refresh() -> void:
 	for ch in _scroll.get_children():
 		_scroll.remove_child(ch)
 	if _mode == "objects":
-		for ch in _grid.get_children():
-			_grid.remove_child(ch)
-			ch.queue_free()
 		_scroll.add_child(_grid)
 		var first_obj: Dictionary = {}
 		var selected_obj: Dictionary = {}
 		for obj in DataRegistry.OBJECTS:
-			if _filter != "all" and obj["rarity"] != _filter:
-				continue
 			var oid := String(obj["id"])
+			var entry: Dictionary = _obj_cells[oid]
+			var cell := entry["btn"] as Button
+			var show_cell: bool = (_filter == "all" or obj["rarity"] == _filter)
+			cell.visible = show_cell
+			if not show_cell:
+				continue
 			var found := cat.has(oid)
 			var rcol: Color = Palette.RARITY_COLOR.get(String(obj["rarity"]), Palette.TOXIC)
-			var cell := Button.new()
-			cell.custom_minimum_size = Vector2(118, 92)
 			Palette.style_button(cell, Palette.CONCRETE_DK if found else Palette.BG_ROOM, rcol if found else Palette.CONCRETE, Palette.WHITE, 11)
-			var ic := TextureRect.new()
-			ic.position = Vector2(35, 10)
-			ic.size = Vector2(48, 48)
-			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			var ic := entry["icon"] as TextureRect
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if found else CanvasItem.TEXTURE_FILTER_NEAREST
-			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ic.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), String(obj["rarity"]))
-			cell.add_child(ic)
-			var lb := Label.new()
-			lb.position = Vector2(4, 62)
-			lb.size = Vector2(110, 22)
-			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var lb := entry["lbl"] as Label
 			Palette.style_label(lb, rcol if found else Palette.STEEL, 10)
 			lb.text = DataRegistry.format_code(String(obj["code"])) if found else "???"
-			cell.add_child(lb)
-			cell.pressed.connect(func(): _show_object(obj, found))
-			_grid.add_child(cell)
 			if first_obj.is_empty():
 				first_obj = obj
 			if oid == _selected_id:
@@ -244,40 +265,61 @@ func _refresh() -> void:
 		if not selected_obj.is_empty():
 			_show_object(selected_obj, cat.has(selected_obj["id"]))
 	else:
-		for ch in _notes_list.get_children():
-			_notes_list.remove_child(ch)
-			ch.queue_free()
 		_scroll.add_child(_notes_list)
-		for n in DataRegistry.NOTES:
-			var nid: String = String(n["id"])
-			var unlocked: bool = notes.has(nid)
-			var is_unread: bool = unlocked and not GameState.is_note_read(nid)
-			var p := PanelContainer.new()
-			p.custom_minimum_size = Vector2(740, 0)
-			p.add_theme_stylebox_override("panel", Palette.make_panel(Palette.CONCRETE_DK if unlocked else Palette.BG_ROOM, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.CONCRETE), 12, 3))
-			var v := VBoxContainer.new()
-			p.add_child(v)
-			var t := Label.new()
-			Palette.style_label(t, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
-			var raw_title: String = Loc.pick(String(n["title_ru"]), String(n["title_en"]))
-			var clean_title: String = raw_title.replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
-			t.text = ((Loc.t("cat_unread_dot") if is_unread else "") + clean_title) if unlocked else Loc.tf("cat_locked_note", [nid.to_upper()])
-			v.add_child(t)
-			var body := Label.new()
-			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			Palette.style_label(body, Palette.PAPER_LT if unlocked else Palette.MUTED, 14)
-			var hint_d: Dictionary = DataRegistry.get_note_unlock_hint(nid)
-			body.text = Loc.pick(String(n["ru"]), String(n["en"])) if unlocked else Loc.pick(String(hint_d.get("ru", "")), String(hint_d.get("en", "")))
-			v.add_child(body)
-			if unlocked:
-				p.gui_input.connect(func(ev):
-					if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var notes_key := JSON.stringify([Loc.lang, notes, GameState.data.get("read_notes", []), Palette.font_scale])
+		if notes_key != _last_notes_key:
+			_last_notes_key = notes_key
+			for ch in _notes_list.get_children():
+				_notes_list.remove_child(ch)
+				ch.queue_free()
+			var restore_btn: Button = null
+			for n in DataRegistry.NOTES:
+				var nid: String = String(n["id"])
+				var unlocked: bool = notes.has(nid)
+				var is_unread: bool = unlocked and not GameState.is_note_read(nid)
+				var raw_title: String = Loc.pick(String(n["title_ru"]), String(n["title_en"]))
+				var clean_title: String = raw_title.replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
+				var hint_d: Dictionary = DataRegistry.get_note_unlock_hint(nid)
+				var body_txt: String = Loc.pick(String(n["ru"]), String(n["en"])) if unlocked else Loc.pick(String(hint_d.get("ru", "")), String(hint_d.get("en", "")))
+				if unlocked:
+					# U8: Focusable keyboard/mouse Button per unlocked note (keeps focus after marking read!)
+					var nbtn := Button.new()
+					nbtn.custom_minimum_size = Vector2(740, 0)
+					nbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+					nbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					nbtn.focus_mode = Control.FOCUS_ALL
+					var hdr_txt: String = (Loc.t("cat_unread_dot") if is_unread else "") + clean_title
+					nbtn.text = hdr_txt + "\n" + body_txt + (("\n" + Loc.t("cat_note_read_hint")) if is_unread else "")
+					Palette.style_button(nbtn, Palette.CONCRETE_DK, Palette.GOLD if is_unread else Palette.MAGENTA, Palette.PAPER_LT, 13)
+					nbtn.pressed.connect(func():
+						_focus_note_id = nid
 						GameState.mark_note_read(nid)
 						_unread_note_ids.erase(nid)
 						_render_key = ""
+						_last_notes_key = ""
 						_refresh()
-				)
-			_notes_list.add_child(p)
+					)
+					_notes_list.add_child(nbtn)
+					if nid == _focus_note_id:
+						restore_btn = nbtn
+				else:
+					var p := PanelContainer.new()
+					p.custom_minimum_size = Vector2(740, 0)
+					p.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.CONCRETE, 12, 3))
+					var v := VBoxContainer.new()
+					p.add_child(v)
+					var t := Label.new()
+					Palette.style_label(t, Palette.STEEL, 14, true)
+					t.text = Loc.tf("cat_locked_note", [nid.to_upper()])
+					v.add_child(t)
+					var body := Label.new()
+					body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					Palette.style_label(body, Palette.MUTED, 13)
+					body.text = body_txt
+					v.add_child(body)
+					_notes_list.add_child(p)
+			if restore_btn != null:
+				restore_btn.call_deferred("grab_focus")
 		_detail_icon.texture = null
 		_detail_title.text = Loc.tf("cat_notes", [notes.size(), DataRegistry.NOTES.size()])
 		_detail_meta.text = Loc.tf("cat_crates_summary", [

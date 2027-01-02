@@ -18,6 +18,7 @@ var _high_roller: bool = false
 var _reel_timers: Array = [0.0, 0.0, 0.0]
 var _tick_cd: float = 0.0
 var _lever_anim: float = 0.0
+var _win_glint: float = 0.0
 var _msg_lbl: Label
 var _stats_lbl: Label
 var _buffs_lbl: Label
@@ -46,6 +47,10 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh()
+	)
 	GameState.run_replaced.connect(_reset_run_view)
 	_refresh()
 
@@ -217,6 +222,8 @@ func _finish_animation() -> void:
 	_reels = _target_reels.duplicate()
 	_reel_timers = [0.0, 0.0, 0.0]
 	_msg_lbl.text = _pending_msg
+	if _reels[0] == _reels[1] or _reels[1] == _reels[2] or _reels[0] == _reels[2]:
+		_win_glint = 1.2
 	_pending_msg = ""
 	_refresh()
 
@@ -231,11 +238,15 @@ func _gui_input(event: InputEvent) -> void:
 			_start_spin(_use_token, _high_roller)
 
 func _process(delta: float) -> void:
+	if not visible and not _spinning:
+		return
 	var dt: float = minf(delta, 0.05)
 	if GameState.is_paused():
 		return
 	if _lever_anim > 0.0:
 		_lever_anim = maxf(0.0, _lever_anim - dt * 2.5)
+	if _win_glint > 0.0:
+		_win_glint = maxf(0.0, _win_glint - dt)
 	if _spinning:
 		var any: bool = false
 		for i in range(3):
@@ -330,36 +341,56 @@ func _draw() -> void:
 	for i in range(3):
 		var br: Rect2 = bay_rects[i]
 		draw_rect(br, Color(0.06, 0.07, 0.09, 0.90))
+		var is_reel_moving: bool = _spinning and float(_reel_timers[i]) > 0.0
+		var roll_off: float = 0.0
+		if is_reel_moving and not GameState.is_reduced_motion():
+			roll_off = sin(Time.get_ticks_msec() * 0.032 + float(i) * 1.9) * 16.0
+			for bs in range(3):
+				var bx_s: float = br.position.x + 16.0 + float(bs) * 32.0
+				draw_rect(Rect2(bx_s, br.position.y + 8.0, 6.0, br.size.y - 16.0), Color(1.0, 0.90, 0.58, 0.09))
 		var s_idx: int = clampi(int(_reels[i]), 0, 5)
 		if _sym_tex.size() > s_idx and _sym_tex[s_idx] != null:
 			var sz: float = 82.0
-			draw_texture_rect(_sym_tex[s_idx], Rect2(br.position.x + (br.size.x - sz) * 0.5, br.position.y + (br.size.y - sz) * 0.5, sz, sz), false)
+			draw_texture_rect(_sym_tex[s_idx], Rect2(br.position.x + (br.size.x - sz) * 0.5, br.position.y + (br.size.y - sz) * 0.5 + roll_off, sz, sz), false)
 		# Crisp payline + recessed smoked-glass top/bottom shading + faint glass highlight
 		draw_rect(Rect2(br.position.x, br.position.y, br.size.x, 14.0), Color(0.0, 0.0, 0.0, 0.36))
 		draw_rect(Rect2(br.position.x, br.position.y + br.size.y - 14.0, br.size.x, 14.0), Color(0.0, 0.0, 0.0, 0.42))
 		draw_rect(Rect2(br.position.x, br.position.y + br.size.y * 0.5, br.size.x, 1.5), Color(1.0, 0.85, 0.45, 0.24))
 		draw_rect(Rect2(br.position.x + 6.0, br.position.y + 8.0, 14.0, 3.0), Color(1.0, 0.96, 0.88, 0.14))
 		draw_rect(br, Color(0.18, 0.13, 0.08, 0.65), false, 2.0)
-	# Subtle warm glint on physical pull-lever knob while spinning or ready
+	# A6: Animated physical brass pull-lever deflection + tray win glint
 	var reduced: bool = GameState.is_reduced_motion()
-	if not _spinning and not reduced:
+	var lever_base := Vector2(cx + 462.0, cy + 258.0)
+	var lever_drop: float = _lever_anim * 68.0
+	var knob_pos := Vector2(cx + 485.0, cy + 152.0 + lever_drop)
+	if _lever_anim > 0.02:
+		draw_line(lever_base, knob_pos, Palette.INK, 9.0)
+		draw_line(lever_base, knob_pos, Palette.GOLD, 5.0)
+		draw_circle(knob_pos, 15.0, Palette.RED_DK)
+		draw_circle(knob_pos + Vector2(-3, -3), 9.0, Palette.RED_LT)
+	elif not _spinning and not reduced:
 		var pulse_a: float = 0.16 + 0.14 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005))
-		draw_arc(Vector2(cx + 485.0, cy + 152.0), 22.0, 0.0, TAU, 18, Color(1.0, 0.86, 0.45, pulse_a), 2.0)
+		draw_arc(knob_pos, 22.0, 0.0, TAU, 18, Color(1.0, 0.86, 0.45, pulse_a), 2.0)
+	if _win_glint > 0.0:
+		var ga: float = clampf(_win_glint / 1.2, 0.0, 1.0) * 0.45
+		draw_rect(Rect2(cx + 120.0, cy + 372.0, 240.0, 38.0), Color(1.0, 0.86, 0.36, ga))
 
 	# Unplugged hint badge tucked cleanly beside right base (callback to Note #09)
 	draw_string(Palette.get_ui_font(), Vector2(cx + 448.0, 536.0), Loc.t("slot_unplugged_tag"), HORIZONTAL_ALIGNMENT_LEFT, 140, 12, Palette.AMBER)
 
 	# Dynamic localized paytable + currency explanation card on left
 	var info: Dictionary = GameState.get_slot_payout_info(_high_roller)
-	var leg_r := Rect2(26, 138, 304, 274)
+	var leg_r := Rect2(26, 138, 304, 286)
 	draw_rect(leg_r, Color(0.05, 0.06, 0.10, 0.88))
 	draw_rect(leg_r, Palette.GOLD_DK, false, 2.0)
 	var ui_f: Font = Palette.get_ui_font()
+	var fs13: int = Palette.scaled_fs(13, 1.18)
+	var fs11: int = Palette.scaled_fs(11, 1.18)
 	draw_string(Palette.get_title_font(), Vector2(40, 168), Loc.t("slot_legend_title"), HORIZONTAL_ALIGNMENT_LEFT, 276, 13, Palette.GOLD)
-	draw_string(ui_f, Vector2(40, 200), Loc.tf("slot_leg_777_full", [int(info["veil_s"])]), HORIZONTAL_ALIGNMENT_LEFT, 276, 13, Palette.MAGENTA)
-	draw_string(ui_f, Vector2(40, 224), Loc.t("slot_leg_veil_desc"), HORIZONTAL_ALIGNMENT_LEFT, 276, 11, Palette.PAPER_LT)
-	draw_string(ui_f, Vector2(40, 256), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 276, 13, Palette.GOLD)
-	draw_string(ui_f, Vector2(40, 286), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 276, 13, Palette.TOXIC)
-	draw_string(ui_f, Vector2(40, 316), "▲▲▲ → %ds / ▲▲ → %ds" % [int(info["triple_hot_s"]), int(info["pair_hot_s"])], HORIZONTAL_ALIGNMENT_LEFT, 276, 13, Palette.CYAN)
-	draw_string(ui_f, Vector2(40, 352), Loc.t("slot_leg_currencies"), HORIZONTAL_ALIGNMENT_LEFT, 276, 11, Palette.NICOTINE_LT)
-	draw_string(ui_f, Vector2(40, 386), "DYM'OK · 777 · ×%d" % (3 if _high_roller else 1), HORIZONTAL_ALIGNMENT_LEFT, 276, 12, Palette.MUTED)
+	draw_string(ui_f, Vector2(40, 200), Loc.tf("slot_leg_777_full", [int(info["veil_s"])]), HORIZONTAL_ALIGNMENT_LEFT, 276, fs13, Palette.MAGENTA)
+	draw_string(ui_f, Vector2(40, 224), Loc.t("slot_leg_veil_desc"), HORIZONTAL_ALIGNMENT_LEFT, 276, fs11, Palette.PAPER_LT)
+	draw_string(ui_f, Vector2(40, 256), Loc.t("slot_leg_tug"), HORIZONTAL_ALIGNMENT_LEFT, 276, fs13, Palette.GOLD)
+	draw_string(ui_f, Vector2(40, 286), Loc.t("slot_leg_ash"), HORIZONTAL_ALIGNMENT_LEFT, 276, fs13, Palette.TOXIC)
+	draw_string(ui_f, Vector2(40, 316), Loc.tf("slot_leg_tri_pair", [int(info["triple_hot_s"]), int(info["pair_hot_s"])]), HORIZONTAL_ALIGNMENT_LEFT, 276, fs13, Palette.CYAN)
+	draw_string(ui_f, Vector2(40, 352), Loc.t("slot_leg_currencies"), HORIZONTAL_ALIGNMENT_LEFT, 276, fs11, Palette.NICOTINE_LT)
+	draw_string(ui_f, Vector2(40, 386), "DYM'OK · 777 · ×%d" % (3 if _high_roller else 1), HORIZONTAL_ALIGNMENT_LEFT, 276, Palette.scaled_fs(12, 1.18), Palette.MUTED)

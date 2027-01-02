@@ -15,12 +15,15 @@ var _streams: Dictionary = {}
 var _music_streams: Dictionary = {}
 var _ambient_streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
-var _alarm_player: AudioStreamPlayer
+var _alarm_players: Array[AudioStreamPlayer] = []
+var _next_alarm: int = 0
 var _music_player: AudioStreamPlayer
 var _ambient_player: AudioStreamPlayer
 var _cur_scene: String = ""
 var _duck_timer: float = 0.0
 var _duck_db: float = 0.0
+var _shred_hum_timer: float = 0.0
+var _shred_hum_amt: float = 0.0
 var _last_scratch_ms: int = 0
 var _last_key_ms: Dictionary = {}
 var _next_player: int = 0
@@ -43,9 +46,11 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		_players.append(p)
-	_alarm_player = AudioStreamPlayer.new()
-	_alarm_player.bus = "Master"
-	add_child(_alarm_player)
+	for _ai in range(2):
+		var ap := AudioStreamPlayer.new()
+		ap.bus = "Master"
+		add_child(ap)
+		_alarm_players.append(ap)
 	_music_player = AudioStreamPlayer.new()
 	_music_player.bus = "Master"
 	add_child(_music_player)
@@ -60,7 +65,11 @@ func _exit_tree() -> void:
 		if p != null:
 			p.stop()
 			p.stream = null
-	for sp in [_alarm_player, _music_player, _ambient_player]:
+	for ap in _alarm_players:
+		if ap != null:
+			ap.stop()
+			ap.stream = null
+	for sp in [_music_player, _ambient_player]:
 		if sp != null:
 			sp.stop()
 			sp.stream = null
@@ -68,12 +77,34 @@ func _exit_tree() -> void:
 	_music_streams.clear()
 	_ambient_streams.clear()
 
+func notify_shred_activity(dur: float = 1.2) -> void:
+	_shred_hum_timer = maxf(_shred_hum_timer, dur)
+
+func get_active_alarm_count() -> int:
+	var cnt: int = 0
+	for ap in _alarm_players:
+		if ap != null and ap.playing:
+			cnt += 1
+	return cnt
+
+func get_ambient_pitch() -> float:
+	return _ambient_player.pitch_scale if _ambient_player != null else 1.0
+
 func _process(delta: float) -> void:
+	var dirty: bool = false
 	if _duck_timer > 0.0:
 		_duck_timer = maxf(0.0, _duck_timer - delta)
 	var target_duck: float = -5.5 if _duck_timer > 0.0 else 0.0
 	if absf(_duck_db - target_duck) > 0.05:
 		_duck_db = lerpf(_duck_db, target_duck, minf(1.0, delta * 8.0))
+		dirty = true
+	if _shred_hum_timer > 0.0:
+		_shred_hum_timer = maxf(0.0, _shred_hum_timer - delta)
+	var target_hum: float = 1.0 if (_shred_hum_timer > 0.0 and (_cur_scene == "desk" or _cur_scene == "climax")) else 0.0
+	if absf(_shred_hum_amt - target_hum) > 0.01:
+		_shred_hum_amt = lerpf(_shred_hum_amt, target_hum, minf(1.0, delta * 5.0))
+		dirty = true
+	if dirty:
 		_update_bed_volumes()
 
 func _build_cache() -> void:
@@ -157,8 +188,8 @@ func apply_volumes() -> void:
 	if muted:
 		for p in _players:
 			p.stop()
-		if _alarm_player != null:
-			_alarm_player.stop()
+		for ap in _alarm_players:
+			ap.stop()
 	_update_bed_volumes()
 
 func _update_bed_volumes() -> void:
@@ -176,8 +207,10 @@ func _update_bed_volumes() -> void:
 			if _ambient_player.playing:
 				_ambient_player.stop()
 			_ambient_player.volume_db = -80.0
+			_ambient_player.pitch_scale = 1.0
 		else:
-			_ambient_player.volume_db = -16.0 + _duck_db * 0.65 + linear_to_db(clampf(ambient_volume, 0.001, 1.0))
+			_ambient_player.volume_db = -16.0 + _duck_db * 0.65 + (_shred_hum_amt * 2.0) + linear_to_db(clampf(ambient_volume, 0.001, 1.0))
+			_ambient_player.pitch_scale = 1.0 + _shred_hum_amt * 0.08
 			if _ambient_player.stream != null and not _ambient_player.playing:
 				_ambient_player.play()
 
@@ -234,17 +267,25 @@ func play(key: String, pitch: float = 1.0, vol_db: float = -4.0) -> void:
 			return
 		_last_key_ms[key] = now
 	var is_prio: bool = _PRIORITY_KEYS.has(key)
-	var target_p: AudioStreamPlayer = _alarm_player if is_prio else _players[_next_player]
-	if not is_prio:
-		_next_player = (_next_player + 1) % _players.size()
-	else:
+	var target_p: AudioStreamPlayer
+	if is_prio:
+		target_p = _alarm_players[_next_alarm]
+		for ap in _alarm_players:
+			if not ap.playing:
+				target_p = ap
+				break
+		_next_alarm = (_next_alarm + 1) % maxi(1, _alarm_players.size())
 		trigger_duck(1.0)
+	else:
+		target_p = _players[_next_player]
+		_next_player = (_next_player + 1) % _players.size()
 	target_p.stream = _streams[key]
 	target_p.pitch_scale = clampf(pitch, 0.5, 2.8)
 	target_p.volume_db = vol_db + linear_to_db(clampf(sfx_volume, 0.001, 1.0))
 	target_p.play()
 
 func play_shred() -> void:
+	notify_shred_activity(1.2)
 	play("shred", _audio_rng.randf_range(0.9, 1.15), -9.0)
 
 func play_scratch(material: int, combo: float) -> void:
@@ -302,7 +343,7 @@ func export_ci_mix_wav(abs_path: String) -> bool:
 func _measure_pcm_bytes(wav_bytes: PackedByteArray) -> Dictionary:
 	# Standard 44-byte PCM WAV header -> 16-bit mono little-endian samples
 	if wav_bytes.size() <= 46:
-		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
+		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0, "wrap_jump": 0.0, "wrap_rms_diff": 0.0}
 	var rate: int = maxi(1, int(wav_bytes.decode_u32(24)))
 	var data_off: int = 44
 	var count: int = (wav_bytes.size() - data_off) / 2
@@ -311,34 +352,63 @@ func _measure_pcm_bytes(wav_bytes: PackedByteArray) -> Dictionary:
 	var first_v: float = float(wav_bytes.decode_s16(data_off)) / 32768.0
 	var last_v: float = float(wav_bytes.decode_s16(data_off + (count - 1) * 2)) / 32768.0
 	var tail: float = 0.0
+	var w_n: int = mini(256, count / 2)
+	var rms_head_sq: float = 0.0
+	var rms_tail_sq: float = 0.0
 	for i in range(count):
 		var v: float = float(wav_bytes.decode_s16(data_off + i * 2)) / 32768.0
 		var av: float = absf(v)
 		if av > peak: peak = av
 		sq_sum += v * v
+		if i < w_n: rms_head_sq += v * v
+		if i >= count - w_n: rms_tail_sq += v * v
 		if i >= count - 4 and av > tail: tail = av
+	var wrap_jump: float = absf(first_v - last_v)
+	var b_n: int = mini(16, count / 2)
+	for bi in range(b_n - 1):
+		var a0: float = float(wav_bytes.decode_s16(data_off + (count - b_n + bi) * 2)) / 32768.0
+		var a1: float = float(wav_bytes.decode_s16(data_off + (count - b_n + bi + 1) * 2)) / 32768.0
+		wrap_jump = maxf(wrap_jump, absf(a1 - a0))
+		var h0: float = float(wav_bytes.decode_s16(data_off + bi * 2)) / 32768.0
+		var h1: float = float(wav_bytes.decode_s16(data_off + (bi + 1) * 2)) / 32768.0
+		wrap_jump = maxf(wrap_jump, absf(h1 - h0))
+	var wrap_rms_diff: float = absf(sqrt(rms_head_sq / float(maxi(1, w_n))) - sqrt(rms_tail_sq / float(maxi(1, w_n))))
 	return {
 		"dur_s": float(count) / float(rate),
 		"peak": peak,
 		"rms": sqrt(sq_sum / float(maxi(1, count))),
 		"seam": absf(first_v - last_v),
 		"tail": tail,
+		"wrap_jump": wrap_jump,
+		"wrap_rms_diff": wrap_rms_diff,
 	}
 
 func _measure_wav(stream: AudioStreamWAV) -> Dictionary:
 	var s: PackedFloat32Array = _extract_samples(stream)
 	if s.is_empty():
-		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
+		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0, "wrap_jump": 0.0, "wrap_rms_diff": 0.0}
 	var peak: float = 0.0
 	var sq_sum: float = 0.0
-	for v in s:
+	var sz: int = s.size()
+	var w_n: int = mini(256, sz / 2)
+	var rms_head_sq: float = 0.0
+	var rms_tail_sq: float = 0.0
+	for i in range(sz):
+		var v: float = s[i]
 		var av: float = absf(v)
 		if av > peak: peak = av
 		sq_sum += v * v
-	var rms: float = sqrt(sq_sum / float(s.size()))
-	var seam: float = absf(s[0] - s[s.size() - 1])
+		if i < w_n: rms_head_sq += v * v
+		if i >= sz - w_n: rms_tail_sq += v * v
+	var seam: float = absf(s[0] - s[sz - 1])
+	var wrap_jump: float = seam
+	var b_n: int = mini(16, sz / 2)
+	for bi in range(b_n - 1):
+		wrap_jump = maxf(wrap_jump, absf(s[sz - b_n + bi + 1] - s[sz - b_n + bi]))
+		wrap_jump = maxf(wrap_jump, absf(s[bi + 1] - s[bi]))
+	var wrap_rms_diff: float = absf(sqrt(rms_head_sq / float(maxi(1, w_n))) - sqrt(rms_tail_sq / float(maxi(1, w_n))))
 	var tail: float = get_tail_peak(stream)
-	return {"dur_s": float(s.size()) / float(maxi(1, stream.mix_rate)), "peak": peak, "rms": rms, "seam": seam, "tail": tail}
+	return {"dur_s": float(sz) / float(maxi(1, stream.mix_rate)), "peak": peak, "rms": sqrt(sq_sum / float(sz)), "seam": seam, "tail": tail, "wrap_jump": wrap_jump, "wrap_rms_diff": wrap_rms_diff}
 
 func export_ci_audio_pack(dir_res_path: String) -> Dictionary:
 	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)

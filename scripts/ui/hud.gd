@@ -23,6 +23,10 @@ func _ready() -> void:
 	_build()
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh()
+	)
 	GameState.pause_changed.connect(func(_p: bool): _refresh())
 	_refresh()
 
@@ -121,7 +125,7 @@ func _process(_delta: float) -> void:
 		return
 	var s := int(GameState.data.get("shift", 1))
 	var rem := int(ceil(maxf(0.0, DataRegistry.SHIFT_DURATION - float(GameState.data.get("shift_time", 0.0)))))
-	_lbl_shift.text = "%s · %ds" % [Loc.tf("hud_shift", [s]), rem]
+	_lbl_shift.text = Loc.tf("hud_shift_timer", [Loc.tf("hud_shift", [s]), rem])
 	_lbl_cash.text = "₮ %s" % Palette.fmt_num(float(GameState.data.get("tugriki", 0.0)))
 	_lbl_ash.text = "♦ %s" % Palette.fmt_num(float(GameState.data.get("ash", 0.0)))
 	var krsk_open: bool = GameState.is_krsk_unlocked()

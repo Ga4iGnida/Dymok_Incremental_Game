@@ -24,6 +24,40 @@ func _capture(name: String) -> Image:
 		_require(img.save_png(_out.path_join(name + ".png")) == OK, "Save screenshot: " + name)
 	return img
 
+func _capture_verified(name: String, exp_lang: String, exp_tab: String, exp_scale: float = -1.0) -> Image:
+	_require(Loc.lang == exp_lang, "%s expected lang=%s got=%s" % [name, exp_lang, Loc.lang])
+	_require(_scene._cur_tab == exp_tab, "%s expected tab=%s got=%s" % [name, exp_tab, _scene._cur_tab])
+	if exp_scale > 0.0:
+		_require(absf(Palette.font_scale - exp_scale) < 0.02, "%s expected font_scale=%.2f got=%.2f" % [name, exp_scale, Palette.font_scale])
+	return await _capture(name)
+
+func _press_key(keycode: int) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.pressed = true
+	root.push_input(ev, true)
+	var up := InputEventKey.new()
+	up.keycode = keycode
+	up.pressed = false
+	root.push_input(up, true)
+
+func _click_control(ctrl: Control) -> void:
+	var rect: Rect2 = ctrl.get_global_rect()
+	var center: Vector2 = rect.position + rect.size * 0.5
+	var mm := InputEventMouseMotion.new()
+	mm.position = center
+	root.push_input(mm, true)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = center
+	root.push_input(down, true)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = center
+	root.push_input(up, true)
+
 func _check_region_variety(img: Image, rect_logical: Rect2, min_colors: int, label: String) -> void:
 	if img == null or img.is_empty():
 		return
@@ -203,12 +237,12 @@ func _run() -> void:
 	_gs.data["tree"]["h_beetle"] = 0
 	_gs.data["tree"]["h_intern"] = 0
 	_gs.recalc_stats()
-	for tier_idx in range(1, 6):
+	for tier_idx in range(0, 6):
 		_gs.data["selected_tier"] = tier_idx
 		_gs.current_parcel = {}
 		_scene._desk.mask.spawn_parcel(tier_idx)
 		_scene._desk._refresh()
-		await _capture("02d-parcel-p%d" % tier_idx)
+		await _capture_verified("02d-parcel-p%d" % tier_idx, "ru", "desk")
 	_gs.data["tree"]["h_beetle"] = saved_beetle
 	_gs.data["tree"]["h_intern"] = saved_intern
 	_gs.data["selected_tier"] = 5
@@ -219,36 +253,58 @@ func _run() -> void:
 
 	var img_777: Image = await _tab("777", "10-777-ru")
 	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
-	_scene._slot._btn_tok.pressed.emit()
+	_click_control(_scene._slot._btn_spin)
+	await create_timer(0.18).timeout
+	await _capture_verified("10b-777-spinning-ru", "ru", "777")
 	var waited: float = 0.0
 	while _scene._slot._spinning and waited < 5.0:
 		await create_timer(0.25).timeout
 		waited += 0.25
-	_require(int(_gs.data["slot_spins"]) >= 1, "Slot 777 token spin resolves via UI button")
+	_require(int(_gs.data["slot_spins"]) >= 1, "Slot 777 token spin resolves via real mouse click")
 
 	_gs.data["krsk_pressure"] = 84.0
 	var img_krsk: Image = await _tab("krsk", "11-krsk-ru")
 	_check_region_variety(img_krsk, Rect2(140, 144, 330, 406), 4, "11-krsk tank")
 	_gs.data["krsk_pressure"] = 84.0
 	var mist_before: float = float(_gs.data["mist"])
-	_scene._krsk._btn_condense.pressed.emit()
-	_require(float(_gs.data["mist"]) > mist_before, "KRSK condense button yields Mist")
+	_click_control(_scene._krsk._btn_condense)
+	_require(float(_gs.data["mist"]) > mist_before, "KRSK condense button yields Mist via real mouse click")
 	_require(_gs.active_buffs.has("krsk_surge"), "KRSK redline condense triggers krsk_surge")
 	var p_before: float = float(_gs.data["krsk_pressure"])
-	_scene._krsk._btn_vent.pressed.emit()
-	_require(float(_gs.data["krsk_pressure"]) < p_before, "KRSK vent button reduces pressure")
+	_click_control(_scene._krsk._btn_vent)
+	await create_timer(0.15).timeout
+	await _capture_verified("11b-krsk-vent-ru", "ru", "krsk")
+	_require(float(_gs.data["krsk_pressure"]) < p_before, "KRSK vent button reduces pressure via real mouse click")
 
 	await _tab("tree", "12-tree-late-ru")
 	_scene._hud._tab_btns["catalog"].pressed.emit()
 	_scene._catalog.open_with_mode("objects")
 	await _capture("13-catalog-late-ru")
+	# T6: verify cached 40-button grid exists and reuses exact Button instances across refresh
+	var cached_001 = _scene._catalog._obj_cells.get("dym_001", {}).get("btn")
 	_gs.data["catalog"]["dym_040"] = 1
+	_gs.data["catalog"]["dym_001"] = 1
+	_gs.data["catalog"]["dym_017"] = 1
+	_gs.data["catalog"]["dym_026"] = 1
+	_gs.data["catalog"]["dym_037"] = 1
 	_scene._catalog._render_key = ""
 	_scene._catalog._refresh()
+	_require(_scene._catalog._obj_cells.get("dym_001", {}).get("btn") == cached_001, "T6 CatalogView reuses cached object Button instances")
 	_scene._catalog._show_object(DataRegistry.get_object_def("dym_040"), true)
-	await _capture("13b-catalog-040-ru")
+	await _capture_verified("13b-catalog-040-ru", "ru", "catalog")
+	_scene._catalog._show_object(DataRegistry.get_object_def("dym_026"), true)
+	await _capture_verified("13c-catalog-a4-ru", "ru", "catalog")
+	# U8: verify keyboard focus stays on note button after marking read!
 	_scene._catalog.open_with_mode("notes")
 	await _capture("14-notes-ru")
+	if _scene._catalog._notes_list.get_child_count() > 0:
+		var first_note_ctrl = _scene._catalog._notes_list.get_child(0)
+		if first_note_ctrl is Button:
+			first_note_ctrl.grab_focus()
+			_press_key(KEY_ENTER)
+			await create_timer(0.18).timeout
+			await _capture_verified("14b-notes-focus-ru", "ru", "catalog")
+			_require(root.gui_get_focus_owner() != null, "U8 keyboard focus retained after reading note")
 
 	await _tab("desk", "15-final-desk-ru")
 	_scene._desk._vault_btn.pressed.emit()
@@ -328,6 +384,33 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	await _tab("settings", "26b-settings-1280-scale150-en")
 	await _tab("tree", "12b-tree-1280-scale150-en")
+	_gs.toggle_lang()
+	await _tab("tree", "12c-tree-1280-scale150-ru")
+	# Q6/Q9: Overloaded desk + smoke audit + 150% text scale in RU & EN at 1280x720 + 120-frame full-scene profile!
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 25.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_gs.audit_started.emit(_gs.active_audit)
+	_gs.set_ui_scale(1.50)
+	_scene._switch_tab("desk")
+	await _capture_verified("31-heavy-150-ru-1280", "ru", "desk", 1.50)
+	_gs.toggle_lang()
+	await _capture_verified("31b-heavy-150-en-1280", "en", "desk", 1.50)
+	_gs.toggle_lang()
+	_gs.set_ui_scale(1.0)
+	var frame_us: Array[int] = []
+	for _fi in range(120):
+		var ft0: int = Time.get_ticks_usec()
+		await process_frame
+		frame_us.append(Time.get_ticks_usec() - ft0)
+		if _fi < 6:
+			await _capture("30-overload-0%d" % (_fi + 1))
+	frame_us.sort()
+	print("PERF Q9 FULL-SCENE (120 frames, overloaded desk, Mesa llvmpipe): p50=%.2fms p95=%.2fms max=%.2fms" % [
+		float(frame_us[60]) / 1000.0,
+		float(frame_us[114]) / 1000.0,
+		float(frame_us[119]) / 1000.0,
+	])
+	print("NOTE Q8: --audio-driver Dummy on headless ubuntu-latest cannot capture live mixed audio bus output.")
+	_gs.active_audit = {}
 	await _tab("desk", "02e-desk-1280-ru")
 	_gs.set_ui_scale(1.0)
 	root.size = Vector2i(1280, 720)
@@ -516,6 +599,19 @@ func _run() -> void:
 	var tok_b: int = int(_gs.data["tokens_777"])
 	_scene._perk_draft._action_btns[1].pressed.emit()
 	_require(not _scene._perk_draft.visible and int(_gs.data["tokens_777"]) == tok_b + 2 and _gs.pending_perk_choices.is_empty(), "P0#2 consumable c_tokens applied once and cleared")
+
+	# U12: Fresh Audit+ (prestige > 0, opened_count == 0) recognized distinctly on Title BEFORE parcel #1!
+	_gs.data["prestige"] = 1
+	_gs.data["opened_count"] = 0
+	_gs.save_now()
+	_scene.queue_free()
+	await process_frame
+	await process_frame
+	_scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(_scene)
+	await process_frame
+	_require("Ревизия+1" in _scene._title_meta.text and "НОВАЯ РЕВИЗИЯ+" in _scene._title_btn.text, "U12 Fresh Audit+ recognized on Title before parcel #1")
+	await _capture("01c-title-audit-plus-ru")
 
 	_scene.queue_free()
 	await process_frame

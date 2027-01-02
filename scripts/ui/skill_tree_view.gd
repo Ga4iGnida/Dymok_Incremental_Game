@@ -61,6 +61,10 @@ func _ready() -> void:
 	_build_ui()
 	GameState.state_changed.connect(_refresh_info)
 	GameState.lang_changed.connect(_refresh_info)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh_info()
+	)
 	visibility_changed.connect(func():
 		if is_visible_in_tree():
 			var cur_def: Dictionary = DataRegistry.get_node_def(_selected_id)
@@ -144,7 +148,7 @@ func _build_ui() -> void:
 	# Инспектор узла справа
 	_info_panel = PanelContainer.new()
 	_info_panel.position = Vector2(964, 62)
-	_info_panel.size = Vector2(304, 436)
+	_info_panel.size = Vector2(304, 580)
 	_info_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 14, 5))
 	add_child(_info_panel)
 
@@ -219,10 +223,16 @@ func _on_map_input(event: InputEvent) -> void:
 		_pan.y = clampf(_pan.y, 80.0, 540.0)
 		_map.queue_redraw()
 
+func _node_size(def: Dictionary) -> Vector2:
+	var base := Vector2(48, 48) if bool(def.get("keystone", false)) else Vector2(NODE_W, NODE_H)
+	var mult: float = 1.0 + (clampf(Palette.font_scale, 1.0, 1.5) - 1.0) * 0.35
+	return base * mult
+
 func _hit_node(mp: Vector2) -> String:
 	for def in DataRegistry.TREE_NODES:
 		var p := _node_screen_pos(def)
-		var r := Rect2(p - Vector2(NODE_W * 0.5, NODE_H * 0.5), Vector2(NODE_W, NODE_H))
+		var sz := _node_size(def)
+		var r := Rect2(p - sz * 0.5, sz)
 		if r.has_point(mp):
 			return String(def["id"])
 	return ""
@@ -375,7 +385,7 @@ func _draw_map() -> void:
 		var afford := GameState.can_buy_node(nid)
 		var bcol: Color = Palette.BRANCH_COLOR.get(String(def["branch"]), Palette.TOXIC)
 		var is_kp := bool(def.get("keystone", false))
-		var sz := Vector2(48, 48) if is_kp else Vector2(NODE_W, NODE_H)
+		var sz := _node_size(def)
 		var r := Rect2(p - sz * 0.5, sz)
 		_map.draw_rect(Rect2(r.position + Vector2(3, 3), r.size), Color(0, 0, 0, 0.72))
 		var maxed := lv >= max_lv
@@ -391,7 +401,7 @@ func _draw_map() -> void:
 		var tag: String = String(label_map.get(nid, ""))
 		var sub: String = "MAX" if maxed else ("%d/%d" % [lv, max_lv])
 		if is_kp:
-			_map.draw_string(f, p + Vector2(-18, 6), "★", HORIZONTAL_ALIGNMENT_CENTER, 36, 16, Palette.GOLD if afford or lv > 0 else Palette.MUTED)
+			_map.draw_string(f, p + Vector2(-sz.x * 0.45, 7), "★", HORIZONTAL_ALIGNMENT_CENTER, int(sz.x * 0.9), Palette.scaled_fs(16, 1.35), Palette.GOLD if afford or lv > 0 else Palette.MUTED)
 		else:
 			# A7: distinct recognizable pixel mini-icons per upgrade effect
 			var gly_p := r.position + Vector2(5, 5)
@@ -413,5 +423,5 @@ func _draw_map() -> void:
 				_map.draw_line(gly_p + Vector2(0, 5), gly_p + Vector2(6, 5), bcol, 1.2)
 			else:
 				_map.draw_line(gly_p, gly_p + Vector2(5, 5), bcol, 1.3)
-			_map.draw_string(f, p + Vector2(-20, -2), tag, HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Palette.WHITE if lv > 0 or afford else (Palette.PAPER_LT if reach else Palette.MUTED))
-			_map.draw_string(f, p + Vector2(-20, 14), sub, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, Palette.TOXIC if maxed else (Palette.GOLD if afford else Palette.MUTED))
+			_map.draw_string(f, p + Vector2(-sz.x * 0.48, -1), tag, HORIZONTAL_ALIGNMENT_CENTER, int(sz.x * 0.96), Palette.scaled_fs(11, 1.28), Palette.WHITE if lv > 0 or afford else (Palette.PAPER_LT if reach else Palette.MUTED))
+			_map.draw_string(f, p + Vector2(-sz.x * 0.48, 15), sub, HORIZONTAL_ALIGNMENT_CENTER, int(sz.x * 0.96), Palette.scaled_fs(10, 1.25), Palette.TOXIC if maxed else (Palette.GOLD if afford else Palette.MUTED))

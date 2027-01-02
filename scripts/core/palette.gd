@@ -144,12 +144,29 @@ static func make_focus_style(border: Color = CYAN, shadow: int = 0) -> StyleBoxF
 	s.anti_aliasing = false
 	return s
 
+static func scaled_fs(base: int, cap: float = 1.50) -> int:
+	return maxi(9, int(round(float(base) * clampf(font_scale, 1.0, cap))))
+
+static func reapply_scale_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is Button and node.has_meta("_base_fs"):
+		var bfs: int = int(node.get_meta("_base_fs"))
+		(node as Button).add_theme_font_size_override("font_size", scaled_fs(bfs, 1.50))
+	elif node is Label and node.has_meta("_base_fs"):
+		var lfs: int = int(node.get_meta("_base_fs"))
+		(node as Label).add_theme_font_size_override("font_size", scaled_fs(lfs, 1.50))
+	elif node is TextEdit:
+		(node as TextEdit).add_theme_font_size_override("font_size", scaled_fs(13, 1.35))
+	for ch in node.get_children():
+		reapply_scale_recursive(ch)
+
 static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEEL_LT, text_col: Color = PAPER_LT, font_size: int = 14, use_title_font: bool = false) -> void:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.set_meta("_base_fs", font_size)
 	btn.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	var scaled_fs: int = maxi(9, int(round(float(font_size) * clampf(font_scale, 1.0, 1.35))))
-	btn.add_theme_font_size_override("font_size", scaled_fs)
+	btn.add_theme_font_size_override("font_size", scaled_fs(font_size, 1.50))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", WHITE)
 	btn.add_theme_color_override("font_pressed_color", GOLD)
@@ -162,9 +179,9 @@ static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEE
 	btn.add_theme_stylebox_override("disabled", make_btn_style(BG_ROOM, CONCRETE, 0))
 
 static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, use_title_font: bool = false) -> void:
+	lbl.set_meta("_base_fs", font_size)
 	lbl.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	var scaled_fs: int = maxi(9, int(round(float(font_size) * clampf(font_scale, 1.0, 1.45))))
-	lbl.add_theme_font_size_override("font_size", scaled_fs)
+	lbl.add_theme_font_size_override("font_size", scaled_fs(font_size, 1.50))
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.05, 0.72))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)

@@ -48,8 +48,8 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(160, 62)
-	panel.size = Vector2(960, 632)
+	panel.position = Vector2(96, 56)
+	panel.size = Vector2(1088, 650)
 	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 18, 6))
 	add_child(panel)
 
@@ -205,8 +205,8 @@ func _ready() -> void:
 	mus_row.add_child(_amb_slider)
 
 	_json_box = TextEdit.new()
-	_json_box.custom_minimum_size = Vector2(0, 148)
-	_json_box.placeholder_text = "{ JSON save data }"
+	_json_box.custom_minimum_size = Vector2(0, 124)
+	_json_box.placeholder_text = Loc.t("set_json_placeholder")
 	_json_box.add_theme_font_override("font", Palette.get_ui_font())
 	_json_box.add_theme_font_size_override("font_size", 13)
 	_json_box.add_theme_color_override("font_color", Palette.PAPER_LT)
@@ -304,6 +304,10 @@ func _ready() -> void:
 
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
+	GameState.settings_changed.connect(func():
+		Palette.reapply_scale_recursive(self)
+		_refresh()
+	)
 	GameState.settings_changed.connect(_refresh)
 	GameState.save_status_changed.connect(func(ok: bool, _msg_txt: String):
 		if not ok:
@@ -448,7 +452,8 @@ func _execute_confirm() -> void:
 	if mode == "import":
 		if GameState.import_save(raw):
 			_set_msg("set_imported", Palette.TOXIC)
-			AudioSynth.play("open_thaumiel", 1.0, -5.0)
+			if not AudioSynth.muted:
+				AudioSynth.play("buy", 1.0, -7.0)
 		else:
 			_set_msg("set_save_failed", Palette.RED_LT)
 			AudioSynth.play("error", 1.0, -6.0)
@@ -533,6 +538,8 @@ func _refresh() -> void:
 	if _btn_ul != null:
 		_btn_ul.text = Loc.t("set_upload_web")
 	_hotkeys.text = Loc.t("set_hotkeys_ext")
+	if _json_box != null:
+		_json_box.placeholder_text = Loc.t("set_json_placeholder")
 	if GameState.save_locked:
 		_msg.text = Loc.t("set_save_locked")
 		_msg.add_theme_color_override("font_color", Palette.RED_LT)

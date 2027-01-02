@@ -76,10 +76,10 @@ const STRINGS := {
 	"slot_no_buffs": {"ru": "ПОКА ПУСТО. ДЁРГАЙ РУЧКУ.", "en": "NONE. PULL THE LEVER."},
 	"slot_win_pair": {"ru": "ПАРА! НЕПЛОХО.", "en": "PAIR! NICE."},
 	"slot_lose": {"ru": "МИМО. НО С ЩЕЛЧКОМ, БЛЯ.", "en": "BUST. STILL ADDICTIVE THOUGH."},
-	"slot_buff_surge": {"ru": "x2 СКРЕТЧ (%ds)", "en": "x2 SCRATCH (%ds)"},
-	"slot_buff_hot": {"ru": "x2.5 ЗОЛА (%ds)", "en": "x2.5 ASH (%ds)"},
-	"slot_buff_magnet": {"ru": "ЧУЙКА НА РАР (%ds)", "en": "RARE NOSE (%ds)"},
-	"slot_buff_veil": {"ru": "ЗАВЕСА 777 x3 (%ds)", "en": "VEIL 777 x3 (%ds)"},
+	"slot_buff_surge": {"ru": "x2 СКРЕТЧ (%dс)", "en": "x2 SCRATCH (%ds)"},
+	"slot_buff_hot": {"ru": "x2.5 ЗОЛА (%dс)", "en": "x2.5 ASH (%ds)"},
+	"slot_buff_magnet": {"ru": "ЧУЙКА НА РАР (%dс)", "en": "RARE NOSE (%ds)"},
+	"slot_buff_veil": {"ru": "ЗАВЕСА 777 x3 (%dс)", "en": "VEIL 777 x3 (%ds)"},
 	"slot_stats": {"ru": "КРУТОК: %d  ·  ДЖЕКПОТОВ: %d", "en": "SPINS: %d  ·  JACKPOTS: %d"},
 
 	# KRSK Station
@@ -121,7 +121,7 @@ const STRINGS := {
 
 	# Night Incidents & Perks
 	"audit_banner": {"ru": "НОЧНОЕ ЧП: %s", "en": "INCIDENT: %s"},
-	"audit_timer": {"ru": "ОСТАЛОСЬ: %ds", "en": "LEFT: %ds"},
+	"audit_timer": {"ru": "ОСТАЛОСЬ: %dс", "en": "LEFT: %ds"},
 	"audit_survived": {"ru": "ВЫВЕЗЛИ СМЕНУ! БЕРИ ПРИЁМ:", "en": "SHIFT SURVIVED! PICK TRICK:"},
 	"audit_curator_open": {"ru": "КАМЕРА ЩЁЛКНУЛА! ЖМИ ШТАМП!", "en": "OFFICE CAM ON! STAMP NOW!"},
 	"audit_curator_ok": {"ru": "ОТМАЗАЛСЯ! +%s♦", "en": "CLEAN! +%s♦"},
@@ -142,7 +142,7 @@ const STRINGS := {
 	"set_save_failed": {"ru": "Не удалось записать сейв", "en": "Could not write save"},
 	"set_exported": {"ru": "JSON В ПОЛЕ (И БУФЕРЕ)", "en": "JSON EXPORTED!"},
 	"set_imported": {"ru": "СЕЙВ ЗАГРУЖЕН!", "en": "SAVE LOADED!"},
-	"set_bad_json": {"ru": "БИТЫЙ JSON, ХУЙНЯ!", "en": "INVALID JSON!"},
+	"set_bad_json": {"ru": "Ошибка синтаксиса JSON — проверь скобки и кавычки.", "en": "JSON syntax error — check brackets and quotes."},
 	"set_stats": {"ru": "Смен: %d · Вскрыто: %d · Ревизий: %d · Время: %s", "en": "Shifts: %d · Opened: %d · Audits: %d · Time: %s"},
 	"set_hotkeys": {"ru": "[Space] Штамп / прочистка шредера · [1-6] Вкладки\n[M] Звук · [L] Язык · [Esc] На приёмку", "en": "[Space] Stamp / unjam shredder · [1-6] Tabs\n[M] Mute · [L] Lang · [Esc] Back to desk"},
 
@@ -236,9 +236,9 @@ const STRINGS := {
 	"vol_test": {"ru": "ТЕСТ", "en": "TEST"},
 	"set_hotkeys_ext": {"ru": "[1–6] станции · [SPACE] штамп/зажор · [P] пауза · [M] звук · [L] RU/EN · [ESC] стол/пауза", "en": "[1–6] tabs · [SPACE] stamp/jam · [P] pause · [M] mute · [L] RU/EN · [ESC] desk/pause"},
 
-	"buff_cash": {"ru": "×%s ₮ %ds", "en": "×%s ₮ %ds"},
-	"buff_ash": {"ru": "×%s ♦ %ds", "en": "×%s ♦ %ds"},
-	"buff_surge": {"ru": "КРСК +25%% %ds", "en": "KRSK +25%% %ds"},
+	"buff_cash": {"ru": "×%s ₮ %dс", "en": "×%s ₮ %ds"},
+	"buff_ash": {"ru": "×%s ♦ %dс", "en": "×%s ♦ %ds"},
+	"buff_surge": {"ru": "КРСК +25%% %dс", "en": "KRSK +25%% %ds"},
 	"krsk_redline_hint": {"ru": "ЗОНА РАЗГОНА 75–94% = +25% ТУМАНА И 15с БАФФА НСК", "en": "OVERDRIVE 75–94% = +25% MIST & 15s NSK SURGE"},
 	"krsk_surge_ready": {"ru": "КОНДЕНС +%s≈ · РАЗГОН!", "en": "CONDENSE +%s≈ · SURGE!"},
 	"toast_krsk_surge": {"ru": "СИБИРСКИЙ РАЗГОН! +25% ₮/♦ на 15с", "en": "SIBERIAN SURGE! +25% ₮/♦ for 15s"},
@@ -248,7 +248,7 @@ const STRINGS := {
 	"slot_high_hint": {"ru": "×3 ставка: ×2.5 Зола/Туман, ×1.75 длительность баффов (EV ₮ прежний)", "en": "×3 stake: ×2.5 Ash/Mist, ×1.75 buff duration (same Cash EV)"},
 	"slot_legend_title": {"ru": "ВЫПЛАТЫ 777", "en": "777 PAYTABLE"},
 	"slot_leg_777": {"ru": "7-7-7 → ×18₮ + ЗАВЕСА", "en": "7-7-7 → ×18₮ + VEIL"},
-	"slot_leg_777_full": {"ru": "7-7-7 → ×18₮ + ЗАВЕСА %ds", "en": "7-7-7 → ×18₮ + VEIL %ds"},
+	"slot_leg_777_full": {"ru": "7-7-7 → ×18₮ + ЗАВЕСА %dс", "en": "7-7-7 → ×18₮ + VEIL %ds"},
 	"slot_leg_veil_desc": {"ru": "ЗАВЕСА = ×2 скретч, ×2.5♦, рар", "en": "VEIL = ×2 scratch, ×2.5♦, rare"},
 	"slot_leg_currencies": {"ru": "₮ ♦ ≈ — игровые ресурсы смены", "en": "₮ ♦ ≈ — in-game shift currencies"},
 	"slot_leg_tug": {"ru": "₮-₮-₮ → ×10.5₮ (пара ×2.55)", "en": "₮-₮-₮ → ×10.5₮ (pair ×2.55)"},
@@ -384,10 +384,10 @@ const STRINGS := {
 	"kkt_writeoff_btn": {"ru": "СПИСАТЬ [X]", "en": "WRITE OFF [X]"},
 	"kkt_writeoff_toast": {"ru": "Золотой чек списан без штрафа.", "en": "Gold receipt written off (no fine)."},
 	"fan_cleared_toast": {"ru": "Вытяжка прогнала дым!", "en": "Exhaust fan cleared the smoke!"},
-	"buff_veil": {"ru": "ЗАВЕСА ×3 %ds", "en": "VEIL ×3 %ds"},
-	"buff_hot": {"ru": "ЖАР ×2.5 %ds", "en": "HOT ×2.5 %ds"},
-	"buff_magnet": {"ru": "МАГНИТ %ds", "en": "MAGNET %ds"},
-	"buff_surge_lbl": {"ru": "РЫВОК %ds", "en": "SURGE %ds"},
+	"buff_veil": {"ru": "ЗАВЕСА ×3 %dс", "en": "VEIL ×3 %ds"},
+	"buff_hot": {"ru": "ЖАР ×2.5 %dс", "en": "HOT ×2.5 %ds"},
+	"buff_magnet": {"ru": "МАГНИТ %dс", "en": "MAGNET %ds"},
+	"buff_surge_lbl": {"ru": "РЫВОК %dс", "en": "SURGE %ds"},
 	"set_ui_scale": {"ru": "ТЕКСТ: %d%%", "en": "TEXT: %d%%"},
 	"cat_unknown_lot": {"ru": "ЛОТ-???", "en": "LOT-???"},
 	"cat_locked_note": {"ru": "ЗАКРЫТО · %s", "en": "LOCKED · %s"},
@@ -425,6 +425,20 @@ const STRINGS := {
 
 	"end_cycle_locked": {"ru": "В этой смене уже выбран другой исход. Второй — в Новой Ревизии+.", "en": "Another ending was already locked this shift. Unlock the other in Fresh Audit+."},
 	"cat_crates_summary": {"ru": "Одна ночь · 40 видов по накладной · Свои: %d · С помощью: %d · Лента: %d", "en": "One night · 40 waybill types · Solo: %d · Co-op: %d · Belt: %d"},
+
+	# Package 3: Exact P4-P6 goals, protocol cues, fresh audit+ title, RU seconds/placeholders, unread focus
+	"dir_to_tier4": {"ru": "Цель: ПАРТИЯ 4 «Жестянка» (%s / 65K₮ %s).", "en": "Goal: BATCH 4 TIN (%s / 65K₮ %s)."},
+	"dir_to_tier5": {"ru": "Цель: ПАРТИЯ 5 «Чёрная папка» (%s / 480K₮ %s).", "en": "Goal: BATCH 5 BLACK FOLDER (%s / 480K₮ %s)."},
+	"dir_to_tier6": {"ru": "Цель: ПАРТИЯ 6 «Ремкомплект шахты» (%s / 6.5M₮ %s).", "en": "Goal: BATCH 6 REPAIR KIT (%s / 6.5M₮ %s)."},
+	"dir_answer_krsk": {"ru": "ТУК-ТУК с Взлётки! Открой [3] КРСК и ответь клапаном.", "en": "KNOCK-KNOCK from Vzlyotka! Open [3] KRSK and vent the valve."},
+	"dir_raise_001": {"ru": "Взлётка держит клапан! Жми «ПОДНЯТЬ КОРОБ №001».", "en": "Vzlyotka holds the valve! Press 'RAISE CRATE #001'."},
+	"title_audit_plus_meta": {"ru": "Новая Ревизия+%d · Опись %d/40 · Записок %d/18", "en": "Fresh Audit+%d · Archive %d/40 · Notes %d/18"},
+	"toast_c_surge": {"ru": "УДАРНЫЙ ФОРСАЖ 35с!", "en": "OVERDRIVE SURGE 35s!"},
+	"set_json_placeholder": {"ru": "{ Данные сохранения JSON }", "en": "{ JSON save data }"},
+	"slot_leg_tri_pair": {"ru": "▲▲▲ → %dс / ▲▲ → %dс", "en": "▲▲▲ → %ds / ▲▲ → %ds"},
+	"hud_shift_timer": {"ru": "%s · %dс", "en": "%s · %ds"},
+	"cat_notes_unread": {"ru": "ЗАПИСКИ (%d/%d · +%d)", "en": "NOTES (%d/%d · +%d)"},
+	"cat_note_read_hint": {"ru": "[Enter / Клик — отметить прочитанной]", "en": "[Enter / Click — mark read]"},
 }
 
 static func t(key: String) -> String:

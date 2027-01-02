@@ -308,7 +308,7 @@ func _step_once(dt: float) -> void:
 					active_audit["curator_cd"] = _rng.randf_range(5.5, 8.0)
 				else:
 					active_audit["curator_open"] = true
-					active_audit["curator_cd"] = 4.2
+					active_audit["curator_cd"] = 6.5 if is_reduced_motion() else 4.2
 					AudioSynth.play("audit", 1.15, -6.0)
 					toast_posted.emit(Loc.t("audit_curator_open"), Palette.RED_LT)
 		if float(active_audit["left"]) <= 0.0:
@@ -644,7 +644,7 @@ func pick_perk(perk_id: String) -> bool:
 		var burst_msg: float = round((120.0 + float(int(data.get("selected_tier", 0))) * 180.0) * float(stats.get("ash_mult", 1.0)))
 		toast_posted.emit("+%s♦!" % Palette.fmt_num(burst_msg), Palette.TOXIC)
 	elif perk_id == "c_surge":
-		toast_posted.emit("OVERDRIVE 35s!", Palette.CYAN)
+		toast_posted.emit(Loc.t("toast_c_surge"), Palette.CYAN)
 	AudioSynth.play("buy", 1.15, -3.0)
 	state_changed.emit()
 	return true
@@ -1029,7 +1029,8 @@ func _grant_story_note(note_id: String) -> Dictionary:
 	unread_notes = get_unread_notes_count()
 	if in_game:
 		AudioSynth.play("note_chime", 1.0, -9.0)
-	toast_posted.emit(Loc.tf("note_found", [(data["notes"] as Array).size()]), Palette.MAGENTA)
+	var note_num: int = int(note_id.substr(1)) if note_id.substr(1).is_valid_int() else (data["notes"] as Array).size()
+	toast_posted.emit(Loc.tf("note_found", [note_num]), Palette.MAGENTA)
 	return ndef
 
 func has_affordable_upgrade() -> bool:
@@ -1636,7 +1637,7 @@ func commit_slot_spin(use_token: bool, high_roller: bool = false) -> Dictionary:
 	var snap: Dictionary = _snapshot_live()
 	if use_token:
 		data["tokens_777"] = int(data["tokens_777"]) - tok_cost
-		paid_label = "%d TOK" % tok_cost
+		paid_label = Loc.tf("slot_tok_short", [tok_cost])
 	else:
 		data["tugriki"] = float(data["tugriki"]) - locked_bet
 		paid_label = "%s₮" % Palette.fmt_num(locked_bet)

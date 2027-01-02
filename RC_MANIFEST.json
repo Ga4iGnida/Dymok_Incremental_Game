@@ -1,7 +1,7 @@
 {
   "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc5",
-  "status": "UNPUBLISHED_RC5_PACK2_VERIFIED",
+  "version": "1.2.0-rc6",
+  "status": "UNPUBLISHED_RC6_PACK3_VERIFIED",
   "branch": "polish/quality-overhaul",
-  "notes": "Package 2 (Astra RC3 re-audit §3/§4/§7.2): unified GameState.step_simulation() time model (desk, shredder, KRSK, audits, belt), separated telemetry (human/coop/auto/discoveries/confirmations/repeat_streak), real duplicate-handoff belt (<=6 repeats after crew hired), preserve_seals intern behavior, exact mixed-batch shred preview==actual, a_fine cap guard & zero-effect node filter, Slot 777 rounding + syn['slot'], strict tier_6 gate, 6 wired live STORY_BEATS, Folder L. 33,087 RUB reconciliation into catalog & endings, two-step coax knock + KRSK valve answer before Crate #001, strict causal 18 notes, truthful Ending/Prestige copy, 4-policy unified CI benchmark & 2 organic A/B routes from 0. Not merged to main, tagged, or published to Pages."
+  "notes": "Package 3 (Astra RC3 §5/§7.3): unified 125/150% text scaling + dynamic reapply across all scenes/overlays, exact P4-P6 & protocol directives, CatalogView cached 40-button grid & focusable keyboard-read notes without forced mode switch, queued non-clobbering toasts with true note numbers & bottom-center beat banner, Fresh Audit+ title recognition, reduced-motion 6.5s CCTV window, parcel lamp tint response, 777 animated lever/blur/glint & KRSK steam/conduit feedback, semantic painterly art patches (dym_001/017/026/037), L3-L6 localization/format-parity/glyph audit, Z1 shred hum resonance, Z3 dual alarm voices & muted-safe import, Z6 wrap-boundary loop metrics, hidden desk/slot idle skip, Web .pck error overlay CI proof, real Q2 keyboard/mouse routes, and Q9 full-scene 120-frame profiler. Not merged to main, tagged, or published to Pages."
 }
