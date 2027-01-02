@@ -120,7 +120,8 @@ func _ready() -> void:
 	Palette.style_button(_btn_pres, Palette.MAGENTA_DK, Palette.GOLD, Palette.WHITE, 14, true)
 	_btn_pres.pressed.connect(func():
 		_post_box.visible = false
-		_pres_confirm_lbl.text = Loc.t("end_pres_confirm_q")
+		var cur_mult: float = GameState.get_prestige_mult()
+		_pres_confirm_lbl.text = Loc.tf("end_pres_compare", [cur_mult, _pending_next_mult])
 		_btn_pres_cancel.text = Loc.t("set_cancel")
 		_btn_pres_yes.text = Loc.tf("end_pres_confirm_yes", [_pending_next_mult])
 		_pres_confirm_box.visible = true
@@ -162,15 +163,7 @@ func _ready() -> void:
 
 func open_ending() -> void:
 	_title.text = Loc.t("end_title")
-	var secs: int = int(float(GameState.data.get("total_playtime", 0.0)))
-	var ts: String = "%02d:%02d" % [secs / 60, secs % 60]
-	_summary.text = Loc.tf("end_summary_line", [
-		ts,
-		int(GameState.data.get("shift", 1)),
-		int(GameState.data.get("opened_count", 0)),
-		GameState.data.get("catalog", {}).size(),
-		GameState.data.get("notes", []).size(),
-	])
+	_update_summary()
 	var already_chosen: String = String(GameState.data.get("cycle_ending_chosen", ""))
 	if already_chosen in ["a", "b"]:
 		_show_post(already_chosen)
@@ -188,6 +181,23 @@ func open_ending() -> void:
 	visible = true
 	_btn_a.grab_focus()
 
+func _update_summary() -> void:
+	var c_secs: int = int(float(GameState.data.get("cycle_playtime", 0.0)))
+	var t_secs: int = int(float(GameState.data.get("total_playtime", 0.0)))
+	var cts: String = "%02d:%02d" % [c_secs / 60, c_secs % 60]
+	var tts: String = "%02d:%02d" % [t_secs / 60, t_secs % 60]
+	_summary.text = Loc.tf("end_summary_line", [
+		tts,
+		int(GameState.data.get("shift", 1)),
+		int(GameState.data.get("opened_count", 0)),
+		GameState.data.get("catalog", {}).size(),
+		GameState.data.get("notes", []).size(),
+	])
+	if _post_box != null and _post_box.visible:
+		var d_obj: int = int(GameState.last_ending_delta.get("obj", 0))
+		var d_note: int = int(GameState.last_ending_delta.get("note", 0))
+		_summary.text += "\n" + Loc.tf("end_delta_line", [d_obj, d_note, cts, tts])
+
 func can_close_post() -> bool:
 	return _post_box.visible
 
@@ -199,6 +209,8 @@ func _show_post(ending_id: String) -> void:
 	var next_mult: float = 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
 	_pending_next_mult = next_mult
 	var bonus_pct: int = int(round((next_mult - 1.0) * 100.0))
+	_title.text = Loc.pick("ФИНАЛ A — ТИХАЯ СМЕНА", "ENDING A — QUIET SHIFT") if ending_id == "a" else Loc.pick("ФИНАЛ B — ХАЙП НА АРВИТО", "ENDING B — ARVITO HYPE")
+	_title.add_theme_color_override("font_color", Palette.CYAN if ending_id == "a" else Palette.GOLD)
 	_body.text = Loc.tf("end_a_text" if ending_id == "a" else "end_b_text", [bonus_pct])
 	var unlocked_e: Array = GameState.data.get("endings_unlocked", [])
 	var e_str: String = ", ".join(unlocked_e).to_upper() if not unlocked_e.is_empty() else Loc.t("end_none")
@@ -209,4 +221,5 @@ func _show_post(ending_id: String) -> void:
 	_btn_keep.text = Loc.t("end_keep_playing")
 	_btn_pres.text = Loc.tf("end_prestige", [next_mult])
 	_post_box.visible = true
+	_update_summary()
 	_btn_keep.grab_focus()

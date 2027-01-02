@@ -1,39 +1,83 @@
 extends Node
 
-# Процедурный ретро-синтез через кэшированные AudioStreamWAV (ноль внешних аудиофайлов).
+# Original procedural audio engine: 6 material scratch Foley banks, 4 ambient room loops,
+# 5 sparse midnight music beds, 3 independent channels (music / ambient / sfx),
+# dynamic ducking, priority alarm voice, separate RNG (Z5), and 5ms fade-out tails (Z6).
 const MIX_RATE := 22050
 const PENTA := [1.0, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5, 3.0]
 
 var muted: bool = false
 var sfx_volume: float = 0.75
+var music_volume: float = 0.55
+var ambient_volume: float = 0.60
+
 var _streams: Dictionary = {}
+var _music_streams: Dictionary = {}
+var _ambient_streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
+var _alarm_player: AudioStreamPlayer
+var _music_player: AudioStreamPlayer
+var _ambient_player: AudioStreamPlayer
+var _cur_scene: String = ""
+var _duck_timer: float = 0.0
+var _duck_db: float = 0.0
 var _last_scratch_ms: int = 0
 var _last_key_ms: Dictionary = {}
 var _next_player: int = 0
-var _rng := RandomNumberGenerator.new()
+var _audio_rng := RandomNumberGenerator.new()
 
 const _THROTTLE_MS := {
 	"shred": 90,
 	"coin": 65,
 	"slot_tick": 45,
 	"tab": 40,
+	"open_dup": 110,
 }
 
+const _PRIORITY_KEYS := ["audit", "jam", "ending_a", "ending_b", "ending", "slot_jackpot"]
+
 func _ready() -> void:
-	_rng.seed = 147777
+	_audio_rng.seed = 147777
 	for i in range(10):
 		var p := AudioStreamPlayer.new()
 		p.bus = "Master"
 		add_child(p)
 		_players.append(p)
+	_alarm_player = AudioStreamPlayer.new()
+	_alarm_player.bus = "Master"
+	add_child(_alarm_player)
+	_music_player = AudioStreamPlayer.new()
+	_music_player.bus = "Master"
+	add_child(_music_player)
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.bus = "Master"
+	add_child(_ambient_player)
 	_build_cache()
+	apply_volumes()
+
+func _process(delta: float) -> void:
+	if _duck_timer > 0.0:
+		_duck_timer = maxf(0.0, _duck_timer - delta)
+	var target_duck: float = -5.5 if _duck_timer > 0.0 else 0.0
+	if absf(_duck_db - target_duck) > 0.05:
+		_duck_db = lerpf(_duck_db, target_duck, minf(1.0, delta * 8.0))
+		_update_bed_volumes()
 
 func _build_cache() -> void:
-	_streams["scratch_paper"] = _gen_noise(0.055, 0.35, 0.25, 0.6)
-	_streams["scratch_foil"] = _gen_noise(0.045, 0.85, 0.22, 0.9)
-	_streams["scratch_metal"] = _gen_metal_scrape(0.06, 820.0, 0.22)
+	# Z2: 6 distinct material Foley scratch streams
+	_streams["scratch_kraft"] = _gen_noise(0.060, 0.34, 0.25, 0.65)
+	_streams["scratch_foil"] = _gen_noise(0.048, 0.88, 0.22, 0.95)
+	_streams["scratch_twine"] = _gen_noise(0.062, 0.22, 0.26, 0.45)
+	_streams["scratch_tin"] = _gen_metal_scrape(0.064, 920.0, 0.22)
+	_streams["scratch_folder"] = _gen_noise(0.052, 0.56, 0.23, 0.72)
+	_streams["scratch_steel"] = _gen_metal_scrape(0.072, 620.0, 0.24)
+	# Legacy aliases kept for compatibility
+	_streams["scratch_paper"] = _streams["scratch_kraft"]
+	_streams["scratch_metal"] = _streams["scratch_tin"]
+
 	_streams["seal"] = _gen_pop(0.11, 520.0, 110.0, 0.45)
+	_streams["latch"] = _gen_metal_scrape(0.085, 510.0, 0.32)
+	_streams["open_dup"] = _gen_tone(0.055, 420.0, 520.0, 0.16, false)
 	_streams["open_safe"] = _gen_arp([330.0, 440.0], 0.06, 0.28, false)
 	_streams["open_euclid"] = _gen_arp([392.0, 494.0, 587.0], 0.06, 0.32, false)
 	_streams["open_keter"] = _gen_arp([440.0, 554.0, 659.0, 880.0], 0.055, 0.36, true)
@@ -51,12 +95,88 @@ func _build_cache() -> void:
 	_streams["audit"] = _gen_arp([220.0, 196.0, 220.0, 196.0], 0.09, 0.36, true)
 	_streams["error"] = _gen_tone(0.14, 175.0, 110.0, 0.30, true)
 	_streams["ending"] = _gen_arp([262.0, 330.0, 392.0, 523.0, 659.0, 784.0], 0.11, 0.36, false)
+	_streams["ending_a"] = _gen_arp([262.0, 330.0, 392.0, 494.0, 523.0], 0.14, 0.32, false)
+	_streams["ending_b"] = _gen_arp([294.0, 370.0, 440.0, 587.0, 659.0, 880.0], 0.10, 0.34, true)
 	_streams["vent"] = _gen_noise(0.28, 0.45, 0.24, 0.25)
 	_streams["tab"] = _gen_tone(0.035, 620.0, 460.0, 0.14, false)
 	_streams["note_chime"] = _gen_arp([587.0, 880.0], 0.12, 0.24, false)
 	_streams["krsk_surge"] = _gen_arp([440.0, 659.0, 880.0, 1175.0], 0.055, 0.30, false)
 	_streams["pause"] = _gen_tone(0.045, 290.0, 210.0, 0.16, false)
 	_streams["stamp_idle"] = _gen_pop(0.05, 190.0, 95.0, 0.18)
+
+	# Z1: 4 seamless ambient room loops (short 3.0s buffers for fast Web/CI boot)
+	_ambient_streams["title"] = _gen_ambient_loop(3.0, 52.0, 0.18, 0.09)
+	_ambient_streams["desk"] = _gen_ambient_loop(3.0, 60.0, 0.08, 0.07)
+	_ambient_streams["777"] = _gen_ambient_loop(3.0, 74.0, 0.12, 0.10)
+	_ambient_streams["krsk"] = _gen_ambient_loop(3.0, 44.0, 0.26, 0.11)
+
+	# Z1: 5 sparse original midnight procedural music beds (4.0s loopable phrases)
+	_music_streams["title"] = _gen_music_loop([146.83, 0.0, 220.0, 174.61, 0.0, 196.0, 146.83, 0.0], 0.50, 110.0, 0.14)
+	_music_streams["shift"] = _gen_music_loop([130.81, 164.81, 0.0, 196.0, 146.83, 0.0, 174.61, 164.81], 0.50, 98.0, 0.12)
+	_music_streams["climax"] = _gen_music_loop([110.0, 130.81, 164.81, 0.0, 146.83, 130.81, 123.47, 0.0], 0.50, 82.4, 0.14)
+	_music_streams["end_a"] = _gen_music_loop([130.81, 196.0, 246.94, 0.0, 164.81, 196.0, 0.0, 0.0], 0.55, 65.4, 0.12)
+	_music_streams["end_b"] = _gen_music_loop([146.83, 220.0, 293.66, 329.63, 0.0, 261.63, 220.0, 0.0], 0.45, 73.4, 0.13)
+
+func apply_volumes() -> void:
+	if muted:
+		for p in _players:
+			p.stop()
+		if _alarm_player != null:
+			_alarm_player.stop()
+	_update_bed_volumes()
+
+func _update_bed_volumes() -> void:
+	if _music_player != null:
+		if muted or music_volume <= 0.001:
+			_music_player.volume_db = -80.0
+		else:
+			_music_player.volume_db = -14.0 + _duck_db + linear_to_db(clampf(music_volume, 0.001, 1.0))
+	if _ambient_player != null:
+		if muted or ambient_volume <= 0.001:
+			_ambient_player.volume_db = -80.0
+		else:
+			_ambient_player.volume_db = -16.0 + _duck_db * 0.65 + linear_to_db(clampf(ambient_volume, 0.001, 1.0))
+
+func set_scene_audio(scene_key: String) -> void:
+	if scene_key == _cur_scene:
+		return
+	_cur_scene = scene_key
+	var amb_key: String = "desk"
+	var mus_key: String = "shift"
+	match scene_key:
+		"title":
+			amb_key = "title"
+			mus_key = "title"
+		"777":
+			amb_key = "777"
+			mus_key = "shift"
+		"krsk":
+			amb_key = "krsk"
+			mus_key = "climax"
+		"end_a":
+			amb_key = "desk"
+			mus_key = "end_a"
+		"end_b":
+			amb_key = "777"
+			mus_key = "end_b"
+		"climax":
+			amb_key = "krsk"
+			mus_key = "climax"
+		_:
+			amb_key = "desk"
+			mus_key = "shift"
+	if _ambient_player != null and _ambient_streams.has(amb_key):
+		if _ambient_player.stream != _ambient_streams[amb_key]:
+			_ambient_player.stream = _ambient_streams[amb_key]
+			_ambient_player.play()
+	if _music_player != null and _music_streams.has(mus_key):
+		if _music_player.stream != _music_streams[mus_key]:
+			_music_player.stream = _music_streams[mus_key]
+			_music_player.play()
+	_update_bed_volumes()
+
+func trigger_duck(dur: float = 0.85) -> void:
+	_duck_timer = maxf(_duck_timer, dur)
 
 func play(key: String, pitch: float = 1.0, vol_db: float = -4.0) -> void:
 	if muted or sfx_volume <= 0.001 or not _streams.has(key):
@@ -67,131 +187,229 @@ func play(key: String, pitch: float = 1.0, vol_db: float = -4.0) -> void:
 		if now - last < int(_THROTTLE_MS[key]):
 			return
 		_last_key_ms[key] = now
-	var p := _players[_next_player]
-	_next_player = (_next_player + 1) % _players.size()
-	p.stream = _streams[key]
-	p.pitch_scale = clampf(pitch, 0.5, 2.8)
-	p.volume_db = vol_db + linear_to_db(clampf(sfx_volume, 0.001, 1.0))
-	p.play()
+	var is_prio: bool = _PRIORITY_KEYS.has(key)
+	var target_p: AudioStreamPlayer = _alarm_player if is_prio else _players[_next_player]
+	if not is_prio:
+		_next_player = (_next_player + 1) % _players.size()
+	else:
+		trigger_duck(1.0)
+	target_p.stream = _streams[key]
+	target_p.pitch_scale = clampf(pitch, 0.5, 2.8)
+	target_p.volume_db = vol_db + linear_to_db(clampf(sfx_volume, 0.001, 1.0))
+	target_p.play()
 
 func play_scratch(material: int, combo: float) -> void:
 	if muted or sfx_volume <= 0.001:
 		return
-	var now := Time.get_ticks_msec()
+	var now: int = Time.get_ticks_msec()
 	if now - _last_scratch_ms < 58:
 		return
 	_last_scratch_ms = now
-	var key := "scratch_paper"
-	if material == 1 or material == 4:
-		key = "scratch_foil"
-	elif material >= 3:
-		key = "scratch_metal"
-	var idx := clampi(int(combo * 1.5), 0, PENTA.size() - 1)
-	var pitch: float = 0.85 + (float(PENTA[idx]) - 1.0) * 0.35 + _rng.randf_range(-0.06, 0.06)
+	var keys := ["scratch_kraft", "scratch_foil", "scratch_twine", "scratch_tin", "scratch_folder", "scratch_steel"]
+	var key: String = String(keys[clampi(material, 0, keys.size() - 1)])
+	var idx: int = clampi(int(combo * 1.5), 0, PENTA.size() - 1)
+	var pitch: float = 0.85 + (float(PENTA[idx]) - 1.0) * 0.35 + _audio_rng.randf_range(-0.06, 0.06)
 	play(key, pitch, -9.0)
 
-func play_open(rarity: String) -> void:
-	var key := "open_" + rarity
+func play_open(rarity: String, is_new: bool = true) -> void:
+	if not is_new:
+		play("open_dup", _audio_rng.randf_range(0.92, 1.08), -9.0)
+		return
+	var key: String = "open_" + rarity
 	if not _streams.has(key):
 		key = "open_safe"
+	if rarity in ["keter", "thaumiel", "redacted"]:
+		trigger_duck(0.9)
 	play(key, 1.0, -3.0)
 
 func play_coin(combo: float) -> void:
-	var idx := clampi(int(combo * 2.0), 0, PENTA.size() - 1)
-	play("coin", 0.85 + PENTA[idx] * 0.22, -7.0)
+	var idx: int = clampi(int(combo * 2.0), 0, PENTA.size() - 1)
+	play("coin", 0.85 + float(PENTA[idx]) * 0.22, -7.0)
 
-func _make_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+func export_ci_mix_wav(abs_path: String) -> bool:
+	# Synthesizes a short 4.0s deterministic preview mixing desk ambient, shift music & 6 material cues for CI inspection
+	var n: int = int(4.0 * MIX_RATE)
+	var mix := PackedFloat32Array()
+	mix.resize(n)
+	var amb: PackedFloat32Array = _extract_samples(_ambient_streams.get("desk"))
+	var mus: PackedFloat32Array = _extract_samples(_music_streams.get("shift"))
+	for i in range(n):
+		var a: float = amb[i % maxi(1, amb.size())] if not amb.is_empty() else 0.0
+		var m: float = mus[i % maxi(1, mus.size())] if not mus.is_empty() else 0.0
+		mix[i] = clampf(a * 0.45 + m * 0.55, -0.95, 0.95)
+	var cues := ["scratch_kraft", "scratch_foil", "scratch_twine", "scratch_tin", "scratch_folder", "scratch_steel", "seal", "open_thaumiel"]
+	for c_idx in range(cues.size()):
+		var cs: PackedFloat32Array = _extract_samples(_streams.get(cues[c_idx]))
+		var start_i: int = int(float(c_idx) * 0.45 * MIX_RATE)
+		for j in range(cs.size()):
+			var idx: int = start_i + j
+			if idx >= n:
+				break
+			mix[idx] = clampf(mix[idx] + cs[j] * 0.7, -0.95, 0.95)
+	_apply_fade_tail(mix, 120)
+	var wav: AudioStreamWAV = _make_wav(mix, false)
+	return wav.save_to_wav(abs_path) == OK
+
+func get_tail_peak(stream: AudioStreamWAV) -> float:
+	var s: PackedFloat32Array = _extract_samples(stream)
+	if s.is_empty():
+		return 0.0
+	var peak: float = 0.0
+	var start_i: int = maxi(0, s.size() - 4)
+	for i in range(start_i, s.size()):
+		peak = maxf(peak, absf(s[i]))
+	return peak
+
+func _extract_samples(stream: AudioStreamWAV) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if stream == null or stream.data.is_empty():
+		return out
+	var count: int = stream.data.size() / 2
+	out.resize(count)
+	for i in range(count):
+		out[i] = float(stream.data.decode_s16(i * 2)) / 32768.0
+	return out
+
+func _apply_fade_tail(samples: PackedFloat32Array, fade_n: int = 110) -> void:
+	var sz: int = samples.size()
+	var fn: int = mini(fade_n, sz / 2)
+	for i in range(fn):
+		var k: float = float(i) / maxf(1.0, float(fn))
+		samples[sz - 1 - i] *= k
+
+func _make_wav(samples: PackedFloat32Array, looped: bool = false) -> AudioStreamWAV:
+	if not looped:
+		_apply_fade_tail(samples, 110) # ~5ms tail to prevent clicks (Z6)
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
 	for i in range(samples.size()):
-		var v := clampi(int(round(clampf(samples[i], -1.0, 1.0) * 32767.0)), -32768, 32767)
+		var v: int = clampi(int(round(clampf(samples[i], -1.0, 1.0) * 32767.0)), -32768, 32767)
 		bytes.encode_s16(i * 2, v)
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = MIX_RATE
 	wav.stereo = false
 	wav.data = bytes
+	if looped:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = samples.size()
 	return wav
 
 func _gen_noise(dur: float, brightness: float, amp: float, decay: float) -> AudioStreamWAV:
-	var n := int(dur * MIX_RATE)
+	var n: int = int(dur * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var prev := 0.0
+	var prev: float = 0.0
 	for i in range(n):
-		var t := float(i) / float(n)
-		var env := pow(1.0 - t, 1.2 + decay * 2.0)
-		var white := _rng.randf_range(-1.0, 1.0)
-		var sig := lerpf(prev, white, brightness)
+		var t: float = float(i) / float(n)
+		var env: float = pow(1.0 - t, 1.2 + decay * 2.0)
+		var white: float = _audio_rng.randf_range(-1.0, 1.0)
+		var sig: float = lerpf(prev, white, brightness)
 		prev = sig
 		out[i] = (white - prev * (1.0 - brightness) * 0.5) * env * amp
 	return _make_wav(out)
 
 func _gen_crunch(dur: float, amp: float) -> AudioStreamWAV:
-	var n := int(dur * MIX_RATE)
+	var n: int = int(dur * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var hold := 0.0
+	var hold: float = 0.0
 	for i in range(n):
-		var t := float(i) / float(n)
+		var t: float = float(i) / float(n)
 		if i % 9 == 0:
-			hold = _rng.randf_range(-1.0, 1.0)
-		var gate := 1.0 if ((i / 180) % 2 == 0) else 0.45
+			hold = _audio_rng.randf_range(-1.0, 1.0)
+		var gate: float = 1.0 if ((i / 180) % 2 == 0) else 0.45
 		out[i] = hold * gate * (1.0 - t * 0.7) * amp
 	return _make_wav(out)
 
 func _gen_metal_scrape(dur: float, freq: float, amp: float) -> AudioStreamWAV:
-	var n := int(dur * MIX_RATE)
+	var n: int = int(dur * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	for i in range(n):
-		var t := float(i) / float(n)
-		var env := (1.0 - t) * (1.0 - t)
-		var sq := 1.0 if sin(TAU * freq * float(i) / MIX_RATE) > 0.0 else -1.0
-		out[i] = (sq * 0.4 + _rng.randf_range(-0.6, 0.6)) * env * amp
+		var t: float = float(i) / float(n)
+		var env: float = (1.0 - t) * (1.0 - t)
+		var sq: float = 1.0 if sin(TAU * freq * float(i) / MIX_RATE) > 0.0 else -1.0
+		out[i] = (sq * 0.4 + _audio_rng.randf_range(-0.6, 0.6)) * env * amp
 	return _make_wav(out)
 
 func _gen_pop(dur: float, f0: float, f1: float, amp: float) -> AudioStreamWAV:
-	var n := int(dur * MIX_RATE)
+	var n: int = int(dur * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var phase := 0.0
+	var phase: float = 0.0
 	for i in range(n):
-		var t := float(i) / float(n)
-		var f := lerpf(f0, f1, t)
+		var t: float = float(i) / float(n)
+		var f: float = lerpf(f0, f1, t)
 		phase += TAU * f / MIX_RATE
-		var env := pow(1.0 - t, 1.8)
-		out[i] = (sin(phase) * 0.7 + _rng.randf_range(-0.25, 0.25) * (1.0 - t)) * env * amp
+		var env: float = pow(1.0 - t, 1.8)
+		out[i] = (sin(phase) * 0.7 + _audio_rng.randf_range(-0.25, 0.25) * (1.0 - t)) * env * amp
 	return _make_wav(out)
 
 func _gen_tone(dur: float, f0: float, f1: float, amp: float, square: bool) -> AudioStreamWAV:
-	var n := int(dur * MIX_RATE)
+	var n: int = int(dur * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var phase := 0.0
+	var phase: float = 0.0
 	for i in range(n):
-		var t := float(i) / float(n)
+		var t: float = float(i) / float(n)
 		phase += TAU * lerpf(f0, f1, t) / MIX_RATE
-		var s := sin(phase)
+		var s: float = sin(phase)
 		if square:
 			s = 0.75 if s >= 0.0 else -0.75
 		out[i] = s * (1.0 - t) * amp
 	return _make_wav(out)
 
 func _gen_arp(freqs: Array, step_dur: float, amp: float, square: bool) -> AudioStreamWAV:
-	var step_n := int(step_dur * MIX_RATE)
-	var n := step_n * freqs.size()
+	var step_n: int = int(step_dur * MIX_RATE)
+	var n: int = step_n * freqs.size()
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var phase := 0.0
+	var phase: float = 0.0
 	for idx in range(freqs.size()):
-		var f := float(freqs[idx])
+		var f: float = float(freqs[idx])
 		for j in range(step_n):
-			var t := float(j) / float(step_n)
+			var t: float = float(j) / float(step_n)
 			phase += TAU * f / MIX_RATE
-			var s := sin(phase)
+			var s: float = sin(phase)
 			if square:
 				s = 0.65 if s >= 0.0 else -0.65
-			var env := clampf((1.0 - t * 0.85), 0.0, 1.0)
+			var env: float = clampf(1.0 - t * 0.85, 0.0, 1.0)
 			out[idx * step_n + j] = s * env * amp
 	return _make_wav(out)
+
+func _gen_ambient_loop(dur: float, hum_hz: float, hiss_amp: float, hum_amp: float) -> AudioStreamWAV:
+	var n: int = int(dur * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(n)
+		var lfo: float = 0.75 + 0.25 * sin(TAU * t)
+		var hum: float = sin(TAU * hum_hz * float(i) / MIX_RATE) * 0.65 + sin(TAU * hum_hz * 2.0 * float(i) / MIX_RATE) * 0.25
+		lp = lerpf(lp, _audio_rng.randf_range(-1.0, 1.0), 0.06)
+		out[i] = (hum * hum_amp + lp * hiss_amp) * lfo
+	# Seamless crossfade edge
+	var xf: int = mini(600, n / 8)
+	for i in range(xf):
+		var k: float = float(i) / float(xf)
+		out[i] = lerpf(out[n - xf + i], out[i], k)
+	return _make_wav(out, true)
+
+func _gen_music_loop(notes: Array, step_dur: float, drone_hz: float, amp: float) -> AudioStreamWAV:
+	var step_n: int = int(step_dur * MIX_RATE)
+	var n: int = step_n * notes.size()
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in range(n):
+		var step_i: int = mini(notes.size() - 1, i / maxi(1, step_n))
+		var local_t: float = float(i % maxi(1, step_n)) / float(maxi(1, step_n))
+		var freq: float = float(notes[step_i])
+		var drone: float = sin(TAU * drone_hz * float(i) / MIX_RATE) * 0.32
+		var voice: float = 0.0
+		if freq > 0.0:
+			var env: float = minf(1.0, local_t * 14.0) * pow(1.0 - local_t, 1.9)
+			voice = (sin(TAU * freq * float(i) / MIX_RATE) * 0.75 + sin(TAU * freq * 2.0 * float(i) / MIX_RATE) * 0.20) * env
+		out[i] = (drone + voice) * amp
+	return _make_wav(out, true)

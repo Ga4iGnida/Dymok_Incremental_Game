@@ -170,9 +170,13 @@ func _ready() -> void:
 	)
 	GameState.recovery_needed.connect(_show_recovery)
 
+	GameState.ending_triggered.connect(func(eid: String):
+		AudioSynth.set_scene_audio("end_a" if eid == "a" else "end_b")
+	)
 	if GameState.load_status == "needs_recovery":
 		_show_recovery({"error": GameState.recovery_error, "raw": GameState.recovery_raw})
 	else:
+		AudioSynth.set_scene_audio("title")
 		_title_btn.grab_focus()
 
 func _build_pause_overlay() -> void:
@@ -516,6 +520,8 @@ func _switch_tab(tab_id: String) -> void:
 		GameState.push_pause_reason("menu_tab")
 	if tab_id == "catalog":
 		_catalog.open_with_mode("notes" if GameState.unread_notes > 0 else "objects", GameState.unread_notes)
+	if tab_id in ["desk", "777", "krsk"]:
+		AudioSynth.set_scene_audio("climax" if (tab_id == "desk" and bool(GameState.data.get("vault_unlocked", false))) else tab_id)
 	_hud.set_active_tab(tab_id)
 	var views: Dictionary = {
 		"desk": _desk,

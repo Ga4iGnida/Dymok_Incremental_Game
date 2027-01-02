@@ -19,6 +19,8 @@ func default_settings() -> Dictionary:
 		"lang": "ru",
 		"muted": false,
 		"sfx_volume": 0.75,
+		"music_volume": 0.55,
+		"ambient_volume": 0.60,
 		"reduced_motion": false,
 		"one_hand_scratch": false,
 	}
@@ -40,8 +42,9 @@ func load_settings() -> Dictionary:
 		out["lang"] = "en" if String(raw["lang"]) == "en" else "ru"
 	if raw.has("muted") and typeof(raw["muted"]) == TYPE_BOOL:
 		out["muted"] = bool(raw["muted"])
-	if raw.has("sfx_volume") and (typeof(raw["sfx_volume"]) == TYPE_INT or typeof(raw["sfx_volume"]) == TYPE_FLOAT):
-		out["sfx_volume"] = clampf(float(raw["sfx_volume"]), 0.0, 1.0)
+	for vk in ["sfx_volume", "music_volume", "ambient_volume"]:
+		if raw.has(vk) and (typeof(raw[vk]) == TYPE_INT or typeof(raw[vk]) == TYPE_FLOAT):
+			out[vk] = clampf(float(raw[vk]), 0.0, 1.0)
 	if raw.has("reduced_motion") and typeof(raw["reduced_motion"]) == TYPE_BOOL:
 		out["reduced_motion"] = bool(raw["reduced_motion"])
 	if raw.has("one_hand_scratch") and typeof(raw["one_hand_scratch"]) == TYPE_BOOL:
@@ -54,8 +57,9 @@ func write_settings(settings: Dictionary) -> bool:
 		clean["lang"] = "en" if String(settings["lang"]) == "en" else "ru"
 	if settings.has("muted"):
 		clean["muted"] = bool(settings["muted"])
-	if settings.has("sfx_volume"):
-		clean["sfx_volume"] = clampf(float(settings["sfx_volume"]), 0.0, 1.0)
+	for vk in ["sfx_volume", "music_volume", "ambient_volume"]:
+		if settings.has(vk):
+			clean[vk] = clampf(float(settings[vk]), 0.0, 1.0)
 	if settings.has("reduced_motion"):
 		clean["reduced_motion"] = bool(settings["reduced_motion"])
 	if settings.has("one_hand_scratch"):

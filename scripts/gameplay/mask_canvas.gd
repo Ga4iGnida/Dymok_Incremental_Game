@@ -416,12 +416,10 @@ func _draw() -> void:
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
 	var thickness: float = 8.0 + float(tier) * 2.0
 
-	# Grounded contact shadow & 2.5D side bevel thickness
-	draw_rect(Rect2(12, 12 + thickness * 0.5, w, h), Color(0.01, 0.02, 0.03, 0.62))
-	draw_rect(Rect2(0, h, w, thickness), Color(String(pdef["col_dk"])).darkened(0.38))
-	draw_rect(Rect2(0, h + thickness - 2, w, 2), Palette.INK)
-	draw_rect(Rect2(w, 6, 8, h + thickness - 6), Color(String(pdef["col_dk"])).darkened(0.48))
-	draw_rect(Rect2(w + 6, 6, 2, h + thickness - 6), Palette.INK)
+	# Grounded soft contact shadow & subtle material bevel
+	draw_rect(Rect2(10, 12 + thickness * 0.5, w, h), Color(0.01, 0.02, 0.03, 0.48))
+	draw_rect(Rect2(0, h, w, thickness * 0.7), Color(String(pdef["col_dk"])).darkened(0.32))
+	draw_rect(Rect2(w, 6, 6, h + thickness * 0.7 - 6), Color(String(pdef["col_dk"])).darkened(0.42))
 
 	# --- Cohesive inner liner + REAL pre-rolled object art (A3) ---
 	var r_str: String = String(preview_obj.get("rarity", "safe"))
@@ -447,12 +445,13 @@ func _draw() -> void:
 		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
 		draw_string(font_t, Vector2(24, 38), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, r_col)
 		if preview_tex != null:
-			var box_sz: float = 188.0
+			var box_sz: float = 196.0
 			var bx: float = (w - box_sz) * 0.5
 			var by: float = (h - box_sz) * 0.5 - 4.0
-			draw_rect(Rect2(bx - 6, by - 6, box_sz + 12, box_sz + 12), Color(0, 0, 0, 0.52))
+			draw_rect(Rect2(bx - 4, by - 4, box_sz + 8, box_sz + 8), Color(0, 0, 0, 0.36))
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)
-			draw_rect(Rect2(bx - 2, by - 2, box_sz + 4, box_sz + 4), r_col, false, 2.0)
+		if bool(preview_obj.get("clue", false)):
+			draw_string(font_t, Vector2(w - 128, 38), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 108, 11, Palette.GOLD)
 		var name_txt: String = Loc.pick(String(preview_obj.get("name_ru", "")), String(preview_obj.get("name_en", "")))
 		draw_string(ui_f, Vector2(24, h - 22), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 48, 16, Palette.WHITE)
 
@@ -460,24 +459,22 @@ func _draw() -> void:
 	if _wrap_tex != null:
 		draw_texture_rect(_wrap_tex, Rect2(0, 0, w, h), false)
 
-	# Wax seal emblem & crack stages (P0/P2/P3/P4/P5)
+	# Subtle organic wax seal emblem & crack stages (no harsh neon ring!)
 	if not seal_broken and not is_open and tier != 1:
 		var sp: Vector2 = Vector2(seal_center.x * CELL_PX, seal_center.y * CELL_PX)
-		var s_col: Color = Palette.GOLD if is_golden else Color(String(pdef["seal_col"]))
-		var sr: float = float(seal_radius) * CELL_PX * 0.78
+		var s_col: Color = Palette.GOLD if is_golden else Color(String(pdef["seal_col"])).darkened(0.18)
+		var sr: float = float(seal_radius) * CELL_PX * 0.72
 		if int(GameState.data.get("opened_count", 0)) == 0 and not GameState.is_reduced_motion():
-			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-			draw_arc(sp, sr + 10.0 + pulse * 8.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.75), 3.0)
-		# Crisp wax badge drawn over seal center
-		draw_circle(sp + Vector2(2, 3), sr, Color(0.05, 0.03, 0.03, 0.45))
-		draw_circle(sp, sr, s_col.darkened(0.32))
+			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+			draw_arc(sp, sr + 8.0 + pulse * 6.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.35, 0.45), 2.0)
+		draw_circle(sp + Vector2(2, 3), sr, Color(0.05, 0.03, 0.03, 0.35))
+		draw_circle(sp, sr, s_col.darkened(0.28))
 		draw_circle(sp, sr - 3.0, s_col)
-		draw_arc(sp, sr - 6.0, 0.0, TAU, 20, s_col.lightened(0.28), 2.0)
-		# Crack overlay proportional to seal damage (G1!)
+		draw_arc(sp, sr - 6.0, 0.0, TAU, 20, s_col.lightened(0.20), 1.5)
 		if seal_hp < seal_max_hp:
-			draw_line(sp + Vector2(-sr * 0.5, -sr * 0.4), sp + Vector2(sr * 0.4, sr * 0.5), Palette.INK, 3.0)
+			draw_line(sp + Vector2(-sr * 0.5, -sr * 0.4), sp + Vector2(sr * 0.4, sr * 0.5), Palette.INK, 2.5)
 			draw_line(sp + Vector2(0, -sr * 0.5), sp + Vector2(-sr * 0.3, sr * 0.4), Palette.INK, 2.0)
-		draw_string(Palette.get_ui_font(), sp + Vector2(-20, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_CENTER, 40, 13, Palette.INK)
+		draw_string(Palette.get_ui_font(), sp + Vector2(-20, 5), Loc.pick("ДЫМ", "DYM"), HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color(0.12, 0.05, 0.04, 0.85))
 
 	# P6 dual brass latch indicators
 	if tier == 5 and not is_open:

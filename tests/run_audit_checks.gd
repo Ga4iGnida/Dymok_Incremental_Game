@@ -31,6 +31,7 @@ func _run() -> void:
 	_check_onboarding_and_story_beats()
 	_check_causal_notes_and_new_mechanics()
 	_check_pack2_mechanics_q4()
+	_check_pack3_audio_and_narrative()
 	_check_endings_and_prestige()
 	_check_import_resets_run()
 	_simulate_progression()
@@ -704,3 +705,61 @@ func _simulate_progression() -> void:
 	var cgoal: float = float(cms.get("goal", 999.0))
 	print("=== CASUAL SIM (1.25x slower): goal=%.1fm packs=%d notes=%d/18 ===" % [cgoal, int(casual["opened"]), int(casual["notes"])])
 	_assert(cms.has("goal") and cgoal <= 165.0, "Casual profile reaches goal <=165 min without softlock (got %.1f min)" % cgoal)
+
+	# Q5: Full Cycle 1 -> Ending A -> Fresh Audit+ -> Cycle 2 -> Ending B continuity trace
+	_reset_fixture()
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+	_gs.trigger_joint_protocol()
+	_gs.choose_ending("a")
+	_assert(int(_gs.last_ending_delta["obj"]) == 1 and int(_gs.last_ending_delta["note"]) == 1, "N8 Cycle 1 Ending A reports +1 obj/+1 note")
+	_gs.trigger_prestige()
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
+	_gs.trigger_joint_protocol()
+	_gs.choose_ending("b")
+	_assert(int(_gs.last_ending_delta["obj"]) == 0 and int(_gs.last_ending_delta["note"]) == 0, "N8 Cycle 2 Ending B reports +0 obj/+0 note when already logged")
+	_assert(_gs.has_ending("a") and _gs.has_ending("b"), "Q5 full Cycle1(A)->Prestige->Cycle2(B) continuity verified")
+
+func _check_pack3_audio_and_narrative() -> void:
+	var au: Node = root.get_node("AudioSynth")
+	# N6: 8 featured clues tagged in DataRegistry.OBJECTS
+	var clue_count: int = 0
+	for o in DataRegistry.OBJECTS:
+		if bool(o.get("clue", false)):
+			clue_count += 1
+	_assert(clue_count == 8, "N6 exactly 8 featured clues defined (got %d)" % clue_count)
+
+	# Z1/Z2/Z6: 6 distinct material scratch streams, 4 ambient loops, 5 music beds, clean fade-out tail
+	var mat_keys := ["scratch_kraft", "scratch_foil", "scratch_twine", "scratch_tin", "scratch_folder", "scratch_steel", "open_dup", "ending_a", "ending_b"]
+	var bad_sfx := 0
+	for k in mat_keys:
+		var st: AudioStreamWAV = au._streams.get(k)
+		if st == null or st.data.is_empty() or au.get_tail_peak(st) > 0.03:
+			bad_sfx += 1
+	_assert(bad_sfx == 0, "Z2/Z6 all 6 material scratch + dup + A/B SFX present with clean fade-out tails")
+	_assert(au._ambient_streams.size() == 4 and au._music_streams.size() == 5, "Z1 4 ambient room loops & 5 original music beds synthesized")
+
+	# Z4: 3-channel audio volumes survive wipe_all()
+	_gs.set_sfx_volume(0.45)
+	_gs.set_music_volume(0.30)
+	_gs.set_ambient_volume(0.25)
+	_gs.wipe_all()
+	_assert(is_equal_approx(float(_gs.settings["sfx_volume"]), 0.45) and is_equal_approx(float(_gs.settings["music_volume"]), 0.30) and is_equal_approx(float(_gs.settings["ambient_volume"]), 0.25), "Z4 3-channel audio volumes survive wipe_all()")
+	_gs.set_sfx_volume(0.75)
+	_gs.set_music_volume(0.55)
+	_gs.set_ambient_volume(0.60)
+
+	# Z5: gameplay RNG sequence identical with SFX muted vs unmuted
+	_reset_fixture()
+	_gs._rng.seed = 4242
+	au.muted = true
+	var seq_muted := [String(_gs._roll_object_for_tier(2)["id"]), String(_gs._roll_object_for_tier(3)["id"])]
+	_gs._rng.seed = 4242
+	au.muted = false
+	au.play_scratch(2, 1.5)
+	var seq_unmuted := [String(_gs._roll_object_for_tier(2)["id"]), String(_gs._roll_object_for_tier(3)["id"])]
+	au.muted = true
+	_assert(seq_muted == seq_unmuted, "Z5 audio playback never consumes gameplay RNG")
+
+	# Q8: export deterministic CI audio preview mix WAV
+	var wav_path: String = ProjectSettings.globalize_path("res://ci-audio-mix.wav")
+	_assert(au.export_ci_mix_wav(wav_path) and FileAccess.file_exists("res://ci-audio-mix.wav"), "Q8 exported ci-audio-mix.wav verification artifact")

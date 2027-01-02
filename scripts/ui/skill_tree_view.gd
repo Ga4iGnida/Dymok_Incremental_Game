@@ -391,5 +391,17 @@ func _draw_map() -> void:
 		if is_kp:
 			_map.draw_string(f, p + Vector2(-18, 6), "★", HORIZONTAL_ALIGNMENT_CENTER, 36, 16, Palette.GOLD if afford or lv > 0 else Palette.MUTED)
 		else:
+			# A7: distinct pixel branch glyph dot in top-left corner
+			var gly_p := r.position + Vector2(5, 5)
+			var br := String(def["branch"])
+			if br == "desk":
+				_map.draw_rect(Rect2(gly_p, Vector2(4, 4)), bcol)
+			elif br == "anom":
+				_map.draw_circle(gly_p + Vector2(2, 2), 2.2, bcol)
+			elif br == "slot":
+				_map.draw_rect(Rect2(gly_p + Vector2(1, 0), Vector2(2, 4)), bcol)
+				_map.draw_rect(Rect2(gly_p + Vector2(0, 1), Vector2(4, 2)), bcol)
+			elif br == "krsk":
+				_map.draw_line(gly_p, gly_p + Vector2(4, 4), bcol, 1.5)
 			_map.draw_string(f, p + Vector2(-20, -2), tag, HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Palette.WHITE if lv > 0 or afford else (Palette.PAPER_LT if reach else Palette.MUTED))
 			_map.draw_string(f, p + Vector2(-20, 14), sub, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, Palette.TOXIC if maxed else (Palette.GOLD if afford else Palette.MUTED))

@@ -43,6 +43,7 @@ var _autosave_cd: float = 15.0
 var _auto_dup_cd: float = 4.2
 var _last_mist_notify_bucket: int = -1
 var _spin_receipt_seq: int = 0
+var last_ending_delta: Dictionary = {"obj": 0, "note": 0}
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -72,6 +73,9 @@ func _ready() -> void:
 	Loc.set_lang(String(settings.get("lang", "ru")))
 	AudioSynth.muted = bool(settings.get("muted", false))
 	AudioSynth.sfx_volume = float(settings.get("sfx_volume", 0.75))
+	AudioSynth.music_volume = float(settings.get("music_volume", 0.55))
+	AudioSynth.ambient_volume = float(settings.get("ambient_volume", 0.60))
+	AudioSynth.apply_volumes()
 	recalc_stats()
 	if save_locked:
 		call_deferred("_emit_recovery")
@@ -162,13 +166,33 @@ func set_reduced_motion(v: bool) -> void:
 	settings_changed.emit()
 	state_changed.emit()
 
-func set_sfx_volume(v: float) -> void:
+func set_sfx_volume(v: float, persist: bool = true) -> void:
 	var clamped: float = clampf(v, 0.0, 1.0)
 	settings["sfx_volume"] = clamped
 	data["sfx_volume"] = clamped
 	AudioSynth.sfx_volume = clamped
-	SaveManager.write_settings(settings)
-	settings_changed.emit()
+	AudioSynth.apply_volumes()
+	if persist:
+		SaveManager.write_settings(settings)
+		settings_changed.emit()
+
+func set_music_volume(v: float, persist: bool = true) -> void:
+	var clamped: float = clampf(v, 0.0, 1.0)
+	settings["music_volume"] = clamped
+	AudioSynth.music_volume = clamped
+	AudioSynth.apply_volumes()
+	if persist:
+		SaveManager.write_settings(settings)
+		settings_changed.emit()
+
+func set_ambient_volume(v: float, persist: bool = true) -> void:
+	var clamped: float = clampf(v, 0.0, 1.0)
+	settings["ambient_volume"] = clamped
+	AudioSynth.ambient_volume = clamped
+	AudioSynth.apply_volumes()
+	if persist:
+		SaveManager.write_settings(settings)
+		settings_changed.emit()
 
 func has_ending(which: String) -> bool:
 	return (data.get("endings_unlocked", []) as Array).has(which)
@@ -229,7 +253,7 @@ func _process(delta: float) -> void:
 	if has_crew and get_helper_mode() == "auto_dups":
 		_auto_dup_cd -= dt * float(stats.get("helper_spd", 1.0))
 		if _auto_dup_cd <= 0.0:
-			_auto_dup_cd = 4.6
+			_auto_dup_cd = 3.4
 			_process_auto_dup()
 	_autosave_cd -= dt
 	if _autosave_cd <= 0.0:
@@ -352,9 +376,14 @@ func _complete_shift() -> void:
 	state_changed.emit()
 
 func _finish_audit() -> void:
+	var prev_id: String = String(active_audit.get("id", ""))
 	var fines_hit: int = int(active_audit.get("fines", 0))
 	var survived: bool = (fines_hit == 0)
 	active_audit = {}
+	# G11: leftover un-stamped KKT receipts revert cleanly to normal scrap without double-pay or surprise fines
+	if prev_id == "kkt_audit" and pending_gold_receipts > 0:
+		_enqueue_scrap(int(data.get("selected_tier", 0)), pending_gold_receipts)
+		pending_gold_receipts = 0
 	if not survived:
 		# Honest failure outcome: NO fake congratulations for taking fines (G11)!
 		toast_posted.emit(Loc.tf("audit_failed", [fines_hit]), Palette.RED_LT)
@@ -1069,7 +1098,7 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 		"golden": final_golden,
 		"token": got_token,
 	}
-	AudioSynth.play_open(picked_rarity)
+	AudioSynth.play_open(picked_rarity, is_new)
 	if picked_rarity in ["keter", "thaumiel", "redacted"]:
 		screen_fx.emit(6.5 if picked_rarity == "redacted" else 4.0, Palette.RARITY_COLOR[picked_rarity])
 	else:
@@ -1425,11 +1454,17 @@ func choose_ending(ending_id: String) -> void:
 	var unlocked: Array = data["endings_unlocked"]
 	if ending_id in ["a", "b"] and not unlocked.has(ending_id):
 		unlocked.append(ending_id)
+	var d_obj: int = 0
+	var d_note: int = 0
 	if not (data["catalog"] as Dictionary).has("dym_001"):
 		data["catalog"]["dym_001"] = 1
-	_grant_story_note("n18")
+		d_obj = 1
+	var got_n18: Dictionary = _grant_story_note("n18")
+	if not got_n18.is_empty():
+		d_note = 1
+	last_ending_delta = {"obj": d_obj, "note": d_note}
 	recalc_stats()
-	AudioSynth.play("ending", 1.0, -2.0)
+	AudioSynth.play("ending_a" if ending_id == "a" else "ending_b", 1.0, -2.0)
 	save_now()
 	ending_triggered.emit(ending_id)
 	state_changed.emit()
@@ -1468,6 +1503,7 @@ func trigger_prestige() -> void:
 	recalc_stats()
 	save_now()
 	AudioSynth.play("slot_jackpot", 1.0, -3.0)
+	toast_posted.emit(Loc.tf("cycle2_greeting", [next_p + 1]), Palette.CYAN)
 	run_replaced.emit()
 	state_changed.emit()
 
@@ -1486,6 +1522,7 @@ func toggle_mute() -> void:
 	AudioSynth.muted = not AudioSynth.muted
 	settings["muted"] = AudioSynth.muted
 	data["muted"] = AudioSynth.muted
+	AudioSynth.apply_volumes()
 	SaveManager.write_settings(settings)
 	settings_changed.emit()
 	state_changed.emit()

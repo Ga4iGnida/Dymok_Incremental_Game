@@ -17,7 +17,12 @@ var _btn_imp: Button
 var _btn_reset: Button
 var _vol_lbl: Label
 var _vol_slider: HSlider
+var _mus_lbl: Label
+var _mus_slider: HSlider
+var _amb_lbl: Label
+var _amb_slider: HSlider
 var _vol_test: Button
+var _btn_dl: Button
 var _msg: Label
 var _json_box: TextEdit
 var _confirm_layer: Control
@@ -120,8 +125,11 @@ func _ready() -> void:
 	_vol_slider.custom_minimum_size = Vector2(320, 26)
 	_vol_slider.value = float(GameState.settings.get("sfx_volume", 0.75)) * 100.0
 	_vol_slider.value_changed.connect(func(val: float):
-		GameState.set_sfx_volume(val / 100.0)
+		GameState.set_sfx_volume(val / 100.0, false)
 		_vol_lbl.text = Loc.tf("sfx_vol", [int(round(val))])
+	)
+	_vol_slider.drag_ended.connect(func(_ch: bool):
+		GameState.set_sfx_volume(_vol_slider.value / 100.0, true)
 	)
 	vol_row.add_child(_vol_slider)
 
@@ -130,6 +138,51 @@ func _ready() -> void:
 	Palette.style_button(_vol_test, Palette.CONCRETE, Palette.CYAN, Palette.WHITE, 12)
 	_vol_test.pressed.connect(func(): AudioSynth.play("note_chime", 1.0, -7.0))
 	vol_row.add_child(_vol_test)
+
+	var mus_row := HBoxContainer.new()
+	mus_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mus_row.add_theme_constant_override("separation", 14)
+	v.add_child(mus_row)
+
+	_mus_lbl = Label.new()
+	_mus_lbl.custom_minimum_size = Vector2(220, 0)
+	Palette.style_label(_mus_lbl, Palette.PAPER_LT, 13)
+	mus_row.add_child(_mus_lbl)
+
+	_mus_slider = HSlider.new()
+	_mus_slider.min_value = 0.0
+	_mus_slider.max_value = 100.0
+	_mus_slider.step = 5.0
+	_mus_slider.custom_minimum_size = Vector2(260, 22)
+	_mus_slider.value = float(GameState.settings.get("music_volume", 0.55)) * 100.0
+	_mus_slider.value_changed.connect(func(val: float):
+		GameState.set_music_volume(val / 100.0, false)
+		_mus_lbl.text = Loc.tf("music_vol", [int(round(val))])
+	)
+	_mus_slider.drag_ended.connect(func(_ch: bool):
+		GameState.set_music_volume(_mus_slider.value / 100.0, true)
+	)
+	mus_row.add_child(_mus_slider)
+
+	_amb_lbl = Label.new()
+	_amb_lbl.custom_minimum_size = Vector2(160, 0)
+	Palette.style_label(_amb_lbl, Palette.PAPER_LT, 13)
+	mus_row.add_child(_amb_lbl)
+
+	_amb_slider = HSlider.new()
+	_amb_slider.min_value = 0.0
+	_amb_slider.max_value = 100.0
+	_amb_slider.step = 5.0
+	_amb_slider.custom_minimum_size = Vector2(180, 22)
+	_amb_slider.value = float(GameState.settings.get("ambient_volume", 0.60)) * 100.0
+	_amb_slider.value_changed.connect(func(val: float):
+		GameState.set_ambient_volume(val / 100.0, false)
+		_amb_lbl.text = Loc.tf("amb_vol", [int(round(val))])
+	)
+	_amb_slider.drag_ended.connect(func(_ch: bool):
+		GameState.set_ambient_volume(_amb_slider.value / 100.0, true)
+	)
+	mus_row.add_child(_amb_slider)
 
 	_json_box = TextEdit.new()
 	_json_box.custom_minimum_size = Vector2(0, 185)
@@ -183,6 +236,19 @@ func _ready() -> void:
 	_btn_reset.custom_minimum_size = Vector2(210, 40)
 	_btn_reset.pressed.connect(_on_reset_clicked)
 	row2.add_child(_btn_reset)
+
+	_btn_dl = Button.new()
+	_btn_dl.custom_minimum_size = Vector2(150, 40)
+	_btn_dl.visible = OS.has_feature("web")
+	Palette.style_button(_btn_dl, Palette.MAT, Palette.CYAN, Palette.WHITE, 11)
+	_btn_dl.pressed.connect(func():
+		var raw: PackedByteArray = GameState.export_save().to_utf8_buffer()
+		if OS.has_feature("web"):
+			JavaScriptBridge.download_buffer(raw, "dymok_save.json", "application/json")
+			_msg.text = Loc.t("set_downloaded")
+			_msg.add_theme_color_override("font_color", Palette.CYAN)
+	)
+	row2.add_child(_btn_dl)
 
 	_msg = Label.new()
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -369,6 +435,16 @@ func _refresh() -> void:
 		_vol_slider.set_value_no_signal(float(pct))
 		_vol_lbl.text = Loc.tf("sfx_vol", [pct])
 		_vol_test.text = Loc.t("vol_test")
+	if _mus_slider != null:
+		var mpct: int = int(round(float(GameState.settings.get("music_volume", 0.55)) * 100.0))
+		_mus_slider.set_value_no_signal(float(mpct))
+		_mus_lbl.text = Loc.tf("music_vol", [mpct])
+	if _amb_slider != null:
+		var apct: int = int(round(float(GameState.settings.get("ambient_volume", 0.60)) * 100.0))
+		_amb_slider.set_value_no_signal(float(apct))
+		_amb_lbl.text = Loc.tf("amb_vol", [apct])
+	if _btn_dl != null:
+		_btn_dl.text = Loc.t("set_download_web")
 	_hotkeys.text = Loc.t("set_hotkeys_ext")
 	if GameState.save_locked:
 		_msg.text = Loc.t("set_save_locked")

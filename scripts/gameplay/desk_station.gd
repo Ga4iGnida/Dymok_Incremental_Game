@@ -117,6 +117,7 @@ func _build_scene() -> void:
 	pb_fg.bg_color = Palette.TOXIC
 	_pct_bar.add_theme_stylebox_override("background", pb_bg)
 	_pct_bar.add_theme_stylebox_override("fill", pb_fg)
+	_pct_bar.visible = false
 	add_child(_pct_bar)
 
 	_pct_lbl = Label.new()
@@ -124,6 +125,7 @@ func _build_scene() -> void:
 	_pct_lbl.size = Vector2(46, 22)
 	Palette.style_label(_pct_lbl, Palette.TOXIC, 13, false)
 	_pct_lbl.text = "0%"
+	_pct_lbl.visible = false
 	add_child(_pct_lbl)
 
 	_combo_lbl = Label.new()
@@ -159,15 +161,17 @@ func _build_scene() -> void:
 	mask.progress_changed.connect(func(pct):
 		if _pct_bar != null:
 			_pct_bar.value = pct * 100.0
+			_pct_bar.visible = pct > 0.005
 		if _pct_lbl != null:
 			_pct_lbl.text = "%d%%" % int(round(pct * 100.0))
+			_pct_lbl.visible = pct > 0.005
 	)
 	mask.scratcher_choice_ready.connect(func():
 		if _loto_bar != null and mask.tier == 1:
 			_loto_bar.visible = true
 	)
 	mask.latch_released.connect(func(_side):
-		_add_popup(Vector2(600, 196), Loc.t("desk_latch_released"), Palette.CYAN)
+		_add_popup(Vector2(600, 274), Loc.t("desk_latch_released"), Palette.CYAN)
 	)
 	add_child(mask)
 
@@ -281,7 +285,7 @@ func _build_scene() -> void:
 	Palette.style_button(_stamp_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
 	_stamp_btn.pressed.connect(func():
 		GameState.stamp_action()
-		_add_popup(Vector2(176, 268), "STAMP!", Palette.GOLD)
+		_add_popup(Vector2(176, 268), Loc.pick("ШТАМП!", "STAMP!"), Palette.GOLD)
 	)
 	add_child(_stamp_btn)
 

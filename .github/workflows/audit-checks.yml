@@ -48,6 +48,7 @@ jobs:
           name: desktop-qa
           path: |
             ci-screens/
+            ci-audio-mix.wav
             audit.log
             visual.log
 

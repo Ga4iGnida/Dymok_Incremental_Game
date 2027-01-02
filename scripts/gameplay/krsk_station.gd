@@ -27,6 +27,7 @@ var _btn_sync: Button
 var _lore_lbl: Label
 var _bubbles: Array = []
 var _pipe_t: float = 0.0
+var _last_condense_style: String = ""
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -183,6 +184,8 @@ func handle_key(keycode: int) -> bool:
 	return false
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	var dt: float = minf(delta, 0.05)
 	if GameState.is_paused():
 		queue_redraw()
@@ -213,10 +216,14 @@ func _process(delta: float) -> void:
 			_btn_condense.disabled = false
 			if bool(prev["in_redline"]):
 				_btn_condense.text = Loc.tf("krsk_surge_key", [Palette.fmt_num(float(prev["est_mist"]))])
-				Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
+				if _last_condense_style != "surge":
+					_last_condense_style = "surge"
+					Palette.style_button(_btn_condense, Palette.RUST, Palette.AMBER, Palette.WHITE, 13, false)
 			else:
 				_btn_condense.text = Loc.tf("krsk_condense_key", [Palette.fmt_num(float(prev["est_mist"]))])
-				Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
+				if _last_condense_style != "normal":
+					_last_condense_style = "normal"
+					Palette.style_button(_btn_condense, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 13, false)
 	queue_redraw()
 
 func _refresh() -> void:

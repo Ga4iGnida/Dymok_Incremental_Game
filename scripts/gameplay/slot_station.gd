@@ -285,7 +285,7 @@ func _refresh() -> void:
 		var tok: int = int(GameState.data.get("tokens_777", 0))
 		_btn_cur.text = Loc.tf("slot_cur_tok", [tok]) if _use_token else Loc.t("slot_cur_cash")
 		_btn_stake.text = Loc.t("slot_stake_3x") if _high_roller else Loc.t("slot_stake_1x")
-		var cost_lbl: String = ("%d TOK" % int(info["cost_tok"])) if _use_token else ("%s₮" % Palette.fmt_num(float(info["cost_cash"])))
+		var cost_lbl: String = Loc.tf("slot_tok_short", [int(info["cost_tok"])]) if _use_token else ("%s₮" % Palette.fmt_num(float(info["cost_cash"])))
 		_btn_spin.text = Loc.tf("slot_pull_lever", [cost_lbl])
 		var can_afford: bool = (tok >= int(info["cost_tok"])) if _use_token else (float(GameState.data.get("tugriki", 0.0)) >= float(info["cost_cash"]))
 		_btn_spin.disabled = _spinning or not can_afford
