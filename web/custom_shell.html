@@ -144,6 +144,12 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', window.dymokRepositionUploadOverlay);
     }
+    if (window.ResizeObserver) {
+      const _cObs = document.getElementById('canvas');
+      if (_cObs) {
+        new ResizeObserver(window.dymokRepositionUploadOverlay).observe(_cObs);
+      }
+    }
     window.dymokPickJsonFile = function (onText) {
       if (typeof onText === 'function') window.__dymokOnJson = onText;
       const inp = document.getElementById('dymok-file-input');

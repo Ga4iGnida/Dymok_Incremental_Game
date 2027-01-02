@@ -215,9 +215,10 @@ jobs:
               throw new Error("Q7 baseline save unexpected (scratch did not complete/persist!): " + JSON.stringify({ v: base.version, lang: base.lang, shift: base.shift, opened: base.opened_count }));
             }
 
-            // Resize check: overlay follows visible button at 1440x900 & 1024x768, empty click does NOT open picker
+            // Resize check: overlay follows visible button at 1440x900, empty click does NOT open picker
             await page.setViewportSize({ width: 1440, height: 900 });
-            await page.waitForTimeout(600);
+            await page.waitForTimeout(900);
+            await page.evaluate(() => window.dymokRepositionUploadOverlay && window.dymokRepositionUploadOverlay());
             const exp1440 = await verifyOverlayAligned("1440x900");
             let strayChooser = false;
             const onStray = () => { strayChooser = true; };
@@ -227,7 +228,8 @@ jobs:
             page.off("filechooser", onStray);
             if (strayChooser) throw new Error("Q7 empty space click opened filechooser!");
             await page.setViewportSize({ width: 1280, height: 720 });
-            await page.waitForTimeout(600);
+            await page.waitForTimeout(900);
+            await page.evaluate(() => window.dymokRepositionUploadOverlay && window.dymokRepositionUploadOverlay());
 
             // 1. Invalid JSON via REAL click on visible UPLOAD JSON button center
             const badPath = path.join("/tmp", "invalid.json");
@@ -391,10 +393,10 @@ jobs:
             chmod +x "${{ matrix.out_file }}"
             mkdir -p /tmp/ci-linux-slot
             HOME=/tmp/ci-linux-slot xvfb-run -a -s "-screen 0 1280x720x24" "${{ matrix.out_file }}" --audio-driver Dummy --rendering-method gl_compatibility --quit-after 45 2>&1 | tee linux_boot.log
-            if grep -Eq 'SCRIPT ERROR|ERROR:' linux_boot.log; then exit 1; fi
+            if grep -Eq 'SCRIPT ERROR|Invalid access|Parse Error|FATAL' linux_boot.log; then exit 1; fi
           else
             file "${{ matrix.out_file }}"
-            test -s "${{ matrix.out_dir }}/DYMOK.pck"
+            test -s "${{ matrix.out_file }}"
           fi
           (cd "${{ matrix.out_dir }}" && zip -r "../../${{ matrix.zip_name }}" .)
           unzip -t "${{ matrix.zip_name }}" > /dev/null

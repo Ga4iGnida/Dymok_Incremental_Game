@@ -220,7 +220,7 @@ func _check_save_sanitization() -> void:
 	var d: Dictionary = _gs.data
 	_assert(int(d["tree"]["hub_147"]) == 1, "hub_147 clamped to 1")
 	_assert(int(d["tree"]["d_rad1"]) == 5, "d_rad1 clamped to max_lv=5")
-	_assert(int(d["tree"]["d_pow1"]) == 0, "d_pow1 negative clamped to 0")
+	_assert(int(d["tree"].get("d_pow1", 0)) == 0, "d_pow1 negative clamped to 0")
 	_assert(not d["tree"].has("fake_node"), "Unknown tree node stripped")
 	_assert(float(d["tugriki"]) == 0.0, "Negative tugriki clamped to 0")
 	_assert(int(d["catalog"].get("dym_002", 0)) == 999999 and not d["catalog"].has("not_real"), "Catalog clamped & unknown stripped")

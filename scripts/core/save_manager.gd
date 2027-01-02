@@ -629,7 +629,7 @@ func write_save(data: Dictionary, require_backup: bool = false, fallback_backup:
 		bak_ok = backup_snapshot(fallback_backup)
 	else:
 		bak_ok = has_valid_backup()
-	if require_backup and (not bak_ok or test_fail_stage in ["backup_write", "backup_rename"]):
+	if (require_backup and not bak_ok) or test_fail_stage in ["backup_write", "backup_rename"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 		return false
 	if test_fail_stage == "primary_rename":
