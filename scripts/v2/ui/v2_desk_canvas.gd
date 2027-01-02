@@ -53,9 +53,25 @@ func _ready() -> void:
 	_load_assets()
 	resized.connect(_recompute_rects)
 	V2State.state_changed.connect(_on_state_changed)
-	V2State.settings_changed.connect(_on_state_changed)
+	V2State.settings_changed.connect(func():
+		_pop_text = ""
+		_pop_t = 0.0
+		_on_state_changed()
+	)
 	V2State.result_pop.connect(_on_result_pop)
 	_on_state_changed()
+
+func _exit_tree() -> void:
+	_room_tex = null
+	_sleeve_closed = null
+	_sleeve_open = null
+	_tag_f_tex = null
+	_crate_closed = null
+	_crate_open = null
+	_auto_tex = null
+	_stack_cache.clear()
+	_item_cache.clear()
+	_prop_cache.clear()
 
 func _load_assets() -> void:
 	_room_tex = _tex("res://assets/v2/desk_room_v2.png")
@@ -175,8 +191,8 @@ func _recompute_rects() -> void:
 		_p_seal_rects.clear()
 		var opt_w: float = maxf(64.0, (_carrier_rect.size.x - 48.0) / 3.0)
 		for i in range(3):
-			_p_seal_rects.append(Rect2(_carrier_rect.position.x + 12.0 + i * (opt_w + 12.0), _carrier_rect.position.y + _carrier_rect.size.y * 0.40, opt_w, 48.0))
-		_p_photo_rect = Rect2(_carrier_rect.position.x + 28.0, _carrier_rect.end.y - 52.0, _carrier_rect.size.x - 56.0, 40.0)
+			_p_seal_rects.append(Rect2(_carrier_rect.position.x + 12.0 + i * (opt_w + 12.0), _carrier_rect.position.y + 86.0, opt_w, 48.0))
+		_p_photo_rect = Rect2(_carrier_rect.position.x + 28.0, _carrier_rect.position.y + 148.0, _carrier_rect.size.x - 56.0, 42.0)
 	else:
 		var sw: float = minf(size.x * 0.48, 340.0)
 		var sh: float = round(sw * (84.0 / 128.0))
@@ -405,15 +421,18 @@ func _draw() -> void:
 		else:
 			_draw_evaluating(ap)
 
-	# Floating profit/loss pop right above mat
+	# Floating profit/loss pop right above mat (auto-sized so 150% never clips!)
 	if _pop_t > 0.0 and _pop_text != "":
 		var fb: Font = V2Palette.get_font(true)
 		var fs: int = V2Palette.size_for("body")
 		var py: float = 28.0 + (1.0 - minf(1.0, _pop_t)) * 18.0
-		var box_r := Rect2(size.x * 0.5 - 170.0, py - 24.0, 340.0, 34.0)
-		draw_rect(box_r, Color(0.06, 0.09, 0.12, 0.92), true)
+		var tw: float = fb.get_string_size(_pop_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36.0
+		var bw: float = clampf(tw, 240.0, size.x - 20.0)
+		var bh: float = float(fs) + 18.0
+		var box_r := Rect2(round(size.x * 0.5 - bw * 0.5), py - 24.0, bw, bh)
+		draw_rect(box_r, Color(0.06, 0.09, 0.12, 0.94), true)
 		draw_rect(box_r, _pop_col, false, 2.0)
-		draw_string(fb, Vector2(box_r.position.x + 8.0, box_r.position.y + 23.0), _pop_text, HORIZONTAL_ALIGNMENT_CENTER, box_r.size.x - 16.0, fs, _pop_col)
+		draw_string(fb, Vector2(box_r.position.x + 8.0, box_r.position.y + bh * 0.5 + fs * 0.34), _pop_text, HORIZONTAL_ALIGNMENT_CENTER, box_r.size.x - 16.0, fs, _pop_col)
 
 func _draw_exterior_smoke() -> void:
 	if bool(V2State.settings.get("reduced_motion", false)):
@@ -529,10 +548,10 @@ func _draw_carrier_P(ap: Dictionary) -> void:
 	var recrimp: bool = bool(ap.get("p_recrimped", false))
 	var photo: bool = bool(ap.get("p_photographed", false))
 
-	var hdr := Rect2(_carrier_rect.position.x + 18, _carrier_rect.position.y + 18, _carrier_rect.size.x - 36, 36)
+	var hdr := Rect2(_carrier_rect.position.x + 22, _carrier_rect.position.y + 44, _carrier_rect.size.x - 44, 34)
 	draw_rect(hdr, V2Palette.NIGHT_DEEP, true)
 	draw_rect(hdr, V2Palette.CORAL if recrimp else V2Palette.AMBER, false, 2.0)
-	draw_string(fb, Vector2(hdr.position.x + 6, hdr.position.y + 24), "%s — ?" % String(ap.get("p_seal_left", "ПР-00")), HORIZONTAL_ALIGNMENT_CENTER, hdr.size.x - 12, fs, V2Palette.AMBER)
+	draw_string(fb, Vector2(hdr.position.x + 6, hdr.position.y + 23), "%s — ?" % String(ap.get("p_seal_left", "ПР-00")), HORIZONTAL_ALIGNMENT_CENTER, hdr.size.x - 12, fs, V2Palette.AMBER)
 
 	for i in range(_p_seal_rects.size()):
 		var sr: Rect2 = _p_seal_rects[i]

@@ -177,6 +177,7 @@ func _run() -> void:
 	# 8. Gear, Case 39/40, Compact Settings (pixel + smooth)
 	_scene._show_screen("gear")
 	await _capture("v2-p2b-09-gear-ru-1600")
+	_require(_scene._gear_view._btn_buy.get_global_rect().end.y <= 934.0, "Gear Buy button inside 934px window")
 	_scene._show_screen("case")
 	await _capture("v2-p2b-10-case-39-40-ru-1600")
 	_scene._settings_return = "desk"
@@ -213,5 +214,6 @@ func _run() -> void:
 	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 P2b profile persisted (%d ₽)" % cash_saved)
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
+	root.get_node("V2Audio")._exit_tree()
 	V2Palette.release_fonts()
 	call_deferred("quit", 0 if _errors.is_empty() else 1)

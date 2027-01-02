@@ -34,6 +34,7 @@ func _build() -> void:
 	add_child(bg)
 
 	_panel = PanelContainer.new()
+	_panel.clip_contents = true
 	_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.EDGE, 18, 2))
 	add_child(_panel)
 
@@ -54,6 +55,7 @@ func _build() -> void:
 	top.add_child(_btn_back)
 
 	_sub_lbl = Label.new()
+	_sub_lbl.custom_minimum_size = Vector2(240, 0)
 	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	V2Palette.style_label(_sub_lbl, V2Palette.PAPER_MUTED, "small")
 	v.add_child(_sub_lbl)
@@ -97,12 +99,13 @@ func _build() -> void:
 	pv.add_child(_prev_name)
 
 	_prev_desc = Label.new()
+	_prev_desc.custom_minimum_size = Vector2(200, 0)
 	_prev_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	V2Palette.style_label(_prev_desc, V2Palette.PAPER, "body")
 	pv.add_child(_prev_desc)
 
 	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.custom_minimum_size = Vector2(0, 6)
 	pv.add_child(sp)
 
 	_prev_bal = Label.new()
@@ -187,7 +190,8 @@ func _refresh() -> void:
 func _layout() -> void:
 	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
 	var pw: float = minf(vs.x - 24.0, 1020.0)
-	var ph: float = minf(vs.y - 24.0, 620.0)
+	var ph: float = minf(vs.y - 40.0, 560.0)
+	_panel.reset_size()
 	_panel.position = Vector2(maxf(8.0, round((vs.x - pw) * 0.5)), maxf(8.0, round((vs.y - ph) * 0.5)))
 	_panel.size = Vector2(maxf(320.0, pw), maxf(260.0, ph))
 
