@@ -1,188 +1,188 @@
-# CHECKPOINT — «ДЫМ'ОК: Ночная приёмка» (Overhaul Branch — `1.2.0-rc5`, Pack 2)
+# CHECKPOINT — «ДЫМ'ОК: Ночная приёмка» (Overhaul Branch — `1.2.0-rc6`, Pack 3)
 
 ## Current State
 - **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
-- **RC Manifest:** `RC_MANIFEST.json` — `1.2.0-rc5` (`UNPUBLISHED_RC5_PACK2_VERIFIED`)
-- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Package 1 (`1.2.0-rc4`, §7.1) and Package 2 (`1.2.0-rc5`, §7.2: unified simulation, live story beats, Folder L., coax protocol, economy fixes) are complete & verified **4/4 GREEN** in CI. Package 3 (UX/audio/profiling polish) remains next.
-- **Verified 4/4 GREEN CI Run (code commit `fd16755`):**
-  - Run `53253986904` — `Audit Checks (Test-Only)`:
-    - `Headless Logic & Desktop Visual QA`: **success** (1m38s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`, `PERF Q9 (120 late-game sim ticks): p50=5us p95=8us`)
-    - `Web Export & Headless Browser Smoke`: **success** (3m5s, `web-storage-fail.png` confirms `#dymok-storage-warn` sits cleanly below the top HUD bar at `top: 58px`)
-    - `Export RC Artifacts (windows)`: **success** (43s)
-    - `Export RC Artifacts (linux)`: **success** (34s)
+- **RC Manifest:** `RC_MANIFEST.json` — `1.2.0-rc6` (`UNPUBLISHED_RC6_PACK3_VERIFIED`)
+- **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Packages 1 (`1.2.0-rc4`), 2 (`1.2.0-rc5`), and 3 (`1.2.0-rc6`, Astra RC3 §5/§7.3) are complete and verified **4/4 GREEN** in GitHub Actions CI. Ready for independent Astra audit & owner review.
+- **Verified 4/4 GREEN CI Run (code commit `f948da1`):**
+  - Run `53256654040` — `Audit Checks (Test-Only)`:
+    - `Headless Logic & Desktop Visual QA`: **success** (1m37s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, `PASS Q2 KEYBOARD-ONLY E2E`, `PASS Q2 MOUSE-ONLY E2E`, **0 `ObjectDB` leaks**, 0 `SCRIPT ERROR` / `ERROR:`)
+    - `Web Export & Headless Browser Smoke`: **success** (3m6s, `0px` overlay alignment at `1440×900` & `1280×720`, `Q7 STORAGE WARN VISIBLE: true`, `T7 LOAD ERROR OVERLAY VISIBLE: true` on aborted `index.pck`, **0 page/console errors**)
+    - `Export RC Artifacts (windows)`: **success** (44s)
+    - `Export RC Artifacts (linux)`: **success** (33s)
 - **Stash:** Local `stash@{0}` (`local-project-godot-before-release-branch`) preserved intact.
 
-## Package 2 Summary (Astra RC3 §3/§4/§7.2 — «Работа, которая двигает историю»)
-1. **Unified Time Model & Telemetry (`scripts/core/game_state.gd`, `scripts/core/save_manager.gd`, `scripts/gameplay/shredder_station.gd`, `scripts/gameplay/desk_station.gd`):**
-   - `GameState.step_simulation(dt)` now owns desk/shift, audits, KRSK, shredder auto-feed/cooling (`_step_shredder()`), and duplicate-handoff belt on one clock. `ShredderStation._process()` no longer duplicates cooling or feed increments.
-   - Separated telemetry persisted in `SaveManager`: `human_opened_count`, `coop_opened_count`, `auto_opened_count`, `new_discoveries_count`, `confirmations_count`, `repeat_streak_cur`, `repeat_streak_max`.
-   - Real duplicate-handoff belt in `ensure_current_parcel()` hands off known routine stacks (3-pack) once crew is hired & `auto_dups` is active, keeping `early_automation` post-crew `repeat_streak_max = 4` (`<= 6`). Clues, first discoveries, P2 scratchers, Folder L., and Crate #001 stay on the desk.
-2. **Economy & Mechanics Fixes (`scripts/core/data_registry.gd`, `scripts/core/game_state.gd`, `scripts/gameplay/helpers.gd`, `scripts/gameplay/mask_canvas.gd`):**
-   - **`G4`:** Shared `_peek_scrap_batch()` / `_calc_shred_ash()` guarantees exact mixed-batch shred preview == actual processed ash.
-   - **`G5`:** Slot 777 buff duration uses `int(round(...))` parity (no 24s vs 25s mismatch).
-   - **`G8`:** KRSK `syn["slot"]` scales Slot 777 cash/ash/mist wins (`count_turnover = false` preserved).
-   - **`G9`:** Intern Hand in `preserve_seals` mode never calls `mask.break_seal_by_helper()` (verified in real visual smoke).
-   - **`B3`:** Protocol requires both `42M ₮` AND `tier_6` (`max_tier >= 5`).
-   - **`B4`:** `a_fine` tuned to `0.28` (`max_lv: 3`, `<= 85%` cap); `would_node_have_effect()` blocks buying capped zero-effect nodes inside `can_buy_node()`.
-   - **`G11`:** Incident `active_clear` (`ok_actions > 0`) grants immediate Ash bonus and displays distinct `audit_handled` vs `audit_waited_out` headers in `PerkDraftView`.
-   - **`Z5`:** `AudioSynth.play_shred()` isolates shred pitch randomization onto `_audio_rng` (zero gameplay RNG consumption).
-3. **Live Story, Folder L., Coax Protocol & Strict Causal Notes (`scripts/core/data_registry.gd`, `scripts/core/loc.gd`, `scripts/core/game_state.gd`, `scripts/gameplay/krsk_station.gd`, `scripts/ui/catalog_view.gd`, `scripts/ui/ending_view.gd`, `scripts/main.gd`):**
-   - **`N4`:** All 6 `STORY_BEATS` (`beat_van`, `beat_floor`, `beat_shred`, `beat_777`, `beat_krsk`, `beat_001`) wired via `trigger_story_beat()` & `notify_station_visited()`, each verified firing **exact once** across all 4 policies.
-   - **`N3`:** Folder L. (`33,087 ₽`) reconciliation (`reconcile_l_folder()`) persists `l_folder_reconciled` into Catalog (`dym_017`) and Ending A/B epilogues (beat 2).
-   - **`N1`:** Two-step coax knock (`protocol_stage == 1` → audible/visual `coax_knock` → `[3] KRSK` always-enabled `answer_krsk_protocol()` / `[V]` → `protocol_stage == 2` surviving reload → `raise_crate_001()`). Emits `state_changed` on knock and refreshes `KrskStation` on `visibility_changed` (real UI bug caught & fixed in CI `53253986904`, screenshot `29-krsk-protocol-ru.png`).
-   - **`N5`:** Strict causal 18 notes: random pool allows only `n06` & `n11`; `n16` removed from `open_parcel(5)` and granted strictly on `raise_crate_001()`.
-   - **`N9` / `L5`:** Truthful Prestige compare modal displaying actual `catalog/40`, `notes/18`, unlocked endings, and `×10` RU/EN parity.
-4. **Quick Pack 3 Polish:** Moved `#dymok-storage-warn` in `web/custom_shell.html` to `top: 58px; right: 12px;` (verified unobstructed HUD in `web-screens/web-storage-fail.png`).
+## Package 3 Summary (Astra RC3 §5/§7.3 — «Читаемость и доказательство управления»)
+1. **Localization, Format Parity & Glyph Audit (`scripts/core/loc.gd`, `scripts/core/data_registry.gd`, `tests/run_audit_checks.gd`):**
+   - **`L3`:** Localized `"%d ЖЕТ"` in Slot 777 receipt, `"УДАРНЫЙ ФОРСАЖ 35с!"` consumable toast, Russian seconds (`с` instead of `s`) across HUD/buffs/audit timer/777 paytable, and localized JSON placeholder `{ Данные сохранения JSON }`.
+   - **`L4`:** Reworded `sl_luck` and `p_tok` descriptions to describe reel luck weights honestly instead of raw jackpot %.
+   - **`L5`:** Replaced rude syntax error text with constructive `"Ошибка синтаксиса JSON — проверь скобки и кавычки."`; `×10` RU/EN parity verified.
+   - **`L6`:** Automated CI checks passed across **385** `Loc.STRINGS` keys for exact RU/EN format-specifier parity and **0 missing UI font glyphs** (caught and fixed `●` U+25CF → `•` U+2022).
+2. **UX, Unified Text Scaling, Focus & Caching (`scripts/core/palette.gd`, `scripts/ui/skill_tree_view.gd`, `scripts/ui/catalog_view.gd`, `scripts/ui/settings_view.gd`, `scripts/ui/hud.gd`, `scripts/main.gd`, `scripts/gameplay/desk_station.gd`):**
+   - **`U13`:** Unified `Palette.scaled_fs()` (`1.50` cap) & `reapply_scale_recursive()` wired across all stations, HUD, and overlays when `settings_changed` fires.
+   - **`U5`:** Explicit directives for `protocol_stage` `1`/`2`, `ms_t4`, `ms_t5`, and `ms_t6` instead of falling back to 42M.
+   - **`U6`:** `SkillTreeView._node_size(def)` shared between `_hit_node()` and `_draw_map()` so hitboxes equal drawn nodes at 100%/125%/150%.
+   - **`U8`:** Removed forced Catalog mode switch on tab open; unlocked notes are focusable `Button`s (`Enter`/`Click`) retaining keyboard focus safely via `_focus_note_if_alive()`.
+   - **`U9`:** Non-clobbering `_toast_queue` (survives tab switches), actual note numbers (`#9`, `#14`, `#17`) instead of array count, and slim bottom-edge `_beat_panel` (`y=666`, `MOUSE_FILTER_IGNORE` so it never steals clicks from 777 `_btn_spin` or overlaps KRSK `ТУМАН`).
+   - **`U12`:** Title screen distinguishes Fresh Audit+ (`prestige > 0 && opened_count == 0`) with `Новая Ревизия+N` metadata and CTA before parcel #1 (`01c-title-audit-plus-ru.png`).
+   - **`U14`:** Reduced-motion CCTV reaction window widened to `6.5s` vs normal `4.2s` (CI verified).
+   - **`T4` / `T6`:** Hidden `DeskStation` and idle hidden `SlotStation` skip `_process()`; `CatalogView` caches all 40 object `Button` instances in `_obj_cells` (reused across refreshes, CI verified).
+3. **Visual Feedback & Semantic Art Patches (`assets/art/items/`, `scripts/gameplay/desk_station.gd`, `scripts/gameplay/slot_station.gd`, `scripts/gameplay/krsk_station.gd`):**
+   - **`A4`:** Upgraded 4 semantic items to `256×256` RGBA with clean transparent corners: `dym_001.png` (cropped directly from painted chest in `ending_b_scene.png` + mist glow + `№001` badge), `dym_017.png` (`КРАСНЫЙ 45`, `33 087 ₽`, `Л.` stamp), `dym_026.png` (painterly violet-aged thermal receipt tape from `dym_018.png` with `НДС: 20%`, `ДУША`), `dym_037.png` (`ПРАЙС · 1998`, `№001 ×10` stamp).
+   - **`A2` / `A6`:** Tinted parcel-reactive desk lamp halo; animated 777 brass lever pull, spinning reel blur/offset & tray win glint (`10b-777-spinning-ru.png`); KRSK rising valve steam puffs & conduit surge pulse (`11b-krsk-vent-ru.png`).
+4. **Audio Fixes (`scripts/core/audio_synth.gd`, `scripts/ui/settings_view.gd`):**
+   - **`Z1`:** `play_shred()` modulates desk ambient hum pitch (`1.0 → 1.08`) and resonance (`+2 dB`), verified in CI.
+   - **`Z3` / `Z4`:** Dual priority `_alarm_players` prevent truncating simultaneous `jam` + `audit`; import plays soft `"buy"` only when unmuted; importing a muted save enforces `AudioSynth.muted = true`; returning from `end_b` restores `mus_shift` & `amb_desk`.
+   - **`Z6`:** Loop diagnostics now measure `wrap_jump` & `wrap_rms_diff` across the playable boundary: all 9 music/ambient loops pass `wrap_jump <= 0.0005` & `wrap_rms <= 0.0060`.
+5. **Web Error Overlay (`T7`) & E2E Evidence (`Q2, Q3, Q6, Q9`):**
+   - Added Playwright step 8 aborting `**/index.pck` with HTTP 500 → confirmed `#dymok-err-overlay` & `#dymok-retry-btn` visible (`web-screens/web-load-error.png`).
+   - Enabled `html/export_icon=true` (`T8`).
+   - Added dedicated real-input `PASS Q2 KEYBOARD-ONLY E2E` & `PASS Q2 MOUSE-ONLY E2E` routes (using `root.push_input(...)`, zero `pressed.emit()`) in `tests/run_visual_smoke.gd`.
+   - Full-scene `Q9` profiling (`120` rendered frames on overloaded desk, software Mesa llvmpipe): **`p50=23.06ms p95=24.03ms max=25.68ms`** (plus `120` late-game sim ticks: `p50=3us p95=5us`), with 6 consecutive overloaded frames `30-overload-01..06.png`.
 
-## Unified-Step Model Benchmark (`53253986904` / `fd16755`)
-> **Note:** Model simulation times below are generated by the headless zero-pause `GameState.step_simulation(1.0)` bot — they are **not** measured human playthrough times.
+## Key Audio & Perf Measurements (`53256654040` / `f948da1`)
+- `PERF Q9 (120 late-game sim ticks): p50=3us p95=5us`
+- `PERF Q9 FULL-SCENE (120 frames, overloaded desk, Mesa llvmpipe): p50=23.06ms p95=24.03ms max=25.68ms`
+- `mus_title` (36s, peak `0.323`, `wrap_jump=0.0001`), `mus_shift` (48s, peak `0.314`, `wrap_jump=0.0002`), `mus_climax` (36s, peak `0.319`, `wrap_jump=0.0002`), `mus_end_a` (32s, peak `0.282`, `wrap_jump=0.0001`), `mus_end_b` (32s, peak `0.337`, `wrap_jump=0.0002`)
+- `amb_title` (16s, peak `0.206`, `wrap_jump=0.0005`), `amb_desk` (20s, peak `0.137`, `wrap_jump=0.0002`), `amb_777` (16s, peak `0.155`, `wrap_jump=0.0005`), `amb_krsk` (20s, peak `0.258`, `wrap_jump=0.0005`)
+- `foley_pack` (7.0s, peak `0.520`, tail `0.000`)
 
-| Policy / Route | `t2` | `t3` | `777` | `t4` | `t5` | `krsk` | `t6` | `goal` | Packs (`hum` / `coop` / `auto`) | `conf` | `repMax` | `obj` | `notes` | `beats` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `no_bets_min_tree` | 3.9m | 5.0m | 7.1m | 11.8m | 16.9m | 19.1m | 33.4m | **48.0m** | 4886 (8 / 1325 / 3553) | 392 | 5 | 39/40 | 15/18 | 6/6 |
-| `active_777_krsk` | 4.5m | 5.0m | 7.2m | 10.0m | 13.6m | 16.0m | 23.2m | **34.1m** | 3147 (8 / 927 / 2212) | 296 | 7 | 39/40 | 15/18 | 6/6 |
-| `manual_preserve_seals` | 5.0m | 9.9m | 10.4m | 15.0m | 25.0m | 28.6m | 49.6m | **62.2m** | 1498 (1498 / 0 / 0) | 319 | 34 | 39/40 | 16/18 | 6/6 |
-| `early_automation` | 4.6m | 5.0m | 7.3m | 11.8m | 16.4m | 18.6m | 33.7m | **43.4m** | 4223 (5 / 1201 / 3017) | 365 | 4 | 39/40 | 15/18 | 6/6 |
+## Visual Artifact Inspection (`53256654040`)
+- `ci-screens/10b-777-spinning-ru.png`: Mechanical lever deflected downward, reel blur strips, RU paytable (`57с`, `66с / 31с`), `ЗАПИСКА #17!`, bottom strip clear of `_btn_spin`.
+- `ci-screens/11b-krsk-vent-ru.png` & `29-krsk-protocol-ru.png`: Steam puffs, conduit pulse, pulsing cyan coax ring, `ТУМАН: +3.0≈/с` unobstructed, `ОТВЕТИТЬ КЛАПАНОМ ВЗЛЁТКЕ [V]` clear.
+- `ci-screens/13c-catalog-a4-ru.png`: Painterly violet thermal tape `ЛОТ-026` & crimson-stamped `ЛОТ-017` visible cleanly in Catalog.
+- `ci-screens/14b-notes-focus-ru.png`: Crisp `•` bullet, retained cyan focus ring on `№01` after Enter, `ЗАПИСКИ (8/18 · +7)` badge. *(Minor non-blocking polish note: right `_detail_meta` line touches card right border.)*
+- `ci-screens/01c-title-audit-plus-ru.png`: `Новая Ревизия+1 · Опись 1/40 · Записок 1/18` + `НОВАЯ РЕВИЗИЯ+` CTA clearly shown before parcel #1.
+- `ci-screens/31-heavy-150-ru-1280.png`, `31b-heavy-150-en-1280.png`, `12c-tree-1280-scale150-ru.png`: Readable 150% overloaded desk RU/EN & Tree. *(Minor non-blocking 150% `1280×720` polish notes: `EXHAUST FAN [F] (100%)` extends behind the center discovery modal; Tree header `СХЕМА ПОДСОБКИ · НЕМИРОВИ…` clips near jump button.)*
+- `web-screens/web-load-error.png` & `web-screens/web-storage-fail.png`: Bilingual load-error/Retry overlay on `.pck` failure; localized placeholder & unobstructed storage warning banner below HUD tabs.
 
-- **Organic Routes from 0 (no direct cash injection, 0 Slot 777 bets):**
-  - Route A (early KRSK condensation → Ending A + Prestige 1): **48.1m** model time
-  - Route B (zero KRSK condensation → Ending B): **48.9m** model time
-- **Audio CI metrics (`53253986904`):** All 5 music loops (`32–48s`, peak `0.282–0.337`, seam `0.0000`), 4 ambient loops (`16–20s`, peak `0.137–0.258`, seam `0.0000`), `foley_pack` (`7.0s`, peak `0.520`, seam `0.0197`).
-
-## Visual Artifact Inspection (`53253986904`)
-- `ci-screens/29-krsk-protocol-ru.png`: Frosted tank, cyan pulsing coax ring around gauge, cyan knock banner, and enabled `ОТВЕТИТЬ КЛАПАНОМ ВЗЛЁТКЕ [V]` button verified. *(Minor Pack 3 note: temporary 4.6s `_beat_panel` toast overlaps top edge of `ТУМАН: +3.0≈/c` when shown simultaneously.)*
-- `ci-screens/16-ending-ru.png`, `17-ending-a-ru.png`, `18-ending-b-ru.png`: Panoramic framing, sharp RU typography, `×10` parity on Ending B, zero overlap.
-- `web-screens/web-storage-fail.png`: `#dymok-storage-warn` sits cleanly below the top HUD bar; all HUD tabs uncovered.
-
-## Honest Audit ID Matrix — All 82 Original IDs (Astra RC3: `17 / 58 / 7` → RC4: `31 / 45 / 6` → **RC5: `45 / 33 / 4`**)
-> Pack 2 promoted **14 IDs** (`G4`, `G5`, `G8`, `G9`, `B3`, `B4`, `N1`, `N3`, `N4`, `N5`, `N9`, `Z5`, `Q5`, `T3`) backed by code & CI `53253986904` evidence. Human playthrough (`B1`), real audio listening (`Z6`/`Q8`), and Pack 3 UX/audio items stay honestly `PARTIAL` or `OPEN`.
+## Honest Audit ID Matrix — All 82 Original IDs
+> Progression: Astra RC3 `17 DONE / 58 PARTIAL / 7 OPEN` → RC4 `31 / 45 / 6` → RC5 `45 / 33 / 4` → **RC6: `69 DONE · 13 PARTIAL · 0 OPEN`**.
 
 ### Integrity & Saves (`S1–S7`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| S1 | P0 | Done | **DONE** | Strict type checks reject malformed JSON in desktop & Web CI. |
-| S2 | P0 | Done | **DONE** | Validated `backup_current_save()`; `.bak Shift 9` survives 18 fault injections. |
-| S3 | P1 | Done | **DONE** | Transactional `commit_slot_spin()`. |
-| S4 | P1 | Done | **DONE** | Persistent `pending_perk_choices` (+ consumables) & P2/P6 `hp_rle` across 2 reloads. |
-| S5 | P1 | Done | **DONE** | Atomic 2-step Wipe/Prestige; no `.bak` resurrection. |
-| S6 | P1 | Done | **DONE** | `save_status_changed` wired; Web blocked-IndexedDB banner cleanly below HUD. |
-| S7 | P2 | Done | **DONE** | Strict sanitization invariants, legacy migrations & `vault_unlocked` gate. |
+| ID | Pri | RC6 | Evidence |
+|---|---|---|---|
+| S1 | P0 | **DONE** | Strict type checks reject malformed JSON in desktop & Web CI. |
+| S2 | P0 | **DONE** | Validated `backup_current_save()`; `.bak Shift 9` survives 18 fault injections. |
+| S3 | P1 | **DONE** | Transactional `commit_slot_spin()`. |
+| S4 | P1 | **DONE** | Persistent `pending_perk_choices` (+ consumables) & P2/P6 `hp_rle` across 2 reloads. |
+| S5 | P1 | **DONE** | Atomic 2-step Wipe/Prestige; no `.bak` resurrection. |
+| S6 | P1 | **DONE** | `save_status_changed` wired; Web blocked-IndexedDB banner cleanly below HUD. |
+| S7 | P2 | **DONE** | Strict sanitization invariants, legacy migrations & `vault_unlocked` gate. |
 
 ### UX, Focus & Accessibility (`U1–U14`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| U1 | P1 | Done | **DONE** | Nested reading/manual pause & timer freeze. |
-| U2 | P0 | Done | **DONE** | Focus capture across modals & Title `[S]`. |
-| U3 | P1 | Done | **DONE** | Stale LMB fix & P2 choice lock. |
-| U4 | P1 | Done | **DONE** | First-discovery card waits with combo/threats paused. |
-| U5 | P1 | Partial | **PARTIAL** | P4–P6 Desk prompt refinement (Pack 3). |
-| U6 | P1 | Partial | **PARTIAL** | Tree hitbox/150% zoom polish (Pack 3). |
-| U7 | P1 | Done | **DONE** | Tree selects first actionable node. |
-| U8 | P1 | Partial | **PARTIAL** | `read_notes` & Mark All Read work; Catalog open mode polish (Pack 3). |
-| U9 | P2 | Open | **OPEN** | Single toast can overwrite during transitions; note toast numbering (Pack 3). |
-| U10 | P2 | Done | **DONE** | `_change_tier()` queues next batch without resetting active parcel. |
-| U11 | P2 | Partial | **PARTIAL** | Clickable `_clip_btn` + KRSK valve button added; minor `_beat_panel` overlap when active on KRSK (Pack 3). |
-| U12 | P2 | Partial | **PARTIAL** | Title `has_progress` now includes `prestige > 0`; revision entry label polish (Pack 3). |
-| U13 | P2 | Partial | **PARTIAL** | `TEXT: 100%/125%/150%` persists; uniform scaling polish pending (Pack 3). |
-| U14 | P1 | Partial | **PARTIAL** | `reduced_motion` works; paired motion check pending (Pack 3). |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| U1 | P1 | **DONE** | Nested reading/manual pause & timer freeze. |
+| U2 | P0 | **DONE** | Focus capture across modals & Title `[S]`. |
+| U3 | P1 | **DONE** | Stale LMB fix & P2 choice lock. |
+| U4 | P1 | **DONE** | First-discovery card waits with combo/threats paused. |
+| U5 | P1 | **DONE** | Explicit directives for P4–P6 & `protocol_stage` 1/2. |
+| U6 | P1 | **DONE** | `_node_size(def)` unifies hitbox & draw size at 100%/125%/150%. |
+| U7 | P1 | **DONE** | Tree selects first actionable node. |
+| U8 | P1 | **DONE** | No forced Catalog mode switch; focusable keyboard-read notes keep focus (`14b-notes-focus-ru.png`). |
+| U9 | P2 | **DONE** | Non-clobbering `_toast_queue`, true note numbers (`#9`/`#14`/`#17`), bottom beat strip. |
+| U10 | P2 | **DONE** | `_change_tier()` queues next batch without resetting active parcel. |
+| U11 | P2 | **PARTIAL** | Real mouse/key work everywhere; minor bottom beat strip overlap on 150% Tree. |
+| U12 | P2 | **DONE** | Fresh Audit+ clearly recognized on Title before parcel #1 (`01c-title-audit-plus-ru.png`). |
+| U13 | P2 | **PARTIAL** | Unified `reapply_scale_recursive()` works; minor 150% `1280×720` clip on `EXHAUST FAN` / Tree header. |
+| U14 | P1 | **DONE** | Reduced-motion widens CCTV window to `6.5s` vs `4.2s` (CI verified). |
 
 ### Art Direction & 2.5D Assets (`A1–A7`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| A1 | P0 | Done | **DONE** | Standalone doorway Title, Desk, 777, KRSK, and ending scenes. |
-| A2 | P1 | Partial | **PARTIAL** | Lighting response per parcel pending (Pack 3). |
-| A3 | P0 | Done | **DONE** | 6 wrap sets with inner liner, shadow, and pre-rolled object reveal. |
-| A4 | P1 | Partial | **PARTIAL** | 40 painterly items; semantic tweaks for `026`/`017`/`037`/`001` pending (Pack 3). |
-| A5 | P1 | Done | **DONE** | Foreground FX layer and targeted helper hand. |
-| A6 | P2 | Partial | **PARTIAL** | Grounded 777/KRSK art + coax pulse ring; mid-spin action capture pending (Pack 3). |
-| A7 | P2 | Done | **DONE** | Distinct early vs late room progression. |
+| ID | Pri | RC6 | Evidence |
+|---|---|---|---|
+| A1 | P0 | **DONE** | Standalone doorway Title, Desk, 777, KRSK, and ending scenes. |
+| A2 | P1 | **DONE** | Parcel-tinted desk lamp halo light response added in `DeskStation._draw()`. |
+| A3 | P0 | **DONE** | 6 wrap sets with inner liner, shadow, and pre-rolled object reveal. |
+| A4 | P1 | **DONE** | Semantic painterly updates for `dym_001`, `dym_017`, `dym_026`, `dym_037` (`13c-catalog-a4-ru.png`). |
+| A5 | P1 | **DONE** | Foreground FX layer and targeted helper hand. |
+| A6 | P2 | **DONE** | Animated 777 lever/blur/glint (`10b`) & KRSK steam/conduit pulse (`11b`). |
+| A7 | P2 | **DONE** | Distinct early vs late room progression. |
 
 ### Core Mechanics & Incidents (`G1–G11`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| G1 | P0 | Partial | **PARTIAL** | Routine handoff belt cuts post-crew repeats (`repMax=4`); human feel/variety playtest unperformed (Pack 3). |
-| G2 | P1 | Partial | **PARTIAL** | Combo decay bar shown; bump tuning pending (Pack 3). |
-| G3 | P1 | Done | **DONE** | Shredder hot zone `[55, 90)` matches preview & multiplier. |
-| G4 | P1 | Partial | **DONE** | Shared `_peek_scrap_batch()`/`_calc_shred_ash()` guarantees exact mixed-batch preview == actual ash (CI verified). |
-| G5 | P1 | Partial | **DONE** | Slot 777 buff duration uses `int(round(...))` parity (CI verified). |
-| G6 | P1 | Done | **DONE** | Slot 777 cash wins excluded from `lifetime_tugriki`. |
-| G7 | P1 | Done | **DONE** | KRSK condense/redline/danger thresholds unified. |
-| G8 | P1 | Partial | **DONE** | KRSK `syn["slot"]` scales Slot 777 cash/ash/mist wins (CI verified). |
-| G9 | P2 | Partial | **DONE** | Intern Hand never breaks seals in `preserve_seals` mode (CI visual smoke verified). |
-| G10 | P2 | Done | **DONE** | Late belt never touches known clues (`012/023/040`) or Crate #001. |
-| G11 | P1 | Partial | **PARTIAL** | `active_clear` Ash bonus & `audit_handled`/`audit_waited_out` labels added; full UI visual capture pending (Pack 3). |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| G1 | P0 | **PARTIAL** | Routine handoff belt cuts post-crew repeats (`repMax=4`); human feel/variety playtest unperformed. |
+| G2 | P1 | **PARTIAL** | Combo decay bar shown; subjective bump feel unplaytested. |
+| G3 | P1 | **DONE** | Shredder hot zone `[55, 90)` matches preview & multiplier. |
+| G4 | P1 | **DONE** | Exact mixed-batch preview == actual ash (CI verified). |
+| G5 | P1 | **DONE** | Slot 777 buff duration `int(round(...))` parity (CI verified). |
+| G6 | P1 | **DONE** | Slot 777 cash wins excluded from `lifetime_tugriki`. |
+| G7 | P1 | **DONE** | KRSK condense/redline/danger thresholds unified. |
+| G8 | P1 | **DONE** | KRSK `syn["slot"]` scales Slot 777 cash/ash/mist wins. |
+| G9 | P2 | **DONE** | Intern Hand never breaks seals in `preserve_seals` mode. |
+| G10 | P2 | **DONE** | Late belt never touches known clues (`012/023/040`) or Crate #001. |
+| G11 | P1 | **PARTIAL** | `active_clear` Ash bonus & distinct headers wired; separate screenshot of both headers not captured. |
 
 ### Balance & Progression (`B1–B5`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| B1 | P0 | Partial | **PARTIAL** | 4-policy unified sim: `34.1–62.2m` bot model time; **human playthrough unmeasured** (honest limit). |
-| B2 | P1 | Partial | **PARTIAL** | Legacy threshold reconciliation + 4-policy verified; manual review of late pacing remains (Pack 3). |
-| B3 | P1 | Partial | **DONE** | Both `42M ₮` AND `tier_6` (`max_tier >= 5`) required before protocol starts (CI verified). |
-| B4 | P1 | Partial | **DONE** | `a_fine` (`0.28`, `max_lv: 3`) capped at `85%` + `would_node_have_effect()` blocks useless purchase (CI verified). |
-| B5 | P1 | Partial | **PARTIAL** | Telemetry & handoff belt keep post-crew `repMax=4`; `manual_preserve_seals` still has `repMax=34` by design (Pack 3). |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| B1 | P0 | **PARTIAL** | 4-policy unified sim: `34.1–62.2m` bot model time; **real human playthrough unmeasured**. |
+| B2 | P1 | **PARTIAL** | Legacy threshold reconciliation + 4-policy verified; human late-pacing feel unmeasured. |
+| B3 | P1 | **DONE** | Both `42M ₮` AND `tier_6` required before protocol starts. |
+| B4 | P1 | **DONE** | `a_fine` capped at `85%` + `would_node_have_effect()` blocks zero-effect buys. |
+| B5 | P1 | **PARTIAL** | Post-crew `repMax=4` with belt; `manual_preserve_seals` `repMax=34` by design. |
 
 ### Narrative & Lore (`N1–N9`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| N1 | P0 | Partial | **DONE** | Two-step coax knock + always-accessible KRSK valve answer before Crate #001, survives reload; desk cannot bypass (CI + `29-krsk-protocol-ru.png`). |
-| N2 | P1 | Partial | **PARTIAL** | Solo/Co-op/Belt summary counters separated in Catalog; prose polish optional (Pack 3). |
-| N3 | P2 | Open | **DONE** | Folder L. `33,087 ₽` reconciliation persists into Catalog (`dym_017`) and Ending A/B epilogue beat 2 (CI verified). |
-| N4 | P2 | Partial | **DONE** | All 6 `STORY_BEATS` wired & verified firing exactly once across all 4 policies (CI verified). |
-| N5 | P2 | Partial | **DONE** | Strict causal 18 notes: only `n06`/`n11` in random pool; `n16` strictly on `raise_crate_001()` (CI verified). |
-| N6 | P1 | Partial | **PARTIAL** | Clue badge added on Desk result card; full 8-clue chain review pending (Pack 3). |
-| N7 | P1 | Done | **DONE** | Ending A/B panoramas distinct, mutually exclusive per cycle, idempotent. |
-| N8 | P1 | Done | **DONE** | Ending summary delta updates accurately (`+1/+1`, `+0/+0`). |
-| N9 | P1 | Partial | **DONE** | Truthful Prestige compare modal shows actual `catalog/40`, `notes/18`, and unlocked endings (CI verified). |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| N1 | P0 | **DONE** | Two-step coax knock + KRSK valve answer before Crate #001, survives reload (`29-krsk-protocol-ru.png`). |
+| N2 | P1 | **PARTIAL** | Solo/Co-op/Belt summary counters separated; prose alignment optional. |
+| N3 | P2 | **DONE** | Folder L. `33,087 ₽` persists into Catalog (`dym_017`) and Ending A/B beat 2. |
+| N4 | P2 | **DONE** | All 6 `STORY_BEATS` wired & verified firing exactly once across all 4 policies. |
+| N5 | P2 | **DONE** | Strict causal 18 notes: only `n06`/`n11` in random pool; `n16` strictly on raise. |
+| N6 | P1 | **PARTIAL** | Clue badge added on Desk card; full 8-clue narrative playtest optional. |
+| N7 | P1 | **DONE** | Ending A/B panoramas distinct, mutually exclusive per cycle, idempotent. |
+| N8 | P1 | **DONE** | Ending summary delta updates accurately (`+1/+1`, `+0/+0`). |
+| N9 | P1 | **DONE** | Truthful Prestige compare modal with actual `catalog/40`, `notes/18`, endings. |
 
 ### Audio & Sound (`Z1–Z6`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| Z1 | P1 | Partial | **PARTIAL** | 5 music + 4 ambient WAVs present; shred-hum response pending (Pack 3). |
-| Z2 | P1 | Done | **DONE** | 6 material scratch + dup + A/B SFX wired; subjective listening unperformed. |
-| Z3 | P1 | Partial | **PARTIAL** | Ducking exists; overlapping alarms share single player (Pack 3). |
-| Z4 | P1 | Partial | **PARTIAL** | Import applies volumes; overlap/mute test pending (Pack 3). |
-| Z5 | P2 | Open | **DONE** | `AudioSynth.play_shred()` uses isolated `_audio_rng` (CI verified identical gameplay RNG sequence). |
-| Z6 | P2 | Partial | **PARTIAL** | WAV seams & peaks metric-checked; **human listening unperformed**. |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| Z1 | P1 | **DONE** | 5 music + 4 ambient WAVs + shred-hum ambient pitch/resonance modulation (CI verified). |
+| Z2 | P1 | **DONE** | 6 material scratch + dup + A/B SFX wired. |
+| Z3 | P1 | **DONE** | Dual priority alarm voices prevent truncation; muted-safe import chime. |
+| Z4 | P1 | **DONE** | Muted save import enforces `muted = true`; return from `end_b` restores `mus_shift`/`amb_desk`. |
+| Z5 | P2 | **DONE** | `AudioSynth.play_shred()` uses isolated `_audio_rng`. |
+| Z6 | P2 | **PARTIAL** | All 9 loops pass `wrap_jump <= 0.0005` & `wrap_rms <= 0.0060`; **human listening unperformed**. |
 
 ### Tech & Build (`T1–T8`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| T1 | P1 | Done | **DONE** | Web rich-profile persistence & blocked-IndexedDB warning verified. |
-| T2 | P1 | Done | **DONE** | Import/copy/edit separation; TextEdit blocks hotkeys. |
-| T3 | P1 | Partial | **DONE** | Single unified `GameState.step_simulation()` clock for desk/shredder/KRSK/audits/belt (FPS-invariance CI verified). |
-| T4 | P1 | Partial | **PARTIAL** | Hidden `DeskStation` idle redraw polish (Pack 3). |
-| T5 | P2 | Done | **DONE** | `MaskCanvas` ticks only active hit-cooldown cells. |
-| T6 | P2 | Open | **OPEN** | `CatalogView` grid rebuild caching pending (Pack 3). |
-| T7 | P2 | Partial | **PARTIAL** | `focus-visible` & `dymokSetHtmlLang` present; `.pck`-abort screenshot pending (Pack 3). |
-| T8 | P3 | Partial | **PARTIAL** | Windows exe icon / html favicon deferred P3. |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| T1 | P1 | **DONE** | Web rich-profile persistence & blocked-IndexedDB warning verified. |
+| T2 | P1 | **DONE** | Import/copy/edit separation; TextEdit blocks hotkeys. |
+| T3 | P1 | **DONE** | Single unified `GameState.step_simulation()` clock. |
+| T4 | P1 | **DONE** | Hidden `DeskStation` & idle hidden `SlotStation` skip `_process()`. |
+| T5 | P2 | **DONE** | `MaskCanvas` ticks only active hit-cooldown cells. |
+| T6 | P2 | **DONE** | `CatalogView` caches & reuses 40 object `Button` instances (CI verified). |
+| T7 | P2 | **DONE** | Web `.pck`-abort error/retry overlay verified in Chromium (`web-load-error.png`) + `focus-visible`. |
+| T8 | P3 | **PARTIAL** | `html/export_icon=true` enabled; dedicated Windows `.ico` deferred P3. |
 
 ### Localization (`L1–L6`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| L1 | P1 | Done | **DONE** | English short Tree node labels. |
-| L2 | P1 | Done | **DONE** | `LOT-` / `ЛОТ-` code formatting and locked note keys. |
-| L3 | P1 | Partial | **PARTIAL** | Minor `TOK` / `OVERDRIVE 35s` strings left in RU receipt/toast (Pack 3). |
-| L4 | P1 | Partial | **PARTIAL** | Slot weight vs percentage wording pending (Pack 3). |
-| L5 | P1 | Partial | **PARTIAL** | `×10` RU/EN parity & Prestige copy updated; syntax tone audit pending (Pack 3). |
-| L6 | P1 | Partial | **PARTIAL** | Full format-specifier & glyph parity audit pending (Pack 3). |
+| ID | Pri | RC6 | Evidence |
+|---|---|---|---|
+| L1 | P1 | **DONE** | English short Tree node labels. |
+| L2 | P1 | **DONE** | `LOT-` / `ЛОТ-` code formatting and locked note keys. |
+| L3 | P1 | **DONE** | Localized `ЖЕТ`, `УДАРНЫЙ ФОРСАЖ 35с!`, RU `с`, JSON placeholder. |
+| L4 | P1 | **DONE** | Honest reel luck weight descriptions for `sl_luck` & `p_tok`. |
+| L5 | P1 | **DONE** | Constructive JSON syntax error message & `×10` RU/EN parity. |
+| L6 | P1 | **DONE** | 385-key format-specifier parity & 0 missing UI font glyphs (`●`→`•` fixed). |
 
 ### QA & CI (`Q1–Q9`)
-| ID | Pri | RC4 | RC5 Status | Evidence / Remaining Gap |
-|---|---|---|---|---|
-| Q1 | P0 | Done | **DONE** | 18 fault-injection scenarios, `wipe_all()` persistence, 0/10/11/12 perk reloads green. |
-| Q2 | P0 | Partial | **PARTIAL** | Full E2E mouse-only/keyboard-only playthrough pending (Pack 3). |
-| Q3 | P0 | Partial | **PARTIAL** | Added `29-krsk-protocol-ru.png`; heavy 150% RU visual pass pending (Pack 3). |
-| Q4 | P1 | Partial | **PARTIAL** | `G4` mixed-scrap preview == actual tested; failure receipt UI polish pending (Pack 3). |
-| Q5 | P1 | Partial | **DONE** | 4-policy unified-step benchmark + 2 full organic A/B routes from 0 (no cash injection, 0 bets) green in CI `53253986904`. |
-| Q6 | P2 | Partial | **PARTIAL** | 150% RU danger/clue screen capture pending (Pack 3). |
-| Q7 | P1 | Done | **DONE** | Web rich-profile download/import/cancel/confirm/reload + unobstructed storage-warn banner verified. |
-| Q8 | P1 | Partial | **PARTIAL** | 10 WAVs metric-checked; live mixed capture & **human listening unperformed**. |
-| Q9 | P2 | Open | **OPEN** | Sim micro-benchmark `p50=5us p95=8us`; full-scene frame profiling pending (Pack 3). |
+| ID | Pri | RC6 | Evidence / Remaining Gap |
+|---|---|---|---|
+| Q1 | P0 | **DONE** | 18 fault-injection scenarios, `wipe_all()` persistence, 0/10/11/12 perk reloads green. |
+| Q2 | P0 | **DONE** | `PASS Q2 KEYBOARD-ONLY E2E` & `PASS Q2 MOUSE-ONLY E2E` via real `root.push_input(...)`. |
+| Q3 | P0 | **DONE** | Complete screenshot suite incl. `02d-p0..p5`, `10b`, `11b`, `13c`, `14b`, `01c`, `31`/`31b`, `12c`, `29`. |
+| Q4 | P1 | **DONE** | Mixed scrap, failure receipts, clip button, `U9`/`U14`, `Z1–Z6` all verified in CI. |
+| Q5 | P1 | **DONE** | 4-policy unified-step benchmark + 2 full organic A/B routes from 0 (no cash injection, 0 bets). |
+| Q6 | P2 | **DONE** | `1440×900` & `1280×720` `0px` Web overlay + `31`/`31b` 150% RU/EN overloaded desk. |
+| Q7 | P1 | **DONE** | Web rich-profile download/import/cancel/confirm/reload + unobstructed storage-warn banner. |
+| Q8 | P1 | **PARTIAL** | 10 WAVs & 6 consecutive overload frames captured; `--audio-driver Dummy` cannot capture live mixed audio bus output on headless `ubuntu-latest`, and **human listening unperformed**. |
+| Q9 | P2 | **DONE** | Full-scene 120-frame Mesa llvmpipe profile (`p50=23.06ms p95=24.03ms max=25.68ms`) + `30-overload-01..06.png`. |
 
-## Next Steps (Package 3 — UX, Audio & Final Independent Verification)
-- Move temporary `_beat_panel` toast slightly so it doesn't overlap `_rate_lbl` when triggered while entering KRSK (`29-krsk-protocol-ru.png`).
-- Remaining Pack 3 items: `U5`/`U6`/`U8`/`U9`/`U11–U14`, `A2`/`A4`/`A6`, `Z1`/`Z3`/`Z4`/`Z6`, `T4`/`T6–T8`, `L3–L6`, `Q2`/`Q3`/`Q6`/`Q8`/`Q9`.
-
-## What Was Not Checked (Honest Limits)
+## Honest Limits (What Was Not Checked)
 - No local Godot runs, local playtests, or local browser runs were executed (GitHub Actions CI only).
-- Real human manual playthrough (`B1`) and speaker/headphone listening (`Z6`/`Q8`) have **not** been performed.
+- Real human manual playthrough (`B1`, 90–120 min target) and speaker/headphone listening (`Z6`/`Q8`) have **not** been performed.
+- Live mixed audio bus capture on headless `ubuntu-latest` is unavailable under `--audio-driver Dummy` (no fabricated stitched clip substituted).
+- Minor non-blocking cosmetic notes at `150%` `1280×720`: `EXHAUST FAN [F] (100%)` extends behind the center discovery modal, Tree header clips near jump buttons, and right Catalog notes summary line touches the card edge.
