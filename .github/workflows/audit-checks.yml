@@ -78,6 +78,8 @@ jobs:
           test -s build/web/index.js
           test -s build/web/index.wasm
           test -s build/web/index.pck
+          grep -q "dymok-err-overlay" build/web/index.html
+          grep -q "dymok-retry-btn" build/web/index.html
           (cd build/web && zip -r ../../DYMOK-web-html5.zip .)
           ls -lh build/web/index.pck build/web/index.wasm DYMOK-web-html5.zip
 
@@ -156,6 +158,12 @@ jobs:
             });
             console.log("WEB CANVAS RELOADED:", JSON.stringify(reloadedCanvas));
             await page.screenshot({ path: "web-screens/web-reloaded.png" });
+            // Open Settings (Key6) after reload & verify live UI + capture web-settings.png (Q7)
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(1000);
+            await page.keyboard.press("Digit6");
+            await page.waitForTimeout(1000);
+            await page.screenshot({ path: "web-screens/web-settings.png" });
             await browser.close();
             console.log("PAGE ERRORS:", pageErrors.length, pageErrors);
             console.log("CONSOLE ERRORS:", consoleErrors.length, consoleErrors);

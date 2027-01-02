@@ -30,4 +30,5 @@
 - **Press Start 2P** (`assets/fonts/PressStart2P-Regular.ttf`) — SIL Open Font License 1.1 (see `THIRD_PARTY_LICENSES.md`).
 - **Room/Item/Prop Artwork** (`assets/art/**`, `assets/icon.png`) — original project assets created specifically for *DYM'OK: Night Intake*. Zero third-party game rips or external copyrighted imagery.
   - Package 5 RGBA foreground atlases (`parcels/p0..p5_{wrap,shadow,inner}.png`, `slot_cabinet.png`, `krsk_tank.png`) were extracted from original project-generated RGBA atlases preserving full transparency, silhouette contact shadows, and recessed glass cutouts.
-- **Audio & Music** (`scripts/core/audio_synth.gd`) — 100% original procedural PCM synthesis generated at runtime (`AudioStreamWAV`). Zero external music samples or licensed recordings.
+  - Package 6 assets (`ending_a_scene.png`, `ending_b_scene.png`, upgraded frameless `items/dym_001..040.png`, shaded metallic `krsk_gauge.png`) were derived from original project-commissioned artwork and bespoke procedural pixel illustration. Zero third-party game rips.
+- **Audio & Music** (`scripts/core/audio_synth.gd`, `assets/audio/*.wav`) — 100% original procedural PCM synthesis: 5 multi-phrase music themes (32–48s each), 4 ambient room beds (16–20s each), and 6-material Foley scratch banks. Zero external music samples or licensed recordings.

@@ -117,18 +117,40 @@ func _build_cache() -> void:
 	_streams["pause"] = _gen_tone(0.045, 290.0, 210.0, 0.16, false)
 	_streams["stamp_idle"] = _gen_pop(0.05, 190.0, 95.0, 0.18)
 
-	# Z1: 4 seamless ambient room loops (short 3.0s buffers for fast Web/CI boot)
-	_ambient_streams["title"] = _gen_ambient_loop(3.0, 52.0, 0.18, 0.09)
-	_ambient_streams["desk"] = _gen_ambient_loop(3.0, 60.0, 0.08, 0.07)
-	_ambient_streams["777"] = _gen_ambient_loop(3.0, 74.0, 0.12, 0.10)
-	_ambient_streams["krsk"] = _gen_ambient_loop(3.0, 44.0, 0.26, 0.11)
+	# Z1: 4 long ambient room loops (16-20s seamless WAV assets, fallback to procedural synth)
+	var amb_defs := {
+		"title": [3.0, 52.0, 0.18, 0.09],
+		"desk": [3.0, 60.0, 0.08, 0.07],
+		"777": [3.0, 74.0, 0.12, 0.10],
+		"krsk": [3.0, 44.0, 0.26, 0.11],
+	}
+	for ak in amb_defs.keys():
+		var ap: String = "res://assets/audio/amb_%s.wav" % String(ak)
+		var loaded_a: AudioStreamWAV = load(ap) as AudioStreamWAV if ResourceLoader.exists(ap) else null
+		if loaded_a != null:
+			loaded_a.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_ambient_streams[ak] = loaded_a
+		else:
+			var d: Array = amb_defs[ak]
+			_ambient_streams[ak] = _gen_ambient_loop(float(d[0]), float(d[1]), float(d[2]), float(d[3]))
 
-	# Z1: 5 sparse original midnight procedural music beds (4.0s loopable phrases)
-	_music_streams["title"] = _gen_music_loop([146.83, 0.0, 220.0, 174.61, 0.0, 196.0, 146.83, 0.0], 0.50, 110.0, 0.14)
-	_music_streams["shift"] = _gen_music_loop([130.81, 164.81, 0.0, 196.0, 146.83, 0.0, 174.61, 164.81], 0.50, 98.0, 0.12)
-	_music_streams["climax"] = _gen_music_loop([110.0, 130.81, 164.81, 0.0, 146.83, 130.81, 123.47, 0.0], 0.50, 82.4, 0.14)
-	_music_streams["end_a"] = _gen_music_loop([130.81, 196.0, 246.94, 0.0, 164.81, 196.0, 0.0, 0.0], 0.55, 65.4, 0.12)
-	_music_streams["end_b"] = _gen_music_loop([146.83, 220.0, 293.66, 329.63, 0.0, 261.63, 220.0, 0.0], 0.45, 73.4, 0.13)
+	# Z1: 5 long-form original midnight procedural music beds (32-48s seamless WAV assets)
+	var mus_defs := {
+		"title": [[146.83, 0.0, 220.0, 174.61, 0.0, 196.0, 146.83, 0.0], 0.50, 110.0, 0.14],
+		"shift": [[130.81, 164.81, 0.0, 196.0, 146.83, 0.0, 174.61, 164.81], 0.50, 98.0, 0.12],
+		"climax": [[110.0, 130.81, 164.81, 0.0, 146.83, 130.81, 123.47, 0.0], 0.50, 82.4, 0.14],
+		"end_a": [[130.81, 196.0, 246.94, 0.0, 164.81, 196.0, 0.0, 0.0], 0.55, 65.4, 0.12],
+		"end_b": [[146.83, 220.0, 293.66, 329.63, 0.0, 261.63, 220.0, 0.0], 0.45, 73.4, 0.13],
+	}
+	for mk in mus_defs.keys():
+		var mp: String = "res://assets/audio/mus_%s.wav" % String(mk)
+		var loaded_m: AudioStreamWAV = load(mp) as AudioStreamWAV if ResourceLoader.exists(mp) else null
+		if loaded_m != null:
+			loaded_m.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_music_streams[mk] = loaded_m
+		else:
+			var md: Array = mus_defs[mk]
+			_music_streams[mk] = _gen_music_loop(md[0], float(md[1]), float(md[2]), float(md[3]))
 
 func apply_volumes() -> void:
 	if muted:
@@ -273,10 +295,36 @@ func export_ci_mix_wav(abs_path: String) -> bool:
 	var wav: AudioStreamWAV = _make_wav(mix, false)
 	return wav.save_to_wav(abs_path) == OK
 
+func _measure_pcm_bytes(wav_bytes: PackedByteArray) -> Dictionary:
+	# Standard 44-byte PCM WAV header -> 16-bit mono little-endian samples
+	if wav_bytes.size() <= 46:
+		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
+	var rate: int = maxi(1, int(wav_bytes.decode_u32(24)))
+	var data_off: int = 44
+	var count: int = (wav_bytes.size() - data_off) / 2
+	var peak: float = 0.0
+	var sq_sum: float = 0.0
+	var first_v: float = float(wav_bytes.decode_s16(data_off)) / 32768.0
+	var last_v: float = float(wav_bytes.decode_s16(data_off + (count - 1) * 2)) / 32768.0
+	var tail: float = 0.0
+	for i in range(count):
+		var v: float = float(wav_bytes.decode_s16(data_off + i * 2)) / 32768.0
+		var av: float = absf(v)
+		if av > peak: peak = av
+		sq_sum += v * v
+		if i >= count - 4 and av > tail: tail = av
+	return {
+		"dur_s": float(count) / float(rate),
+		"peak": peak,
+		"rms": sqrt(sq_sum / float(maxi(1, count))),
+		"seam": absf(first_v - last_v),
+		"tail": tail,
+	}
+
 func _measure_wav(stream: AudioStreamWAV) -> Dictionary:
 	var s: PackedFloat32Array = _extract_samples(stream)
 	if s.is_empty():
-		return {"peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
+		return {"dur_s": 0.0, "peak": 0.0, "rms": 0.0, "seam": 0.0, "tail": 0.0}
 	var peak: float = 0.0
 	var sq_sum: float = 0.0
 	for v in s:
@@ -286,23 +334,41 @@ func _measure_wav(stream: AudioStreamWAV) -> Dictionary:
 	var rms: float = sqrt(sq_sum / float(s.size()))
 	var seam: float = absf(s[0] - s[s.size() - 1])
 	var tail: float = get_tail_peak(stream)
-	return {"peak": peak, "rms": rms, "seam": seam, "tail": tail}
+	return {"dur_s": float(s.size()) / float(maxi(1, stream.mix_rate)), "peak": peak, "rms": rms, "seam": seam, "tail": tail}
 
 func export_ci_audio_pack(dir_res_path: String) -> Dictionary:
 	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)
 	DirAccess.make_dir_recursive_absolute(abs_dir)
 	var stats: Dictionary = {}
 	for mk in _music_streams.keys():
-		var st: AudioStreamWAV = _music_streams[mk]
-		var fp: String = abs_dir.path_join("mus_%s.wav" % String(mk))
-		if st != null and st.save_to_wav(fp) == OK:
-			stats["mus_" + String(mk)] = _measure_wav(st)
+		var src_p: String = "res://assets/audio/mus_%s.wav" % String(mk)
+		var dst_p: String = abs_dir.path_join("mus_%s.wav" % String(mk))
+		if FileAccess.file_exists(src_p):
+			var raw: PackedByteArray = FileAccess.get_file_as_bytes(src_p)
+			var wf := FileAccess.open(dst_p, FileAccess.WRITE)
+			if wf != null:
+				wf.store_buffer(raw)
+				wf.close()
+				stats["mus_" + String(mk)] = _measure_pcm_bytes(raw)
+		else:
+			var st: AudioStreamWAV = _music_streams[mk]
+			if st != null and st.save_to_wav(dst_p) == OK:
+				stats["mus_" + String(mk)] = _measure_wav(st)
 	for ak in _ambient_streams.keys():
-		var st2: AudioStreamWAV = _ambient_streams[ak]
-		var fp2: String = abs_dir.path_join("amb_%s.wav" % String(ak))
-		if st2 != null and st2.save_to_wav(fp2) == OK:
-			stats["amb_" + String(ak)] = _measure_wav(st2)
-	# Combined foley_pack.wav: 6 material scratch + seal + latch + open_dup + ending_a + ending_b
+		var src_a: String = "res://assets/audio/amb_%s.wav" % String(ak)
+		var dst_a: String = abs_dir.path_join("amb_%s.wav" % String(ak))
+		if FileAccess.file_exists(src_a):
+			var raw_a: PackedByteArray = FileAccess.get_file_as_bytes(src_a)
+			var wf_a := FileAccess.open(dst_a, FileAccess.WRITE)
+			if wf_a != null:
+				wf_a.store_buffer(raw_a)
+				wf_a.close()
+				stats["amb_" + String(ak)] = _measure_pcm_bytes(raw_a)
+		else:
+			var st2: AudioStreamWAV = _ambient_streams[ak]
+			if st2 != null and st2.save_to_wav(dst_a) == OK:
+				stats["amb_" + String(ak)] = _measure_wav(st2)
+	# Combined foley_pack.wav: 6 material scratch + seal + latch + open_dup + ending_a + ending_b (separate from music)
 	var cues := ["scratch_kraft", "scratch_foil", "scratch_twine", "scratch_tin", "scratch_folder", "scratch_steel", "seal", "latch", "open_dup", "ending_a", "ending_b"]
 	var total_n: int = int(float(cues.size()) * 0.55 * MIX_RATE) + MIX_RATE
 	var buf := PackedFloat32Array()

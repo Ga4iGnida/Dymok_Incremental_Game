@@ -32,6 +32,13 @@ var _rec_body: Label
 var _rec_raw_box: TextEdit
 var _rec_fresh_armed: bool = false
 var _rec_fresh_btn: Button
+var _rec_btn_bak: Button
+var _rec_btn_raw: Button
+var _beat_panel: PanelContainer
+var _beat_title_lbl: Label
+var _beat_body_lbl: Label
+var _beat_timer: float = 0.0
+var _active_beat: Dictionary = {}
 var _toast_panel: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
@@ -113,6 +120,33 @@ func _ready() -> void:
 	Palette.style_label(_toast_lbl, Palette.GOLD, 13, false)
 	_toast_panel.add_child(_toast_lbl)
 
+	# Non-blocking cinematic Story Beat accent banner (N3)
+	_beat_panel = PanelContainer.new()
+	_beat_panel.position = Vector2(260, 102)
+	_beat_panel.size = Vector2(760, 68)
+	_beat_panel.visible = false
+	_beat_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_beat_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.04, 0.05, 0.09, 0.92), Palette.CYAN, 10, 4))
+	_beat_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			_beat_panel.visible = false
+			_beat_timer = 0.0
+	)
+	add_child(_beat_panel)
+
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 2)
+	_beat_panel.add_child(bv)
+	_beat_title_lbl = Label.new()
+	_beat_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(_beat_title_lbl, Palette.CYAN, 13, true)
+	bv.add_child(_beat_title_lbl)
+	_beat_body_lbl = Label.new()
+	_beat_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_beat_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Palette.style_label(_beat_body_lbl, Palette.PAPER_LT, 12)
+	bv.add_child(_beat_body_lbl)
+
 	_perk_draft = PerkDraftView.new()
 	_perk_draft.visible = false
 	_perk_draft.picked.connect(func(): GameState.set_modal_pause(false))
@@ -167,7 +201,13 @@ func _ready() -> void:
 	GameState.lang_changed.connect(func():
 		_refresh_title()
 		_refresh_pause_overlay()
+		_refresh_recovery_overlay()
+		_refresh_beat_banner()
+		# Clear pre-formatted transient toast so zero stale-locale banners linger
+		_toast_panel.visible = false
+		_toast_timer = 0.0
 	)
+	GameState.story_beat_triggered.connect(_show_story_beat)
 	GameState.recovery_needed.connect(_show_recovery)
 
 	GameState.ending_triggered.connect(func(eid: String):
@@ -419,27 +459,27 @@ func _build_recovery_overlay() -> void:
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
 
-	var btn_bak := Button.new()
-	btn_bak.custom_minimum_size = Vector2(210, 44)
-	btn_bak.text = Loc.t("rec_try_bak")
-	Palette.style_button(btn_bak, Palette.MAT, Palette.CYAN, Palette.WHITE, 12)
-	btn_bak.pressed.connect(func():
+	_rec_btn_bak = Button.new()
+	_rec_btn_bak.custom_minimum_size = Vector2(210, 44)
+	_rec_btn_bak.text = Loc.t("rec_try_bak")
+	Palette.style_button(_rec_btn_bak, Palette.MAT, Palette.CYAN, Palette.WHITE, 12)
+	_rec_btn_bak.pressed.connect(func():
 		if GameState.try_recover_backup():
 			_recovery_layer.visible = false
 			_refresh_title()
 			_title_btn.grab_focus()
 	)
-	row.add_child(btn_bak)
+	row.add_child(_rec_btn_bak)
 
-	var btn_raw := Button.new()
-	btn_raw.custom_minimum_size = Vector2(210, 44)
-	btn_raw.text = Loc.t("rec_copy_raw")
-	Palette.style_button(btn_raw, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 12)
-	btn_raw.pressed.connect(func():
+	_rec_btn_raw = Button.new()
+	_rec_btn_raw.custom_minimum_size = Vector2(210, 44)
+	_rec_btn_raw.text = Loc.t("rec_copy_raw")
+	Palette.style_button(_rec_btn_raw, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 12)
+	_rec_btn_raw.pressed.connect(func():
 		_rec_raw_box.text = GameState.recovery_raw
 		_rec_raw_box.visible = true
 	)
-	row.add_child(btn_raw)
+	row.add_child(_rec_btn_raw)
 
 	_rec_fresh_btn = Button.new()
 	_rec_fresh_btn.custom_minimum_size = Vector2(230, 44)
@@ -458,13 +498,35 @@ func _build_recovery_overlay() -> void:
 	)
 	row.add_child(_rec_fresh_btn)
 
-func _show_recovery(_info: Dictionary) -> void:
+func _refresh_recovery_overlay() -> void:
+	if _recovery_layer == null or not _recovery_layer.visible:
+		return
 	_rec_title.text = Loc.t("rec_title")
 	_rec_body.text = Loc.t("rec_body")
+	if _rec_btn_bak != null:
+		_rec_btn_bak.text = Loc.t("rec_try_bak")
+	if _rec_btn_raw != null:
+		_rec_btn_raw.text = Loc.t("rec_copy_raw")
+	if _rec_fresh_btn != null:
+		_rec_fresh_btn.text = Loc.t("rec_fresh_confirm") if _rec_fresh_armed else Loc.t("rec_fresh")
+
+func _show_recovery(_info: Dictionary) -> void:
 	_rec_fresh_armed = false
-	_rec_fresh_btn.text = Loc.t("rec_fresh")
 	_rec_raw_box.visible = false
 	_recovery_layer.visible = true
+	_refresh_recovery_overlay()
+
+func _show_story_beat(beat: Dictionary) -> void:
+	_active_beat = beat
+	_beat_timer = 4.6
+	_refresh_beat_banner()
+	_beat_panel.visible = true
+
+func _refresh_beat_banner() -> void:
+	if _beat_panel == null or _active_beat.is_empty():
+		return
+	_beat_title_lbl.text = "★ " + Loc.pick(String(_active_beat.get("title_ru", "")), String(_active_beat.get("title_en", "")))
+	_beat_body_lbl.text = Loc.pick(String(_active_beat.get("ru", "")), String(_active_beat.get("en", "")))
 
 func _open_settings_from_title() -> void:
 	_settings_from_title = true
@@ -576,6 +638,10 @@ func _process(delta: float) -> void:
 		_toast_timer -= dt
 		if _toast_timer <= 0.0:
 			_toast_panel.visible = false
+	if _beat_timer > 0.0:
+		_beat_timer -= dt
+		if _beat_timer <= 0.0:
+			_beat_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):

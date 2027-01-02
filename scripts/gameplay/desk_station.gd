@@ -19,6 +19,8 @@ var _smoke_puffs: Array = []
 var _dust: Array = []
 var _receipts: Array = []
 var _receipt_lbl: Label
+var _last_result_data: Dictionary = {}
+var _bar_bg: ColorRect
 var _parallax: Vector2 = Vector2.ZERO
 var _result_panel: PanelContainer
 var _result_icon: TextureRect
@@ -76,7 +78,7 @@ func _ready() -> void:
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
 	GameState.parcel_opened.connect(_on_parcel_opened)
-	GameState.auto_dup_logged.connect(_push_receipt_line)
+	GameState.auto_dup_batch.connect(_push_belt_receipt)
 	GameState.audit_started.connect(_on_audit_started)
 	GameState.run_replaced.connect(_reset_run_view)
 	_refresh()
@@ -106,16 +108,24 @@ func _build_scene() -> void:
 	Palette.style_label(_audit_lbl, Palette.RED_LT, 13, true)
 	add_child(_audit_lbl)
 
+	_bar_bg = ColorRect.new()
+	_bar_bg.position = Vector2(352, 138)
+	_bar_bg.size = Vector2(494, 28)
+	_bar_bg.color = Color(0.03, 0.04, 0.07, 0.78)
+	_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_bg.visible = false
+	add_child(_bar_bg)
+
 	_pct_bar = ProgressBar.new()
-	_pct_bar.position = Vector2(360, 166)
-	_pct_bar.size = Vector2(308, 16)
+	_pct_bar.position = Vector2(360, 145)
+	_pct_bar.size = Vector2(280, 14)
 	_pct_bar.min_value = 0.0
 	_pct_bar.max_value = 100.0
 	_pct_bar.show_percentage = false
 	var pb_bg := StyleBoxFlat.new()
 	pb_bg.bg_color = Palette.BG_DEEP
 	pb_bg.border_color = Palette.STEEL_LT
-	pb_bg.set_border_width_all(2)
+	pb_bg.set_border_width_all(1)
 	var pb_fg := StyleBoxFlat.new()
 	pb_fg.bg_color = Palette.TOXIC
 	_pct_bar.add_theme_stylebox_override("background", pb_bg)
@@ -124,15 +134,15 @@ func _build_scene() -> void:
 	add_child(_pct_bar)
 
 	_pct_lbl = Label.new()
-	_pct_lbl.position = Vector2(674, 162)
-	_pct_lbl.size = Vector2(46, 22)
+	_pct_lbl.position = Vector2(646, 141)
+	_pct_lbl.size = Vector2(52, 22)
 	Palette.style_label(_pct_lbl, Palette.TOXIC, 13, false)
 	_pct_lbl.text = "0%"
 	_pct_lbl.visible = false
 	add_child(_pct_lbl)
 
 	_combo_lbl = Label.new()
-	_combo_lbl.position = Vector2(722, 162)
+	_combo_lbl.position = Vector2(704, 141)
 	_combo_lbl.size = Vector2(56, 22)
 	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	Palette.style_label(_combo_lbl, Palette.GOLD, 13, true)
@@ -140,8 +150,8 @@ func _build_scene() -> void:
 
 	# Combo decay timer bar (G2!)
 	_combo_bar = ProgressBar.new()
-	_combo_bar.position = Vector2(782, 168)
-	_combo_bar.size = Vector2(58, 10)
+	_combo_bar.position = Vector2(768, 147)
+	_combo_bar.size = Vector2(66, 10)
 	_combo_bar.min_value = 0.0
 	_combo_bar.max_value = 100.0
 	_combo_bar.show_percentage = false
@@ -162,12 +172,15 @@ func _build_scene() -> void:
 		_add_popup(gp - global_position + Vector2(0, -18), Loc.t("desk_seal"), Palette.GOLD)
 	)
 	mask.progress_changed.connect(func(pct):
+		var show_p: bool = pct > 0.005
 		if _pct_bar != null:
 			_pct_bar.value = pct * 100.0
-			_pct_bar.visible = pct > 0.005
+			_pct_bar.visible = show_p
 		if _pct_lbl != null:
 			_pct_lbl.text = "%d%%" % int(round(pct * 100.0))
-			_pct_lbl.visible = pct > 0.005
+			_pct_lbl.visible = show_p
+		if _bar_bg != null:
+			_bar_bg.visible = show_p
 	)
 	mask.scratcher_choice_ready.connect(func():
 		if _loto_bar != null and mask.tier == 1:
@@ -277,8 +290,8 @@ func _build_scene() -> void:
 
 	_sel_panel = PanelContainer.new()
 	_sel_panel.position = Vector2(36, 174)
-	_sel_panel.size = Vector2(280, 96)
-	_sel_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.06, 0.08, 0.12, 0.88), Palette.STEEL_LT, 8, 4))
+	_sel_panel.size = Vector2(280, 86)
+	_sel_panel.add_theme_stylebox_override("panel", Palette.make_panel(Color(0.05, 0.06, 0.10, 0.80), Palette.STEEL_LT, 6, 4))
 	add_child(_sel_panel)
 
 	var sel_v := VBoxContainer.new()
@@ -449,12 +462,32 @@ func _handle_mask_opened(tier: int, seal_broken: bool, match3: bool, is_golden: 
 	_loto_bar.visible = false
 	GameState.open_parcel(tier, seal_broken, match3, is_golden, safe_cashout_mult)
 
-func _push_receipt_line(line: String) -> void:
-	_receipts.push_front(line)
+func _push_belt_receipt(count: int, cash: float, ash: float) -> void:
+	_receipts.push_front({"kind": "belt", "count": count, "cash": cash, "ash": ash})
 	if _receipts.size() > 3:
 		_receipts.resize(3)
-	if _receipt_lbl != null:
-		_receipt_lbl.text = "\n".join(_receipts)
+	_render_receipts()
+
+func _push_dup_receipt(obj: Dictionary, cash: float, ash: float) -> void:
+	_receipts.push_front({"kind": "dup", "obj": obj, "cash": cash, "ash": ash})
+	if _receipts.size() > 3:
+		_receipts.resize(3)
+	_render_receipts()
+
+func _render_receipts() -> void:
+	if _receipt_lbl == null:
+		return
+	var lines: Array = []
+	for entry in _receipts:
+		if typeof(entry) != TYPE_DICTIONARY:
+			lines.append(String(entry))
+			continue
+		if String(entry.get("kind", "")) == "belt":
+			lines.append(Loc.tf("belt_dup_line", [int(entry["count"]), Palette.fmt_num(float(entry["cash"])), Palette.fmt_num(float(entry["ash"]))]))
+		elif String(entry.get("kind", "")) == "dup":
+			var o: Dictionary = entry["obj"]
+			lines.append(Loc.tf("desk_receipt_dup", [Loc.pick(String(o["name_ru"]), String(o["name_en"])), Palette.fmt_num(float(entry["cash"])), Palette.fmt_num(float(entry["ash"]))]))
+	_receipt_lbl.text = "\n".join(lines)
 
 func handle_key(keycode: int) -> bool:
 	if not visible or GameState.is_paused() or is_result_open():
@@ -483,49 +516,57 @@ func _on_parcel_opened(res: Dictionary) -> void:
 	var note_dict: Dictionary = res.get("note", {})
 	var show_card: bool = is_new or not note_dict.is_empty()
 
-	_spawn_debris(mask.global_position + mask.size * 0.5, rcol, 24)
-	_add_popup(Vector2(560, 190), "+%s₮" % Palette.fmt_num(float(res["cash"])), Palette.GOLD)
+	_spawn_debris(mask.global_position + mask.size * 0.5, rcol, 18)
+	_add_popup(Vector2(540, 214), "+%s₮" % Palette.fmt_num(float(res["cash"])), Palette.GOLD)
 
 	if show_card:
+		_last_result_data = res.duplicate(true)
 		_result_pending_new = true
 		GameState.combo_paused = true
-		_result_icon.texture = PixelArt.get_object_art(obj)
-		var badge: String = Loc.t("class_" + rarity)
-		if is_new:
-			badge += " · " + Loc.t("new_entry")
-		_result_title.text = "%s — %s" % [String(obj["code"]), Loc.pick(obj["name_ru"], obj["name_en"])]
-		_result_title.add_theme_color_override("font_color", rcol)
-		var bonus: String = ""
-		if bool(res["match3"]):
-			bonus = " · " + Loc.t("desk_match3")
-		if bool(res.get("golden", false)):
-			bonus += " · GOLD ×1.75!"
-		_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
-		var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
-		var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
-		_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"]) + (("\n" + rx_txt) if rx_txt != "" else "")
-		if not note_dict.is_empty():
-			var raw_nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"])).replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
-			_result_note_lbl.text = "★ " + raw_nt + " — " + Loc.pick("в [5] Описи", "in [5] Logs")
-			_result_note_lbl.visible = true
-		else:
-			_result_note_lbl.visible = false
-		_result_next_btn.text = Loc.t("desk_result_next")
-		_result_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, rcol, 14, 8))
+		_render_result_card()
 		_result_panel.visible = true
 		_result_next_btn.grab_focus()
 	else:
-		var line: String = Loc.tf("desk_receipt_dup", [
-			Loc.pick(obj["name_ru"], obj["name_en"]),
-			Palette.fmt_num(float(res["cash"])),
-			Palette.fmt_num(float(res["ash"])),
-		])
-		_push_receipt_line(line)
+		_push_dup_receipt(obj, float(res["cash"]), float(res["ash"]))
 		_dup_next_timer = 0.35
+
+func _render_result_card() -> void:
+	if _last_result_data.is_empty():
+		return
+	var res: Dictionary = _last_result_data
+	var obj: Dictionary = res["obj"]
+	var rarity: String = String(res["rarity"])
+	var rcol: Color = Palette.RARITY_COLOR.get(rarity, Palette.TOXIC)
+	var is_new: bool = bool(res["is_new"])
+	var note_dict: Dictionary = res.get("note", {})
+	_result_icon.texture = PixelArt.get_object_art(obj)
+	var badge: String = Loc.t("class_" + rarity)
+	if is_new:
+		badge += " · " + Loc.t("new_entry")
+	_result_title.text = "%s — %s" % [DataRegistry.format_code(String(obj["code"])), Loc.pick(String(obj["name_ru"]), String(obj["name_en"]))]
+	_result_title.add_theme_color_override("font_color", rcol)
+	var bonus: String = ""
+	if bool(res["match3"]):
+		bonus = " · " + Loc.t("desk_match3")
+	if bool(res.get("golden", false)):
+		bonus += Loc.t("desk_gold_bonus")
+	_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
+	var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
+	var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
+	_result_desc.text = Loc.pick(String(obj["desc_ru"]), String(obj["desc_en"])) + (("\n" + rx_txt) if rx_txt != "" else "")
+	if not note_dict.is_empty():
+		var raw_nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"])).replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
+		_result_note_lbl.text = "★ " + raw_nt + " — " + Loc.t("desk_in_logs")
+		_result_note_lbl.visible = true
+	else:
+		_result_note_lbl.visible = false
+	_result_next_btn.text = Loc.t("desk_result_next")
+	_result_panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, rcol, 14, 8))
 
 func _dismiss_result(force_spawn: bool = false) -> void:
 	if _result_panel.visible or force_spawn:
 		_result_panel.visible = false
+		_last_result_data.clear()
 		_result_pending_new = false
 		_loto_bar.visible = false
 		GameState.combo_paused = false
@@ -545,15 +586,37 @@ func _on_audit_started(audit: Dictionary) -> void:
 
 func _spawn_debris(gpos: Vector2, col: Color, count: int) -> void:
 	var lp: Vector2 = gpos - global_position
-	var spawn_n: int = mini(count, 4) if GameState.is_reduced_motion() else count
+	var spawn_n: int = mini(count, 4) if GameState.is_reduced_motion() else mini(count, 16)
+	var mat: int = int(DataRegistry.get_parcel(mask.tier if mask != null else 0).get("material", 0))
 	for _i in range(spawn_n):
+		# Fine material-dependent specks instead of chunky white squares
+		var w_sz: float = _rng.randf_range(2.5, 5.2)
+		var h_sz: float = w_sz
+		var p_col: Color = col
+		if mat == 0 or mat == 4: # kraft / archive paper flecks
+			w_sz = _rng.randf_range(3.0, 5.5)
+			h_sz = _rng.randf_range(1.8, 3.2)
+			p_col = col.darkened(_rng.randf_range(0.05, 0.25))
+		elif mat == 1: # foil metallic glints
+			w_sz = _rng.randf_range(2.0, 4.0)
+			h_sz = _rng.randf_range(1.5, 2.5)
+			p_col = col.lightened(_rng.randf_range(0.15, 0.38))
+		elif mat == 2: # twine fiber dashes
+			w_sz = _rng.randf_range(4.0, 6.5)
+			h_sz = 1.6
+			p_col = col.darkened(_rng.randf_range(0.0, 0.2))
+		elif mat == 3 or mat == 5: # tin / steel sparks
+			w_sz = _rng.randf_range(2.0, 3.6)
+			h_sz = w_sz
+			p_col = Color(1.0, 0.88, 0.52) if _rng.randf() > 0.45 else col.lightened(0.28)
 		_particles.append({
 			"pos": lp + Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-8, 8)),
-			"vel": Vector2(_rng.randf_range(-180, 180), _rng.randf_range(-240, -60)),
-			"size": _rng.randf_range(5.0, 9.0),
-			"col": col if _rng.randf() > 0.2 else col.lightened(0.25),
-			"life": _rng.randf_range(0.45, 0.85),
-			"max": 0.85,
+			"vel": Vector2(_rng.randf_range(-165, 165), _rng.randf_range(-210, -50)),
+			"size": w_sz,
+			"h": h_sz,
+			"col": p_col,
+			"life": _rng.randf_range(0.32, 0.68),
+			"max": 0.68,
 		})
 
 func _add_popup(lpos: Vector2, txt: String, col: Color) -> void:
@@ -735,8 +798,11 @@ func _refresh() -> void:
 	var show_shred: bool = (opened_n >= 1) or int(GameState.data.get("shred_queue", 0)) > 0
 	shredder.visible = show_shred
 	_sel_panel.visible = (opened_n >= 1) or (max_t > 0)
-	_pct_bar.visible = (opened_n >= 1) or (mask != null and mask.cleared_cells > 0)
-	_pct_lbl.visible = _pct_bar.visible
+	var show_prog: bool = (opened_n >= 1) or (mask != null and mask.cleared_cells > 0)
+	_pct_bar.visible = show_prog
+	_pct_lbl.visible = show_prog
+	if _bar_bg != null:
+		_bar_bg.visible = show_prog
 	var emergency: bool = (not GameState.active_audit.is_empty()) or (GameState.pending_gold_receipts > 0) or (GameState.shred_jam_clicks > 0)
 	_stamp_btn.visible = (opened_n >= 3) or emergency
 
@@ -790,6 +856,14 @@ func _refresh() -> void:
 	_writeoff_btn.text = Loc.t("kkt_writeoff_btn")
 	_directive_lbl.text = _get_directive_text()
 	_update_hint_text()
+	_render_receipts()
+	if _result_panel.visible and not _last_result_data.is_empty():
+		_render_result_card()
+	if _mat_action_btn != null and mask != null:
+		var mk: String = mask.get_material_action_key()
+		_mat_action_btn.visible = (mk != "")
+		if mk != "":
+			_mat_action_btn.text = Loc.t(mk)
 	if opened_n == 0 and _result_panel.visible:
 		_dismiss_result(true)
 
@@ -821,10 +895,11 @@ func _draw_fx_overlay() -> void:
 		_fx_layer.draw_rect(Rect2(p - Vector2(r, r * 0.65), Vector2(r * 2.0, r * 1.3)), Color(0.28, 0.24, 0.36, a))
 		_fx_layer.draw_rect(Rect2(p - Vector2(r * 0.6, r * 0.8), Vector2(r * 1.2, r * 0.9)), Color(0.45, 0.40, 0.56, a * 0.8))
 	for p in _particles:
-		var a: float = clampf(float(p["life"]) / float(p["max"]), 0.0, 1.0)
-		var sz: float = float(p["size"])
+		var a: float = clampf(float(p["life"]) / float(p["max"]), 0.0, 1.0) * 0.88
+		var sz_w: float = float(p["size"])
+		var sz_h: float = float(p.get("h", sz_w))
 		var col: Color = p["col"]
-		_fx_layer.draw_rect(Rect2((p["pos"] as Vector2) - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(col.r, col.g, col.b, a))
+		_fx_layer.draw_rect(Rect2((p["pos"] as Vector2) - Vector2(sz_w * 0.5, sz_h * 0.5), Vector2(sz_w, sz_h)), Color(col.r, col.g, col.b, a))
 	var f: Font = Palette.get_title_font()
 	for po in _popups:
 		var a: float = clampf(float(po["life"]) / float(po["max"]), 0.0, 1.0)

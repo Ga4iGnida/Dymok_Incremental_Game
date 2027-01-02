@@ -204,7 +204,7 @@ func _process(delta: float) -> void:
 			_pres_lbl.text = Loc.t("krsk_danger_zone")
 			_pres_lbl.add_theme_color_override("font_color", Palette.RED_LT)
 		elif bool(prev["in_redline"]):
-			_pres_lbl.text = "%d%% · OVERDRIVE ×1.25" % int(p)
+			_pres_lbl.text = Loc.tf("krsk_overdrive_lbl", [int(p)])
 			_pres_lbl.add_theme_color_override("font_color", Palette.AMBER)
 		else:
 			_pres_lbl.text = "%s: %d%%" % [Loc.t("krsk_pressure"), int(p)]
@@ -272,9 +272,9 @@ func _draw() -> void:
 			var px: float = 112.0 - fmod(_pipe_t * 68.0 + float(pi) * 40.0, 112.0)
 			draw_rect(Rect2(px, 326, 12, 12), pulse_col)
 
-	# 1. Painterly frosted steel tank grounded on floor grate (y=592)!
+	# 1. Painterly frosted steel tank grounded firmly on floor grate (y=604)!
 	var tx: float = 110.0
-	var ty: float = 92.0
+	var ty: float = 104.0
 	var tw: float = 362.0
 	var th: float = 500.0
 	var p: float = clampf(float(GameState.data["krsk_pressure"]) / 100.0, 0.0, 1.0)
@@ -282,20 +282,39 @@ func _draw() -> void:
 	var glass_y: float = ty + 136.0
 	var glass_w: float = 211.0
 	var glass_h: float = 215.0
-	# Soft grounded feet contact shadow on grate
-	draw_rect(Rect2(tx + 24.0, ty + th - 14.0, tw - 48.0, 22.0), Color(0.01, 0.02, 0.04, 0.60))
+	# Layered grounded feet contact shadow on grate
+	draw_rect(Rect2(tx + 18.0, ty + th - 14.0, tw - 36.0, 18.0), Color(0.01, 0.02, 0.04, 0.56))
+	draw_rect(Rect2(tx + 44.0, ty + th - 8.0, 72.0, 10.0), Color(0.0, 0.01, 0.02, 0.72))
+	draw_rect(Rect2(tx + tw - 116.0, ty + th - 8.0, 72.0, 10.0), Color(0.0, 0.01, 0.02, 0.72))
 	# Dark interior chamber backdrop behind mist
 	draw_rect(Rect2(glass_x, glass_y, glass_w, glass_h), Color(0.03, 0.05, 0.09, 0.96))
-	var fill_h: float = 22.0 + p * (glass_h - 26.0)
+	var fill_h: float = 24.0 + p * (glass_h - 28.0)
+	var top_y: float = glass_y + glass_h - fill_h
 	var fog_col: Color = Palette.RED if p >= 0.95 else (Palette.AMBER if p >= 0.75 else Palette.CYAN)
-	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, fill_h), fog_col.darkened(0.42))
-	draw_rect(Rect2(glass_x + 2, glass_y + glass_h - fill_h, glass_w - 4, 5), fog_col.lightened(0.15))
+	# Volumetric 5-band translucent mist depth instead of flat rectangle
+	for bi in range(5):
+		var frac0: float = float(bi) / 5.0
+		var bh: float = fill_h / 5.0 + 1.0
+		var by0: float = top_y + frac0 * fill_h
+		var band_col: Color = fog_col.lightened(0.18 * (1.0 - frac0)).darkened(0.48 * frac0)
+		draw_rect(Rect2(glass_x + 2, by0, glass_w - 4, bh), Color(band_col.r, band_col.g, band_col.b, 0.42 + frac0 * 0.34))
+	# Animated translucent wave meniscus along top mist surface
+	var reduced: bool = GameState.is_reduced_motion()
+	for wx in range(0, int(glass_w - 6), 8):
+		var wave_off: float = 0.0 if reduced else sin(_pipe_t * 3.4 + float(wx) * 0.07) * 3.0
+		draw_rect(Rect2(glass_x + 2 + wx, top_y + wave_off - 2.0, 9.0, 5.0), Color(fog_col.lightened(0.32).r, fog_col.lightened(0.32).g, fog_col.lightened(0.32).b, 0.65))
+	# Soft translucent circular mist wisps & bubbles inside fluid volume
 	for b in _bubbles:
-		var bx: float = glass_x + fmod(float(b["x"]), glass_w - 18.0) + 6.0
+		var bx: float = glass_x + fmod(float(b["x"]), glass_w - 22.0) + 10.0
 		var by: float = float(b["y"])
-		if by > glass_y + glass_h - fill_h and by < glass_y + glass_h - 10.0:
-			var sz: float = float(b["sz"]) * 0.85
-			draw_rect(Rect2(bx, by, sz, sz), Color(fog_col.r, fog_col.g, fog_col.b, 0.72))
+		if by > top_y + 4.0 and by < glass_y + glass_h - 10.0:
+			var rad: float = float(b["sz"]) * 0.55
+			draw_circle(Vector2(bx, by), rad, Color(fog_col.lightened(0.3).r, fog_col.lightened(0.3).g, fog_col.lightened(0.3).b, 0.32))
+			draw_circle(Vector2(bx - rad * 0.3, by - rad * 0.3), maxf(1.2, rad * 0.32), Color(1.0, 1.0, 1.0, 0.40))
+	# Subtle vertical glass specular glare inside sight-glass
+	draw_rect(Rect2(glass_x + 12.0, glass_y + 6.0, 10.0, glass_h - 12.0), Color(0.88, 0.96, 1.0, 0.11))
+	draw_rect(Rect2(glass_x + 26.0, glass_y + 10.0, 4.0, glass_h - 24.0), Color(0.88, 0.96, 1.0, 0.07))
+	draw_rect(Rect2(glass_x + glass_w - 14.0, glass_y + 8.0, 6.0, glass_h - 16.0), Color(0.88, 0.96, 1.0, 0.06))
 
 	# 2. Illustrated frosted steel tank shell OVER fluid so real ice crystals frame the mist!
 	if _tank_tex != null:

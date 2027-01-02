@@ -15,6 +15,7 @@ signal run_replaced
 signal recovery_needed(info: Dictionary)
 signal save_status_changed(ok: bool, msg: String)
 signal auto_dup_logged(line: String)
+signal auto_dup_batch(count: int, cash: float, ash: float)
 signal story_beat_triggered(beat: Dictionary)
 
 var data: Dictionary = {}
@@ -359,6 +360,7 @@ func _process_auto_dup() -> void:
 	_enqueue_scrap(t, batch_n)
 	var line: String = Loc.tf("belt_dup_line", [batch_n, Palette.fmt_num(total_cash), Palette.fmt_num(total_ash)])
 	auto_dup_logged.emit(line)
+	auto_dup_batch.emit(batch_n, total_cash, total_ash)
 	state_changed.emit()
 
 func _enqueue_scrap(tier: int, count: int) -> void:

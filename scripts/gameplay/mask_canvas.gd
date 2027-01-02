@@ -541,19 +541,14 @@ func _draw() -> void:
 			if st != null:
 				draw_texture_rect(st, Rect2(bx + 8, by + 18, 72, 72), false)
 	else:
-		var font_t: Font = Palette.get_title_font()
-		var ui_f: Font = Palette.get_ui_font()
+		# Clean frameless discovery reveal: soft rarity halo + centered item art ONLY (zero sliced text/frames under wrap!)
+		draw_circle(Vector2(w * 0.5, h * 0.5), 76.0, Color(r_col.r, r_col.g, r_col.b, 0.14))
+		draw_circle(Vector2(w * 0.5, h * 0.5), 52.0, Color(r_col.r, r_col.g, r_col.b, 0.12))
 		if preview_tex != null:
-			var box_sz: float = 164.0
+			var box_sz: float = 168.0
 			var bx: float = (w - box_sz) * 0.5
 			var by: float = (h - box_sz) * 0.5
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)
-		var code_txt: String = String(preview_obj.get("code", "ЛОТ-???"))
-		draw_string(font_t, Vector2(56, 84), "156 // " + code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, r_col)
-		if bool(preview_obj.get("clue", false)):
-			draw_string(font_t, Vector2(w - 170, 84), Loc.t("desk_clue_tag"), HORIZONTAL_ALIGNMENT_RIGHT, 114, 10, Palette.GOLD)
-		var name_txt: String = Loc.pick(String(preview_obj.get("name_ru", "")), String(preview_obj.get("name_en", "")))
-		draw_string(ui_f, Vector2(56, h - 76), name_txt, HORIZONTAL_ALIGNMENT_CENTER, w - 112, 14, Palette.WHITE)
 
 	# 3. High-craft illustrated RGBA wrap layer with clean alpha holes (A1/A3)
 	if _wrap_tex != null:

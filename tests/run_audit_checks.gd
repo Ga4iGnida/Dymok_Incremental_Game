@@ -136,7 +136,30 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.1.0", "project.godot config/version aligned to 1.1.0")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc1", "project.godot config/version aligned to 1.2.0-rc1")
+	# L1/L6: format_code translates LOT- prefix cleanly in EN
+	Loc.set_lang("en")
+	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
+	Loc.set_lang("ru")
+	_assert(DataRegistry.format_code("ЛОТ-029") == "ЛОТ-029", "DataRegistry.format_code keeps ЛОТ- in RU")
+	# A4: Verify all 40 item illustrations are >=128x128 with transparent corners (zero square borders)
+	var bad_items := 0
+	for i in range(1, 41):
+		var ip: String = "res://assets/art/items/dym_%03d.png" % i
+		if not ResourceLoader.exists(ip):
+			bad_items += 1
+			continue
+		var itex := load(ip) as Texture2D
+		var iimg: Image = itex.get_image() if itex != null else null
+		if iimg == null or iimg.get_width() < 128 or iimg.get_height() < 128:
+			bad_items += 1
+			continue
+		var c0: float = iimg.get_pixel(0, 0).a
+		var c1: float = iimg.get_pixel(iimg.get_width() - 1, 0).a
+		if c0 > 0.1 or c1 > 0.1:
+			bad_items += 1
+	_assert(bad_items == 0, "A4 all 40 item sprites >=128x128 with transparent corners")
+	_assert(ResourceLoader.exists("res://assets/art/ending_a_scene.png") and ResourceLoader.exists("res://assets/art/ending_b_scene.png"), "N7 both ending_a_scene.png & ending_b_scene.png exist")
 
 func _check_tree_graph() -> void:
 	var by_id: Dictionary = {}
@@ -777,12 +800,24 @@ func _check_pack3_audio_and_narrative() -> void:
 	var pack_stats: Dictionary = au.export_ci_audio_pack("res://ci-audio")
 	_assert(pack_stats.size() == 10, "Q8 exported all 10 CI audio WAVs (5 music + 4 ambient + foley_pack, got %d)" % pack_stats.size())
 	var bad_peak := 0
+	var bad_dur := 0
+	var bad_seam := 0
 	for pk in pack_stats.keys():
 		var st_d: Dictionary = pack_stats[pk]
-		print("AUDIO %s: peak=%.3f rms=%.3f seam=%.3f tail=%.3f" % [String(pk), float(st_d["peak"]), float(st_d["rms"]), float(st_d["seam"]), float(st_d["tail"])])
+		var dur_s: float = float(st_d.get("dur_s", 0.0))
+		var seam_v: float = float(st_d["seam"])
+		print("AUDIO %s: dur=%.1fs peak=%.3f rms=%.3f seam=%.4f tail=%.3f" % [String(pk), dur_s, float(st_d["peak"]), float(st_d["rms"]), seam_v, float(st_d["tail"])])
 		if float(st_d["peak"]) > 0.99 or float(st_d["peak"]) < 0.01:
 			bad_peak += 1
+		if String(pk).begins_with("mus_") and dur_s < 30.0:
+			bad_dur += 1
+		if String(pk).begins_with("amb_") and dur_s < 15.0:
+			bad_dur += 1
+		if seam_v > 0.08:
+			bad_seam += 1
 	_assert(bad_peak == 0, "Q8/Z6 all 10 CI audio WAVs non-silent and unclipped (<0.99 peak)")
+	_assert(bad_dur == 0, "Z1/Z6 all 5 music tracks >=30s & 4 ambient beds >=15s")
+	_assert(bad_seam == 0, "Z6 all 10 CI audio WAVs have clean loop seams (<0.08)")
 
 func _check_pack4_features_q6_q9() -> void:
 	# N2/N5/N3: 40 object reactions, 18 note unlock hints, 6 story beats

@@ -159,10 +159,14 @@ func _run() -> void:
 
 	await _tab("catalog", "06-catalog-ru")
 	await _tab("settings", "07-settings-ru")
-	# S1: Attempting to import {} in Settings UI shows error and keeps shift intact
+	# S1: Attempting to import {} in Settings UI shows error and switches cleanly RU <-> EN!
 	_scene._settings._json_box.text = "{}"
 	_scene._settings._btn_imp.pressed.emit()
 	_require(not _scene._settings.is_confirm_open() and int(_gs.data["opened_count"]) >= 1, "S1 Settings UI rejects {} import safely")
+	_require("Пустой" in _scene._settings._msg.text, "Settings {} error displays in RU")
+	_gs.toggle_lang()
+	_require("Empty" in _scene._settings._msg.text and not ("Пустой" in _scene._settings._msg.text), "L6 Settings {} error live-switches to EN")
+	_gs.toggle_lang()
 	# U1: Nested Pause -> Settings -> Esc -> Pause!
 	_scene._switch_tab("desk")
 	_gs.set_paused(true)
@@ -233,9 +237,14 @@ func _run() -> void:
 	_require(_scene._ending.visible and _gs.modal_pause, "Ending modal pauses")
 	_scene._ending._btn_a.pressed.emit()
 	await _capture("17-ending-a-ru")
+	_gs.toggle_lang()
+	await _capture("17b-ending-a-en")
+	_require("QUIET SHIFT" in _scene._ending._epi_title_lbl.text, "Ending A epilogue live-switches to EN")
+	_gs.toggle_lang()
 	_require(_gs.has_ending("a"), "Ending A recorded via button")
 	if _scene._ending._epi_box.visible:
 		_scene._ending._btn_epi_skip.pressed.emit()
+	await _capture("17c-ending-post-ru")
 	_scene._ending._btn_pres.pressed.emit()
 	_require(_scene._ending._pres_confirm_box.visible, "S5 Prestige requires 2-step confirmation")
 	_scene._ending._btn_pres_yes.pressed.emit()
@@ -246,6 +255,10 @@ func _run() -> void:
 	_scene._desk._vault_btn.pressed.emit()
 	_scene._ending._btn_b.pressed.emit()
 	await _capture("18-ending-b-ru")
+	_gs.toggle_lang()
+	await _capture("18b-ending-b-en")
+	_require("ARVITO HYPE" in _scene._ending._epi_title_lbl.text, "Ending B epilogue live-switches to EN")
+	_gs.toggle_lang()
 	_require(_gs.has_ending("b"), "Ending B recorded via button on Cycle 2")
 	if _scene._ending._epi_box.visible:
 		_scene._ending._btn_epi_skip.pressed.emit()
@@ -264,13 +277,18 @@ func _run() -> void:
 	_scene._catalog.open_with_mode("objects")
 	await _tab("catalog", "23-catalog-en")
 	await _tab("settings", "24-settings-en")
-	# Q6/U13: Text scale 125% RU desk & 150% EN settings captures
+	# Q6/U13: Text scale 125% RU desk & 150% EN settings captures (verify ZERO mixed-language text!)
 	_gs.set_ui_scale(1.25)
 	_gs.toggle_lang()
 	await _tab("desk", "25-desk-scale125-ru")
+	if _scene._desk.is_result_open():
+		_require(not ("LOG & NEXT" in _scene._desk._result_next_btn.text), "25-desk-scale125-ru result button is RU")
+		_require(not ("LOT-" in _scene._desk._result_title.text), "25-desk-scale125-ru result title code is RU")
+	_require(not ("BELT" in _scene._desk._receipt_lbl.text), "25-desk-scale125-ru receipts contain zero stale EN BELT lines")
 	_gs.set_ui_scale(1.50)
 	_gs.toggle_lang()
 	await _tab("settings", "26-settings-scale150-en")
+	_require(not ("Пустой" in _scene._settings._msg.text), "26-settings-scale150-en contains zero stale RU save error")
 	_gs.set_ui_scale(1.0)
 	_scene.queue_free()
 	await process_frame

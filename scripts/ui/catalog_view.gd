@@ -231,7 +231,7 @@ func _refresh() -> void:
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			Palette.style_label(lb, rcol if found else Palette.STEEL, 10)
-			lb.text = String(obj["code"]) if found else "???"
+			lb.text = DataRegistry.format_code(String(obj["code"])) if found else "???"
 			cell.add_child(lb)
 			cell.pressed.connect(func(): _show_object(obj, found))
 			_grid.add_child(cell)
@@ -294,7 +294,7 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 	if found:
 		var cnt := int(GameState.data["catalog"].get(obj["id"], 0))
 		var clue_tag: String = ("  " + Loc.t("desk_clue_tag")) if bool(obj.get("clue", false)) else ""
-		_detail_title.text = "%s\n%s" % [String(obj["code"]), Loc.pick(obj["name_ru"], obj["name_en"])]
+		_detail_title.text = "%s\n%s" % [DataRegistry.format_code(String(obj["code"])), Loc.pick(obj["name_ru"], obj["name_en"])]
 		_detail_title.add_theme_color_override("font_color", rcol)
 		_detail_meta.text = "[%s] · %s%s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt]), clue_tag]
 		var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))

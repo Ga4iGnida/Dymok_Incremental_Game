@@ -25,6 +25,8 @@ var _amb_slider: HSlider
 var _vol_test: Button
 var _btn_dl: Button
 var _msg: Label
+var _msg_key: String = ""
+var _msg_col: Color = Palette.GOLD
 var _json_box: TextEdit
 var _confirm_layer: Control
 var _confirm_title: Label
@@ -113,8 +115,7 @@ func _ready() -> void:
 	_btn_save.custom_minimum_size = Vector2(170, 40)
 	_btn_save.pressed.connect(func():
 		var saved: bool = GameState.save_now()
-		_msg.text = Loc.t("set_saved") if saved else (Loc.t("set_save_locked") if GameState.save_locked else Loc.t("set_save_failed"))
-		_msg.add_theme_color_override("font_color", Palette.TOXIC if saved else Palette.RED_LT)
+		_set_msg("set_saved" if saved else ("set_save_locked" if GameState.save_locked else "set_save_failed"), Palette.TOXIC if saved else Palette.RED_LT)
 		AudioSynth.play("buy" if saved else "error", 1.0, -7.0)
 	)
 	row1.add_child(_btn_save)
@@ -214,8 +215,7 @@ func _ready() -> void:
 	_btn_exp.pressed.connect(func():
 		var txt: String = GameState.export_save()
 		_json_box.text = txt
-		_msg.text = Loc.t("set_exported_box")
-		_msg.add_theme_color_override("font_color", Palette.CYAN)
+		_set_msg("set_exported_box", Palette.CYAN)
 		AudioSynth.play("coin", 1.1, -6.0)
 	)
 	row2.add_child(_btn_exp)
@@ -229,11 +229,9 @@ func _ready() -> void:
 		# Honest status: clipboard can be blocked on headless/browser contexts (S6)
 		var clip: String = DisplayServer.clipboard_get()
 		if clip == _json_box.text and clip != "":
-			_msg.text = Loc.t("set_copied")
-			_msg.add_theme_color_override("font_color", Palette.TOXIC)
+			_set_msg("set_copied", Palette.TOXIC)
 		else:
-			_msg.text = Loc.t("set_copy_manual")
-			_msg.add_theme_color_override("font_color", Palette.GOLD)
+			_set_msg("set_copy_manual", Palette.GOLD)
 		AudioSynth.play("coin", 1.0, -8.0)
 	)
 	row2.add_child(_btn_copy)
@@ -256,8 +254,7 @@ func _ready() -> void:
 		var raw: PackedByteArray = GameState.export_save().to_utf8_buffer()
 		if OS.has_feature("web"):
 			JavaScriptBridge.download_buffer(raw, "dymok_save.json", "application/json")
-			_msg.text = Loc.t("set_downloaded")
-			_msg.add_theme_color_override("font_color", Palette.CYAN)
+			_set_msg("set_downloaded", Palette.CYAN)
 	)
 	row2.add_child(_btn_dl)
 
@@ -347,8 +344,7 @@ func _on_import_clicked() -> void:
 			key = "set_imp_foreign"
 		elif rsn == "future_version":
 			key = "set_imp_future"
-		_msg.text = Loc.t(key)
-		_msg.add_theme_color_override("font_color", Palette.RED_LT)
+		_set_msg(key, Palette.RED_LT)
 		AudioSynth.play("error", 1.0, -6.0)
 		return
 	_pending_import_raw = _json_box.text
@@ -384,18 +380,22 @@ func _execute_confirm() -> void:
 	_close_confirm()
 	if mode == "import":
 		if GameState.import_save(raw):
-			_msg.text = Loc.t("set_imported")
-			_msg.add_theme_color_override("font_color", Palette.TOXIC)
+			_set_msg("set_imported", Palette.TOXIC)
 			AudioSynth.play("open_thaumiel", 1.0, -5.0)
 		else:
-			_msg.text = Loc.t("set_save_failed")
-			_msg.add_theme_color_override("font_color", Palette.RED_LT)
+			_set_msg("set_save_failed", Palette.RED_LT)
 			AudioSynth.play("error", 1.0, -6.0)
 	elif mode == "reset":
 		GameState.wipe_all()
 		_json_box.text = ""
-		_msg.text = Loc.t("set_saved")
-		_msg.add_theme_color_override("font_color", Palette.TOXIC)
+		_set_msg("set_saved", Palette.TOXIC)
+
+func _set_msg(key: String, col: Color) -> void:
+	_msg_key = key
+	_msg_col = col
+	if _msg != null:
+		_msg.text = Loc.t(key)
+		_msg.add_theme_color_override("font_color", col)
 
 func _close_confirm() -> void:
 	_confirm_mode = ""
@@ -463,3 +463,15 @@ func _refresh() -> void:
 	if GameState.save_locked:
 		_msg.text = Loc.t("set_save_locked")
 		_msg.add_theme_color_override("font_color", Palette.RED_LT)
+	elif _msg_key != "":
+		_msg.text = Loc.t(_msg_key)
+		_msg.add_theme_color_override("font_color", _msg_col)
+	if _confirm_layer != null and _confirm_layer.visible:
+		_confirm_cancel.text = Loc.t("set_cancel")
+		if _confirm_mode == "reset":
+			_confirm_title.text = Loc.t("set_reset_title")
+			_confirm_body.text = Loc.t("set_reset_body")
+			_confirm_ok.text = Loc.t("set_reset_confirm")
+		elif _confirm_mode == "import":
+			_confirm_title.text = Loc.t("set_imp_preview_title")
+			_confirm_ok.text = Loc.t("set_imp_confirm")

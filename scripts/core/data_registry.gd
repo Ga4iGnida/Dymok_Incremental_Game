@@ -7,6 +7,9 @@ const SLOT_UNLOCK_COST := 55_000.0
 const KRSK_UNLOCK_COST := 2_400_000.0
 const SHIFT_DURATION := 75.0
 
+static func format_code(code: String) -> String:
+	return code.replace("ЛОТ-", "LOT-") if Loc.lang == "en" else code
+
 # 6 партий посылок (оригинальный сеттинг «Дым'ОК»: НСК Немировича, 156 <-> КРСК Взлётка)
 const PARCELS := [
 	{

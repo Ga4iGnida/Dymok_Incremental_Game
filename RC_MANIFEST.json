@@ -1,0 +1,7 @@
+{
+  "product": "DYM'OK: Night Intake",
+  "version": "1.2.0-rc1",
+  "status": "UNPUBLISHED_RC_AWAITING_ASTRA_MAX_AUDIT",
+  "branch": "polish/quality-overhaul",
+  "notes": "Package 6 RC: endings-atlas split scenes & cinematic EndingView, 40 frameless item illustrations, weathered brass KRSK gauge, volumetric mist, long-form original procedural music (32-48s) & ambience (16-20s), live RU/EN locale switching fixes, Web retry/error shell (T7), expanded Q7 Web smoke. Not tagged or published to main/Pages."
+}
