@@ -141,14 +141,22 @@ func apply_volumes() -> void:
 func _update_bed_volumes() -> void:
 	if _music_player != null:
 		if muted or music_volume <= 0.001:
+			if _music_player.playing:
+				_music_player.stop()
 			_music_player.volume_db = -80.0
 		else:
 			_music_player.volume_db = -14.0 + _duck_db + linear_to_db(clampf(music_volume, 0.001, 1.0))
+			if _music_player.stream != null and not _music_player.playing:
+				_music_player.play()
 	if _ambient_player != null:
 		if muted or ambient_volume <= 0.001:
+			if _ambient_player.playing:
+				_ambient_player.stop()
 			_ambient_player.volume_db = -80.0
 		else:
 			_ambient_player.volume_db = -16.0 + _duck_db * 0.65 + linear_to_db(clampf(ambient_volume, 0.001, 1.0))
+			if _ambient_player.stream != null and not _ambient_player.playing:
+				_ambient_player.play()
 
 func set_scene_audio(scene_key: String) -> void:
 	if scene_key == _cur_scene:
@@ -180,12 +188,14 @@ func set_scene_audio(scene_key: String) -> void:
 			mus_key = "shift"
 	if _ambient_player != null and _ambient_streams.has(amb_key):
 		if _ambient_player.stream != _ambient_streams[amb_key]:
+			if _ambient_player.playing:
+				_ambient_player.stop()
 			_ambient_player.stream = _ambient_streams[amb_key]
-			_ambient_player.play()
 	if _music_player != null and _music_streams.has(mus_key):
 		if _music_player.stream != _music_streams[mus_key]:
+			if _music_player.playing:
+				_music_player.stop()
 			_music_player.stream = _music_streams[mus_key]
-			_music_player.play()
 	_update_bed_volumes()
 
 func trigger_duck(dur: float = 0.85) -> void:

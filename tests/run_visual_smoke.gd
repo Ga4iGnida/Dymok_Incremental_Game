@@ -102,6 +102,7 @@ func _run() -> void:
 	_gs.wipe_all()
 	_gs.data["muted"] = true
 	root.get_node("AudioSynth").muted = true
+	root.get_node("AudioSynth").apply_volumes()
 	root.size = Vector2i(2560, 1440)
 	_scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(_scene)
