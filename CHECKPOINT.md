@@ -3,42 +3,50 @@
 ## Current State
 - **Branch:** `polish/quality-overhaul` (branched from `main` / tag `v1.1.0` at `5765966f245396162af0436a7820bdf873e8d564`)
 - **Release Gate:** **NOT merged to `main`, NOT tagged, Pages NOT updated.** Awaiting independent re-audit & Bibka approval.
-- **Verified 4/4 Green CI Run (latest code commit `33ed4ae`):**
-  - Run `53219696946` (commit `33ed4ae`) — `Audit Checks (Test-Only)`:
-    - `Headless Logic & Desktop Visual QA`: **success** (40s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, zero `ObjectDB` leaks, zero `SCRIPT ERROR` / `ERROR:`)
-    - `Web Export & Headless Browser Smoke`: **success** (1m24s, Chromium WebGL boot + keyboard `Enter` past title + `E`-key peel + `page.reload()` re-init, 0 page errors)
-    - `Export RC Artifacts (windows)`: **success** (37s)
-    - `Export RC Artifacts (linux)`: **success** (33s)
-  - Previous Package 1 verified run: `53219331433` (commit `a0f2ba5`) — 4/4 success.
-  - Visual review verified on downloaded `desktop-qa` artifacts:
-    - `53219696946`: `05-tree-ru.png`, `22-tree-en.png`, `10-777-ru.png`, `11-krsk-ru.png`.
-    - `53219331433`: `01-title-ru.png`, `02c-desk-result-ru.png`.
-    - `53219047073`: `02-desk-ru.png`, `09-desk-late-ru.png`, `19-desk-en.png`.
+- **Verified 4/4 GREEN CI Run (latest code commit `9c00202`):**
+  - Run `53223394125` (commit `9c00202`) — `Audit Checks (Test-Only)`:
+    - `Headless Logic & Desktop Visual QA`: **success** (45s, `ALL CHECKS PASSED (0 failures)`, `VISUAL SMOKE: 0 failures`, zero `ObjectDB` leaks, zero `SCRIPT ERROR` / `ERROR:`)
+    - `Web Export & Headless Browser Smoke`: **success** (1m25s, Chromium WebGL boot + keyboard `Enter` + `E`-key peel + `page.reload()` re-init, 0 page errors)
+    - `Export RC Artifacts (windows)`: **success** (38s)
+    - `Export RC Artifacts (linux)`: **success** (39s)
+  - Previous Package 2 verified run: `53223048953` (commit `534cc2b`) — 4/4 success.
+  - Previous Package 1 verified runs: `53219696946` (`33ed4ae`), `53219331433` (`a0f2ba5`) — 4/4 success.
 - **Stash:** Local `stash@{0}` (`local-project-godot-before-release-branch`) preserved intact.
 
-## Package 1 Summary (`АГ-1` + `АГ-2` + `Q1/Q2/Q3`)
-- **Original 2.5D Pixel-Art Assets (`assets/art/`):**
-  - `title_doorway.png` (1280×720) — standalone Nemirovicha 156 doorway looking out at white plate-less Gazelle van pulling away in -36°C snow, boxes by wet doormat, crumpled waybill, zero gameplay HUD peeking behind.
-  - `desk_room_early.png` (1280×720) — early-night concrete wall, frosted winter window, vape bottle shelf, brass lamp cone, scratched wood counter, cutting mat, steaming mug & ashtray.
-  - `desk_room_late.png` (1280×720) — same camera angle transformed for late shift: creeping frost, wood scorch ring, crumpled receipts, misty bottles, pried-up linoleum tile leaking cyan-violet mist with coiled coax cable.
-  - `shredder_mk2.png` (320×390, transparent) — brushed steel industrial MK-II housing with rivets, LEDs, smoky glass waste window, hazard stripe.
-  - `slot_room.png` (1280×720) — warm brick backroom behind the unplugged `ДЫМ'ОК-777` cabinet (`A6`).
-  - `krsk_room.png` (1280×720) — frosted Siberian underground relay chamber with giant steel duct feeding `KRSK-01` (`A6`).
-  - `items/{coal,receipt,pod,crate001}.png` (256×256) — hero reveal artwork rendered directly **underneath** the tearable scratch mask (`A3`).
-- **Save Integrity & Pause Contract (`АГ-1`):**
-  - Separate `user://settings_v1.json` (`lang`, `muted`, `sfx_volume`, `reduced_motion`, `one_hand_scratch`) preserved across save wipes/corruption.
-  - Strict `parse_save_candidate()` rejecting `""`, `{}`, foreign JSON, non-objects, and future versions (`> 1`); read-back verified atomic writes + `.bak` backup rotation + `save_locked` recovery flow (`needs_recovery` / `recovered_backup`).
-  - Import Preview + Confirm/Cancel dialog (default focus Cancel) in `SettingsView`, 2-step Wipe & 2-step Prestige confirmations, honest Export vs Copy feedback.
-  - Atomic `GameState.commit_slot_spin()` so Slot `777` never loses a bet or double-pays mid-animation.
-  - Mid-shift persistence for `active_buffs`, `active_audit`, `pending_perk_choices`, `current_parcel`, `read_notes`, and `cycle_playtime`.
-  - Nested `pause_reasons` (`manual`, `modal`, `menu_tab`, `focus_lost`), freezing shift/audit/buff/KRSK timers on non-live tabs (`tree`, `catalog`, `settings`) and window focus loss. `P → Settings → Esc → Pause → Resume` verified in CI.
-- **Core UX & Real Reveal (`АГ-2`):**
-  - `Palette.style_button()` switched to `FOCUS_ALL` with high-contrast cyan `focus` StyleBoxFlat; keyboard `Enter` starts game from Title; Settings accessible from Title.
-  - Pre-rolled `current_parcel` renders the real object artwork **underneath** the scratch mask at 20%/43%/100%; calibrated `0% → 100%` progress bar; seamless mouse re-entry while holding LMB; accessible `E`-key / button peel.
-  - First-time discovery card stays open with explicit `В опись · Дальше [Enter]` button and paused combo; duplicates log cleanly to a 3-line bottom Receipt Strip.
-  - Helpers excluded from the central seal zone; foreground `_fx_layer` placed above mask/shredder/helpers.
-  - Reduced Motion toggle persisted in Settings.
-  - Follow-up layout polish applied after inspecting CI screenshots and verified in run `53219331433`: smooth linear horizontal gradient scrim on Title (no white stop or hard seam), `_stamp_btn` moved to `y=282` (clear of mug/ashtray), `shredder` moved to `y=206` (clear of vape bottles), fixed `№#01` note prefix, localized `DYM` seal text for EN, solid dark pill behind `HEAT: %`, normalized 128px result card icon.
+## Visual QA Evidence (Downloaded `desktop-qa` Artifacts)
+- **Run `53223048953` (`534cc2b`) inspected:** `02-desk-ru.png`, `02b-desk-mid-peel-ru.png`, `02c-desk-result-ru.png`, `02d-parcel-p1.png`, `02d-parcel-p2.png`, `02d-parcel-p3.png`, `02d-parcel-p4.png`, `02d-parcel-p5.png`, `05-tree-ru.png`, `09-desk-late-ru.png`, `10-777-ru.png`, `11-krsk-ru.png`, `13-catalog-late-ru.png`, `19-desk-en.png`, `22-tree-en.png`.
+- **3 real visual defects caught & fixed in `9c00202`:**
+  1. `slot_station.gd`: widened & separated `VALUTA` / `PULL LEVER` / `STAKE` controls with `clip_text` so RU/EN never overlap.
+  2. `catalog_view.gd`: added `EXPAND_IGNORE_SIZE` to grid & detail icons so 256×256 item illustrations (`dym_002`, `dym_003`) fit cleanly inside 48×48 cells.
+  3. `mask_canvas.gd`: cleared completed cells cleanly to transparent alpha so adjacent cleared cells never leave checkerboard `edge_lip` grid lines.
+- **Run `53223394125` (`9c00202`) re-verified visually:** `02b-desk-mid-peel-ru.png`, `02d-parcel-p2.png`, `10-777-ru.png`, `13-catalog-late-ru.png`, `20-777-en.png` — all 3 fixes confirmed clean.
+
+## Verified CI Simulation Metrics (`audit.log` from Run `53223048953`)
+> **Honest note:** Numbers below come from a **zero-pause automated bot simulation** with fractional parcel timing (`next_parcel += dt_parcel`) and `_process_auto_dup()` enabled — **NOT** a measured human playthrough.
+
+| Profile | T2 | T3 | 777 | T4 | T5 | KRSK | T6 | Goal 001 | Shifts | Packs (Manual / Auto) | Auto % | Obj | Notes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| Active `seed=101` | 4.7m | 7.7m | 8.5m | 14.2m | 20.7m | 23.4m | 35.9m | **41.6m** | 34 | 2401 (`1154` / `1247`) | 51.9% | 39/40 | 17/18 |
+| Active `seed=777` | 4.6m | 7.5m | 8.4m | 14.2m | 20.7m | 23.4m | 37.2m | **43.5m** | 35 | 2628 (`1209` / `1419`) | 54.0% | 39/40 | 17/18 |
+| Active `seed=2027` | 2.5m | 6.0m | 6.8m | 12.2m | 17.4m | 19.6m | 31.2m | **36.9m** | 30 | 2188 (`1029` / `1159`) | 53.0% | 39/40 | 17/18 |
+| Casual (`1.25×` slower) | — | — | — | — | — | — | — | **48.2m** | — | 2533 total | — | — | 17/18 |
+
+## Package 2 Summary (Foreground 2.5D Craft + `G1–G11` / `B2–B4` / `N1`)
+- **Cohesive 2.5D Foreground Sprites (`assets/art/`):**
+  - 6 distinct parcel materials (`parcels/p0..p5_{wrap,inner}.png`, 480×312): kraft mailer with postal stamp, metallic `DYM-LOTO` foil scratcher, butcher paper with twine & wax seal, brushed steel juice tin, charcoal security folder, riveted Soviet steel **Shaft Repair Kit** with dual brass latches.
+  - Illustrated vintage `slot_cabinet.png` (640×360) + 6 reel emblems (`slot_syms/sym_0..5.png`, 96×96).
+  - Illustrated `krsk_tank.png` (380×440 transparent sight glass drawn over mist & ticks) + `krsk_gauge.png` (140×140 brass analog dial).
+  - Matched-scale helper sprites (`helpers/{beetle_0,beetle_1,drone_0,drone_1,intern_hand}.png`).
+  - All 40 unique item illustrations (`items/dym_001.png .. dym_040.png`).
+- **Gameplay & UX Fixes:**
+  - Contextual first-screen reveal on Desk (shredder hidden until `opened_count >= 1`, stamp hidden until `opened_count >= 3`, batch selector hidden at tier 0, `≈` mist hidden in HUD until KRSK unlocked).
+  - Slot `777`: single prominent **Pull Lever (`[Enter]`)** + Currency `[Q]` & Stake `[W]` toggles, non-overlapping on RU/EN, dynamic paytable, `_set_buff_no_shrink()`, cash wins excluded from `lifetime_tugriki`.
+  - KRSK: live `get_krsk_condense_preview()` (`<15%` disabled, `[75, 95)` redline, `>=95%` danger), `[V]`/`[C]` keys, `k_auto_v` thresholds `88% → 82% → 76% + mist`, `k_key` true `×1.75` mist rate.
+  - Tree: auto-selects `get_first_actionable_node()` instead of maxed `hub_147`, live marginal effect preview, arrow + `Enter` navigation (`handle_key()`).
+  - Catalog: 40 unique item illustrations contained in 48×48 cells, `Mark All Read` button in Notes mode, manual/auto crate summary.
+  - Shredder: strict `[55, 90)` hot zone, live next-sheet preview, tier-tagged FIFO `shred_batches`.
+  - Helpers & Anti-Grind: `helper_mode` (`auto_dups` / `preserve_seals`) auto-batching already-seen duplicates (>51% of total volume in sim).
+  - Incidents & Endings: global pulsing `CCTV! [SPACE]` button in HUD on any tab, honest `survived = fines == 0` audit result, post-12 consumable rewards, `dym_001` excluded from random drops, `Joint Protocol` gate, mutually exclusive cycle endings locked in `EndingView` until `Fresh Audit+`.
 
 ## Complete Audit ID Tracking Matrix (`AUDIT_ASTRA_V110.md`)
 
@@ -48,52 +56,124 @@
 | S1 | P0 | **DONE** | `parse_save_candidate()` rejects empty/`{}`/foreign/future JSON; preview+confirm in `SettingsView`; backup+verify before mutating live state. CI `Q1` passed. |
 | S2 | P0 | **DONE** | `load_save_detailed()` (`new`/`ok`/`recovered_backup`/`needs_recovery`), `.bak` rotation, `save_locked` blocks auto-overwrite, Recovery UI on Title. CI `Q1` passed. |
 | S3 | P1 | **DONE** | `commit_slot_spin()` atomic deduct+resolve+save before reel animation in `SlotStation`. CI `Q1` passed. |
-| S4 | P1 | **DONE** | `active_buffs`, `active_audit`, `pending_perk_choices`, `current_parcel`, `read_notes`, `cycle_playtime` persisted & restored; audit spawned before save. CI `Q1` passed. |
-| S5 | P1 | **DONE** | 2-step Wipe (auto-disarm on hide/replace, default focus Cancel) & 2-step Prestige confirmations; `.bak` before reset; settings isolated. CI `Q2` passed. |
-| S6 | P1 | **DONE** | Honest save-fail banner & SFX gating; Export separated from Copy with actual clipboard read-back check. |
-| S7 | P2 | OPEN | Package `АГ-8`: full save/schema versioning doc & exportable Web file download helper. |
+| S4 | P1 | **DONE** | `active_buffs`, `active_audit`, `pending_perk_choices`, `current_parcel`, `read_notes`, `cycle_playtime` persisted & restored. CI `Q1` passed. |
+| S5 | P1 | **DONE** | 2-step Wipe & 2-step Prestige confirmations; `.bak` before reset; settings isolated. CI `Q2` passed. |
+| S6 | P1 | **DONE** | Honest save-fail banner & SFX gating; Export separated from Copy with read-back check. |
+| S7 | P2 | OPEN | Package `АГ-8`: full save/schema versioning doc & Web file download helper. |
 
 ### UX, Focus & Accessibility (`U1–U14`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| U1 | P1 | **DONE** | Nested `pause_reasons`, non-live tabs (`tree`/`catalog`/`settings`) pause timers, window focus-out pauses, `P → Settings → Esc → Pause` verified in CI `Q1`/`Q2`. |
-| U2 | P0 | **DONE** | `FOCUS_ALL` + cyan focus ring across all buttons; Title keyboard nav & Settings before start; `E`-key/button peel; modal blocking verified in CI. |
-| U3 | P1 | **DONE** | Seamless mouse re-entry while holding LMB; fiber/tear damage layer; progress calibrated `0% → 100%` of open threshold. |
-| U4 | P1 | **DONE** | First-discovery card waits for player with combo paused; duplicates log to 3-line bottom Receipt Strip; right-click/wheel ignored. |
-| U5 | P1 | **DONE** | Unified `get_next_goal_info()` shared by HUD & Desk showing Till vs Turnover & prerequisite (`d_rad1` before `tier_2`). |
-| U6 | P1 | **DONE** | `SCALE_POS = 1.00` fits all 48 nodes including all 4 keystones with zero clipping; verified in `05-tree-ru.png` & `22-tree-en.png` (run `53219696946`). |
-| U7 | P1 | **DONE** | Fixed `s_spd` → `s_spd1` jump target bug in `SkillTreeView`. |
-| U8 | P1 | **PARTIAL** | `read_notes` set separated from `notes`, unread dot & click-to-mark-read, clean `№XX` title prefix done; full Catalog filtering/layout polish in `АГ-3`. |
-| U9 | P2 | OPEN | Package `АГ-4`: Slot `777` keyboard spin & payoff clarity. |
-| U10 | P2 | OPEN | Package `АГ-4`: KRSK pressure/condense keyboard controls & redline affordance. |
-| U11 | P2 | OPEN | Package `АГ-5`: Onboarding pacing & in-context mechanic hints. |
-| U12 | P2 | OPEN | Package `АГ-6`: Ending/Archive summary polish & post-ending navigation. |
-| U13 | P2 | OPEN | Package `АГ-8`: Optional UI scale / font size accessibility control. |
-| U14 | P1 | **DONE** | Persisted `reduced_motion` toggle disables shake, flash, parallax, blinking & caps particles; survives `wipe_all()`. |
+| U1 | P1 | **DONE** | Nested `pause_reasons`, non-live tabs pause timers, focus-out pauses, `P → Settings → Esc → Pause` verified in CI. |
+| U2 | P0 | **DONE** | `FOCUS_ALL` + cyan focus ring; Title `Enter` start; station `handle_key()` (`777`/`KRSK`/`Tree`); modal blocking verified. |
+| U3 | P1 | **DONE** | Seamless mouse re-entry while holding LMB; clean transparent tear reveal verified in `02b-desk-mid-peel-ru.png` (`9c00202`). |
+| U4 | P1 | **DONE** | First-discovery card waits with combo paused; duplicates log to receipt strip. |
+| U5 | P1 | **DONE** | Unified `get_next_goal_info()` shared by HUD & Desk showing Till vs Turnover & prerequisite. |
+| U6 | P1 | **DONE** | All 48 nodes fit cleanly inside bounds; verified in `05-tree-ru.png` & `22-tree-en.png`. |
+| U7 | P1 | **DONE** | Fixed `s_spd` → `s_spd1` jump target; Tree auto-selects first actionable node instead of maxed `hub_147`. |
+| U8 | P1 | **DONE** | `read_notes` set separated from `notes`, `Mark All Read` button, clean `№XX` prefix, contained 40 item icons verified in `13-catalog-late-ru.png`. |
+| U9 | P2 | **DONE** | Slot `777` single Pull Lever + 2 toggles (`[Q]`/`[W]`/`[Enter]`), zero overlap verified in `10-777-ru.png` & `20-777-en.png`. |
+| U10 | P2 | **DONE** | KRSK pressure gauge, redline preview, `[V]`/`[C]` keys verified in `11-krsk-ru.png`. |
+| U11 | P2 | **PARTIAL** | Contextual first-90s desk reveal (shredder/stamp/mist hidden initially) done; deeper midgame contextual hints remain. |
+| U12 | P2 | **PARTIAL** | `EndingView` shows locked post-ending state when reopened mid-cycle; richer archive summary open (`АГ-6`). |
+| U13 | P2 | OPEN | Package `АГ-8`: optional UI scale / font size accessibility control. |
+| U14 | P1 | **DONE** | Persisted `reduced_motion` toggle disables shake, flash, parallax, blinking & survives `wipe_all()`. |
 
 ### Art Direction & 2.5D Assets (`A1–A7`)
 | ID | Pri | Status | Evidence / Notes |
 |---|---|---|---|
-| A1 | P0 | **DONE** | Original 2.5D pixel-art `title_doorway.png`, `desk_room_early.png`, `desk_room_late.png`, `shredder_mk2.png` composited; `01`, `02`, `09` visually verified in CI `53218735822`. |
-| A2 | P1 | **PARTIAL** | Early vs late room lighting/wear/seam clearly distinct without HUD; further lighting/color polish on `777`/`KRSK` in `АГ-4`. |
-| A3 | P0 | **DONE** | Pre-rolled parcel identity draws actual item artwork (`coal`/`receipt`/`pod`/`crate001` hero art + icon fallback) under scratch mask; visible at 43% in `02b-desk-mid-peel-ru.png`. |
-| A4 | P1 | OPEN | Package `АГ-4`: Expand unique illustrated art to more of the 40 objects & parcel wraps. |
-| A5 | P1 | **DONE** | Foreground `_fx_layer` placed above mask/shredder/helpers; beetles excluded from central seal zone via `find_uncleared_cell_outside_seal()`. |
-| A6 | P2 | **DONE** | Original 2.5D room illustrations `slot_room.png` & `krsk_room.png` composited in `SlotStation` & `KrskStation`; verified in `10-777-ru.png` & `11-krsk-ru.png` (run `53219696946`). |
-| A7 | P2 | OPEN | Package `АГ-7`: Cohesive icon set for Tree nodes & HUD currencies. |
+| A1 | P0 | **DONE** | Standalone `title_doorway.png`, early/late desk rooms, clean contextual first desk & shaded `p0..p5` wraps verified in `02-desk-ru.png`, `09-desk-late-ru.png`. |
+| A2 | P1 | **DONE** | Early vs late room lighting, frost, scorch ring, leaking seam & matched `slot_room.png`/`krsk_room.png` visually verified. |
+| A3 | P0 | **DONE** | Pre-rolled parcel reveals illustrated item art cleanly under torn mask with zero grid artifacts (`02b-desk-mid-peel-ru.png`, `9c00202`). |
+| A4 | P1 | **DONE** | 6 distinct parcel material textures (`p0..p5`) & 40 unique item illustrations (`dym_001..040.png`) integrated & verified (`02d-parcel-p1..p5.png`, `13-catalog-late-ru.png`). |
+| A5 | P1 | **DONE** | Foreground `_fx_layer` above mask/shredder/helpers; matched-scale beetle/drone/hand sprites; seal exclusion zone active. |
+| A6 | P2 | **DONE** | `slot_cabinet.png`, `sym_0..5.png`, `krsk_tank.png`, `krsk_gauge.png` composited over `slot_room.png` & `krsk_room.png`; verified in `10-777-ru.png`, `20-777-en.png`, `11-krsk-ru.png`. |
+| A7 | P2 | **PARTIAL** | Tree uses clear short RU/EN tags + live marginal preview; dedicated custom icon glyphs for every node/HUD currency open (`АГ-7`). |
 
-### Game Design, Balance, Narrative, Audio, Tech, Localization & CI (`G`, `B`, `N`, `Z`, `T`, `L`, `Q`)
-| Group | Status Summary | Remaining Package |
-|---|---|---|
-| `G1–G11` | Core loop intact; `A3` reveal & `U4` receipt strip reduce interruption friction. ~2,050 simulated packs unchanged until balance/interaction pass. | `АГ-5` (varied active tasks, midgame decisions) |
-| `B1–B5` | Active sim green (`102.5–104.6m`, casual `105.5m`, 39/40 obj, 17/18 notes, EV 0.45–0.95). | `АГ-5` (curve smoothing, anti-repetition) |
-| `N1–N9` | Original Dym'Ok lore, zero `SCP`, `n01–n18` causal gating, `read_notes` separated, `№XX` header fix. | `АГ-6` (richer 18 notes, 40 objects, ending epilogues) |
-| `Z1–Z6` | Volume/mute isolated in `settings_v1.json` (`Z4` partial). Original music bed/ambient loop & mix pass still open. | `АГ-7` (original procedural soundtrack + ambience + SFX mix) |
-| `T1–T8` | Windows/Linux/Web RC builds green; Web boots + `Enter` + `E` peel + `reload()` verified in Chromium. | `АГ-8` (Web save file download/import, perf audit) |
-| `L1–L6` | **DONE** (`L1` EN Tree codes fixed via `SHORT_LABELS_EN`, verified in `22-tree-en.png`). Zero banned glyphs/SCP/stray `%%`, EN seal `DYM`. | Polish remaining flavor prose in `АГ-6` if needed |
-| `Q1–Q9` | `Q1` **DONE** (full negative save/recovery/atomic 777/mid-shift/pause tests green). `Q2`/`Q3` **DONE** (real `Enter` start, `01`/`01b`/`02`/`02b`/`02c`/`07`/`08`/`09`/`19` desktop captures at 1280×720, 1600×900, 2560×1440). `Q7` partial (Web post-click + reload). | `АГ-8` (`Q4–Q9` full cross-station/audio/end-to-end matrix) |
+### Core Mechanics & Incidents (`G1–G11`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| G1 | P0 | **PARTIAL** | P2 scratcher choice, P3 wax crack scaling, P6 dual brass latches, & `auto_dups` batching (>51% of sim packs) done; deeper distinct gesture flows for P1/P4/P5 remain. |
+| G2 | P1 | **PARTIAL** | Combo decay bar shown & bump normalized; minor visual polish of floating text overlap above parcel bar remains. |
+| G3 | P1 | **DONE** | Strict `[55, 90)` shredder hot zone & live next-sheet preview; CI `Q4` passed. |
+| G4 | P1 | **DONE** | Tier-tagged `shred_batches` FIFO dequeue prevents inflating old scrap; CI `Q4` passed. |
+| G5 | P1 | **DONE** | `_set_buff_no_shrink()`, itemized receipt, dynamic paytable, `1×`/`3×` & currency toggles; CI `Q4` passed. |
+| G6 | P1 | **DONE** | Slot `777` cash wins pass `count_turnover = false` (do not inflate `lifetime_tugriki`); CI `Q4` passed. |
+| G7 | P1 | **DONE** | Unified `get_krsk_condense_preview()` (`<15%` disabled, `[75, 95)` redline, `>=95%` danger); CI `Q4` passed. |
+| G8 | P1 | **DONE** | Passive mist notifies UI when `sync` becomes affordable; `k_auto_v` thresholds `88%→82%→76% + mist`. |
+| G9 | P2 | **DONE** | Switchable `helper_mode` (`auto_dups` / `preserve_seals`) + `auto_dup_logged` line. |
+| G10 | P2 | **DONE** | Routine duplicates auto-batched separately from new discoveries & story notes. |
+| G11 | P1 | **PARTIAL** | Global pulsing `CCTV! [SPACE]` HUD alert on any tab, honest `survived = fines == 0`, post-12 consumable rewards (`c_tokens`/`c_ash`/`c_surge`) done; full rework of Draft/Clip/KKT visuals remains. |
+
+### Balance & Progression (`B1–B5`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| B1 | P0 | **PARTIAL** | Fractional remainder fixed & `_process_auto_dup()` stepped in CI (`casual` 48.2m > `active` 36.9–43.5m); human playthrough timing NOT yet measured. |
+| B2 | P1 | **DONE** | `unlock_slot` & `unlock_krsk` auto-marked owned FREE at turnover threshold (no double-pay); CI `Q4` passed. |
+| B3 | P1 | **DONE** | `tier_6` prerequisite includes `tier_5`; CI `Q4` passed. |
+| B4 | P1 | **DONE** | Direct `dup_pct`/`seal_cash`, `k_key` true `×1.75` mist rate (removed additive `mist_pct`), `get_node_effect_preview()`; CI `Q4` passed. |
+| B5 | P1 | **PARTIAL** | Auto-dup reduces manual grind to ~1,029–1,209 manual packs in bot sim; multi-strategy pacing traces & late-midgame beats remain (`АГ-6`). |
+
+### Narrative & Lore (`N1–N9`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| N1 | P0 | **DONE** | `dym_001` excluded from all random drops, `Joint Protocol` required before Vault 001, mutually exclusive cycle endings; CI `Q4` passed. |
+| N2 | P1 | **PARTIAL** | Manual vs auto crate counts shown in Catalog (`cat_crates_summary`); full 40-item prose pass open (`АГ-6`). |
+| N3 | P1 | OPEN | Package `АГ-6`: deepen narrative causality & mid-shift story events. |
+| N4 | P2 | **PARTIAL** | Renamed `p_quiet` to `Method A.` / `Метод А.`; full tone/voice pass open (`АГ-6`). |
+| N5 | P2 | OPEN | Package `АГ-6`: cross-station story callbacks (777 ↔ KRSK ↔ Desk). |
+| N6 | P2 | OPEN | Package `АГ-6`: expand 18 notes editorial consistency & timestamps. |
+| N7 | P2 | OPEN | Package `АГ-6`: distinct pre-ending climax beat & epilogue scenes. |
+| N8 | P2 | OPEN | Package `АГ-6`: New Cycle+ (`Fresh Audit+`) narrative acknowledgement. |
+| N9 | P2 | OPEN | Package `АГ-6`: verify every object's lore against `story_bible.md`. |
+
+### Audio & Sound (`Z1–Z6`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| Z1 | P1 | OPEN | Package `АГ-7`: original procedural background music bed / night ambience. |
+| Z2 | P1 | OPEN | Package `АГ-7`: per-station acoustic identity (Desk / 777 / KRSK). |
+| Z3 | P2 | OPEN | Package `АГ-7`: dynamic mix ducking during discoveries, audits & endings. |
+| Z4 | P1 | **PARTIAL** | Volume & mute isolated in `user://settings_v1.json` and survive `wipe_all()`. |
+| Z5 | P2 | OPEN | Package `АГ-7`: velocity/combo-varied Foley polish across all 6 materials. |
+| Z6 | P2 | OPEN | Package `АГ-7`: real human speaker/headphone listening QA. |
+
+### Tech & Build (`T1–T8`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| T1 | P1 | **DONE** | Clean Godot 4.7.2 import & export for Windows, Linux, and Web (nothreads) in CI `53223394125`. |
+| T2 | P1 | **DONE** | Zero `SCRIPT ERROR`, zero `ERROR:`, zero `ObjectDB` leaks in both audit & visual smoke logs. |
+| T3 | P1 | **PARTIAL** | Web build boots in Chromium, accepts `Enter` + `E`, and reloads cleanly with 0 page errors. |
+| T4 | P2 | OPEN | Package `АГ-8`: Web file-picker save import/download helper. |
+| T5 | P2 | OPEN | Package `АГ-8`: asset compression & load-time profiling. |
+| T6 | P2 | OPEN | Package `АГ-8`: font license & third-party asset audit file. |
+| T7 | P2 | OPEN | Package `АГ-8`: CI action runtime upgrade (`actions/*` Node 24 warnings). |
+| T8 | P2 | OPEN | Package `АГ-8`: automated Web artifact size budget check. |
+
+### Localization (`L1–L6`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| L1 | P1 | **DONE** | `SHORT_LABELS_EN` for all 48 Tree nodes verified in `22-tree-en.png`. |
+| L2 | P1 | **DONE** | Zero leftover `SCP` references across all player-facing RU/EN text (CI check). |
+| L3 | P1 | **DONE** | All 289 `Loc.STRINGS` keys non-empty in both RU and EN (CI check). |
+| L4 | P1 | **DONE** | Zero stray unformatted `%%` placeholders (CI check). |
+| L5 | P1 | **DONE** | Zero unbundled WebGL-missing glyphs (`✦`/`◌`/`↔`/`♨`/`◎`) in player text (CI check). |
+| L6 | P1 | **DONE** | EN seal (`DYM`), Desk, `777`, and Tree layouts verified in `19-desk-en.png`, `20-777-en.png`, `22-tree-en.png`. |
+
+### QA & CI (`Q1–Q9`)
+| ID | Pri | Status | Evidence / Notes |
+|---|---|---|---|
+| Q1 | P0 | **DONE** | Negative save/recovery/atomic 777/mid-shift/pause suite green in CI `53223394125`. |
+| Q2 | P0 | **DONE** | Real keyboard `Enter`, `Esc` pause nesting, Settings reject `{}` green in visual smoke. |
+| Q3 | P0 | **DONE** | Desktop captures at 1280×720, 1600×900, 2560×1440 RU/EN uploaded & inspected. |
+| Q4 | P1 | **DONE** | `_check_pack2_mechanics_q4()` covers `B2`, `B3`, `B4`, `G3`, `G4`, `G5`, `G6`, `G7`, `G11`, `N1` — all green. |
+| Q5 | P2 | OPEN | Package `АГ-8`: multi-strategy balance trace CI matrix. |
+| Q6 | P2 | OPEN | Package `АГ-8`: end-to-end automated playthrough trace covering both endings. |
+| Q7 | P1 | **PARTIAL** | Web Chromium boot + `Enter` + `E` peel + `reload()` green; deeper Web storage persistence test open. |
+| Q8 | P2 | OPEN | Package `АГ-8`: audio/video artifact capture check where runner supports it. |
+| Q9 | P2 | OPEN | Package `АГ-8`: pre-release checklist automation & tag verification. |
 
 ## What Was Not Checked (Honest Limits)
-- No local Godot runs, local playtests, or local browser runs were executed (per repo policy — CI only).
-- Real human manual playthrough of 90–120 minutes and real speaker/headphone audio listening have not been performed.
-- Remaining overhaul packages `АГ-5`..`АГ-8` (expand unique art to more of the 40 objects, balance/anti-repetition, narrative expansion of 18 notes/40 objects, original music/ambience, Web save download & UI scale) remain `OPEN`.
+- No local Godot runs, local playtests, or local browser runs were executed (CI only).
+- Real human manual playthrough (90–120 min feel, reading pace, satisfaction) has **not** been performed.
+- Real speaker/headphone audio listening has **not** been performed (`--audio-driver Dummy` in CI).
+- Remaining overhaul packages `АГ-6` (narrative depth, 18 notes & 40 items editorial pass), `АГ-7` (original music/ambience/mix + custom node icons), and `АГ-8` (Web save download, UI scale, doc/license/CI polish) remain `OPEN`.

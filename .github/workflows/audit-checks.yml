@@ -3,6 +3,11 @@ name: Audit Checks (Test-Only)
 on:
   push:
     branches: ["audit/**", "release/**", "polish/**"]
+    paths-ignore:
+      - "CHECKPOINT.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
   pull_request:
     branches: ["main"]
   workflow_dispatch:
