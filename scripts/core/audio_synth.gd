@@ -55,6 +55,19 @@ func _ready() -> void:
 	_build_cache()
 	apply_volumes()
 
+func _exit_tree() -> void:
+	for p in _players:
+		if p != null:
+			p.stop()
+			p.stream = null
+	for sp in [_alarm_player, _music_player, _ambient_player]:
+		if sp != null:
+			sp.stop()
+			sp.stream = null
+	_streams.clear()
+	_music_streams.clear()
+	_ambient_streams.clear()
+
 func _process(delta: float) -> void:
 	if _duck_timer > 0.0:
 		_duck_timer = maxf(0.0, _duck_timer - delta)
