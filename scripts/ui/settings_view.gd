@@ -290,6 +290,11 @@ func _ready() -> void:
 	v.add_child(_hotkeys)
 
 	_build_confirm_overlay()
+	if OS.has_feature("web"):
+		_web_file_cb = JavaScriptBridge.create_callback(_on_web_file_loaded)
+		var win = JavaScriptBridge.get_interface("window")
+		if win != null:
+			win.dymokRegisterJsonCallback(_web_file_cb)
 
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)

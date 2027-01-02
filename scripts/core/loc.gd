@@ -176,7 +176,7 @@ const STRINGS := {
 	"result_note_banner": {"ru": "★ ЗАПИСКА #%d: %s — читай в [5] ОПИСИ", "en": "★ NOTE #%d: %s — read in [5] LOGS"},
 	"result_click_skip": {"ru": "[Клик — следующая]", "en": "[Click — next]"},
 
-	"stamp_idle": {"ru": "ШТАМП [SPACE] · ЖДЁТ ЧП", "en": "STAMP [SPACE] · STANDBY"},
+	"stamp_idle": {"ru": "ШТАМП [SPACE]", "en": "STAMP [SPACE]"},
 	"stamp_cam": {"ru": "ШТАМП! КАМЕРА [SPACE]", "en": "STAMP! CCTV [SPACE]"},
 	"stamp_receipt": {"ru": "ШТАМП! ЧЕК ×%d [SPACE]", "en": "STAMP! RECEIPT ×%d [SPACE]"},
 	"stamp_jam": {"ru": "ПРОБИТЬ ЗАЖОР [SPACE]", "en": "SLAM JAM [SPACE]"},

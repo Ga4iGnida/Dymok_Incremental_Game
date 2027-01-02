@@ -203,32 +203,24 @@ jobs:
               throw new Error("Q7 downloaded save mismatch: " + dlText.slice(0, 200));
             }
 
-            // Invalid JSON via real file picker (center 752, 507) -> rejected cleanly
+            // Invalid JSON via real <input type="file"> -> rejected cleanly without losing progress
             const badPath = path.join("/tmp", "invalid.json");
             fs.writeFileSync(badPath, JSON.stringify({ hello: 1 }), "utf-8");
-            const [badChooser] = await Promise.all([
-              page.waitForEvent("filechooser", { timeout: 10000 }),
-              page.mouse.click(752, 507)
-            ]);
-            await badChooser.setFiles(badPath);
-            await page.waitForTimeout(1200);
+            await page.locator("#dymok-file-input").setInputFiles(badPath);
+            await page.waitForTimeout(1400);
             await page.screenshot({ path: "web-screens/web-import-invalid.png" });
 
-            // Valid JSON via real file picker -> 2-step preview -> confirm REPLACE SHIFT (center 760, 435)
+            // Valid JSON via real <input type="file"> -> 2-step preview -> confirm REPLACE SHIFT (center 760, 435)
             parsed.shift = 17;
             parsed.opened_count = 42;
             parsed.tugriki = 123456;
             const goodPath = path.join("/tmp", "valid_import.json");
             fs.writeFileSync(goodPath, JSON.stringify(parsed), "utf-8");
-            const [goodChooser] = await Promise.all([
-              page.waitForEvent("filechooser", { timeout: 10000 }),
-              page.mouse.click(752, 507)
-            ]);
-            await goodChooser.setFiles(goodPath);
-            await page.waitForTimeout(1200);
+            await page.locator("#dymok-file-input").setInputFiles(goodPath);
+            await page.waitForTimeout(1400);
             await page.screenshot({ path: "web-screens/web-import-preview.png" });
             await page.mouse.click(760, 435);
-            await page.waitForTimeout(1200);
+            await page.waitForTimeout(1400);
             await page.screenshot({ path: "web-screens/web-import-valid.png" });
 
             await browser.close();

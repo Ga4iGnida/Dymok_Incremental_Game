@@ -333,7 +333,8 @@ func _build_scene() -> void:
 	_stamp_btn = Button.new()
 	_stamp_btn.position = Vector2(36, 282)
 	_stamp_btn.size = Vector2(280, 44)
-	Palette.style_button(_stamp_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
+	_stamp_btn.clip_text = true
+	Palette.style_button(_stamp_btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 11, true)
 	_stamp_btn.pressed.connect(func():
 		GameState.stamp_action()
 		_add_popup(Vector2(176, 268), Loc.pick("ШТАМП!", "STAMP!"), Palette.GOLD)
@@ -839,7 +840,7 @@ func _refresh() -> void:
 		Palette.style_button(_stamp_btn, Palette.BURN_DK, Palette.GOLD, Palette.WHITE, 12, true)
 	else:
 		_stamp_btn.text = Loc.t("stamp_idle")
-		Palette.style_button(_stamp_btn, Palette.CONCRETE_DK, Palette.STEEL, Palette.MUTED, 11, true)
+		Palette.style_button(_stamp_btn, Palette.CONCRETE_DK, Palette.STEEL, Palette.MUTED, 10, true)
 
 	# N1: Joint NSK/KRSK Protocol button before Crate #001 rises
 	var need_protocol: bool = bool(GameState.data.get("vault_ready_for_protocol", false)) and not bool(GameState.data.get("vault_unlocked", false))
