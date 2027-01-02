@@ -697,8 +697,8 @@ func _simulate_progression() -> void:
 		_assert(ms.has("slot_777") and ms.has("krsk") and ms.has("goal"), "Seed %d: all 4 stations + Goal 001 reachable" % seed_val)
 		_assert(float(ms.get("tier_2", 999)) < float(ms.get("tier_3", 999)) and float(ms.get("tier_3", 999)) < float(ms.get("slot_777", 999)), "Seed %d: tier_2 < tier_3 < slot_777" % seed_val)
 		_assert(float(ms.get("tier_5", 999)) < float(ms.get("krsk", 999)) and float(ms.get("krsk", 999)) < float(ms.get("tier_6", 999)), "Seed %d: tier_5 < krsk < tier_6" % seed_val)
-		# Zero-pause bot with honest fractional parcel timing clears in ~40-60m (~80-110m human pace with reading/menus/audits)
-		_assert(goal_min >= 35.0 and goal_min <= 130.0, "Seed %d: bot goal pacing in 35-130 min (got %.1f min)" % [seed_val, goal_min])
+		# Zero-pause bot with bulk duplicate belt clears in ~30-45m (~60-95m human pace with reading/menus/audits)
+		_assert(goal_min >= 28.0 and goal_min <= 130.0, "Seed %d: bot goal pacing in 28-130 min (got %.1f min)" % [seed_val, goal_min])
 		_assert(int(res["notes"]) >= 15, "Seed %d: >=15/18 notes before ending (got %d)" % [seed_val, int(res["notes"])])
 
 	var casual: Dictionary = _run_sim(777, 1.25)
