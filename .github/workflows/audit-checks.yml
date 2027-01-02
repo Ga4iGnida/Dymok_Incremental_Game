@@ -99,6 +99,8 @@ jobs:
           trap "kill $SERVER_PID || true" EXIT
           sleep 2
           node - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
           const { chromium } = require("playwright");
           (async () => {
             const browser = await chromium.launch({
@@ -111,23 +113,44 @@ jobs:
                 "--no-sandbox"
               ]
             });
-            const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+            const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, acceptDownloads: true });
+            const page = await context.newPage();
+
+            // PART A (T7): Verify real load-error overlay & Retry button recovery when .pck fails!
+            await page.route("**/*.pck", (r) => r.abort("failed"));
+            await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+            await page.waitForSelector("#dymok-err-overlay", { state: "visible", timeout: 15000 });
+            const errTitle = await page.textContent("#dymok-err-title");
+            const errBody = await page.textContent("#dymok-err-body");
+            console.log("T7 ERR OVERLAY:", JSON.stringify({ errTitle, hasRetry: await page.isVisible("#dymok-retry-btn") }));
+            await page.screenshot({ path: "web-screens/web-error-overlay.png" });
+            if (!errTitle || !errBody || !(await page.isVisible("#dymok-retry-btn"))) {
+              throw new Error("T7 error overlay missing title/body/retry button");
+            }
+            await page.unroute("**/*.pck");
+
             const pageErrors = [];
             const consoleErrors = [];
             page.on("pageerror", (err) => pageErrors.push(String(err)));
             page.on("console", (msg) => {
               if (msg.type() === "error") consoleErrors.push(msg.text());
             });
-            await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 30000 });
+
+            await page.click("#dymok-retry-btn");
             await page.waitForSelector("canvas", { timeout: 25000 });
             await page.waitForTimeout(9000);
+            const errHiddenAfterRetry = !(await page.isVisible("#dymok-err-overlay"));
+            console.log("T7 ERR HIDDEN AFTER RETRY:", errHiddenAfterRetry);
+            if (!errHiddenAfterRetry) throw new Error("T7 error overlay stayed visible after retry");
+
             const canvasInfo = await page.evaluate(() => {
               const c = document.querySelector("canvas");
               return { w: c ? c.width : 0, h: c ? c.height : 0 };
             });
             console.log("WEB CANVAS:", JSON.stringify(canvasInfo));
             await page.screenshot({ path: "web-screens/web-title.png" });
-            // Enter the desk via keyboard Enter, peel with E, toggle language L (triggers save_now!), wait for IDBFS flush
+
+            // PART B (Q7): Enter -> E peel -> L (EN + save_now) -> reload -> /userfs IDB persists
             await page.keyboard.press("Enter");
             await page.waitForTimeout(1600);
             await page.keyboard.down("KeyE");
@@ -142,7 +165,7 @@ jobs:
               return dbs.map(d => d.name);
             });
             console.log("WEB IDB BEFORE RELOAD:", JSON.stringify(idbBefore));
-            // Verify clean reload & persistent IndexedDB + canvas re-initialization (Q7)
+
             await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
             await page.waitForSelector("canvas", { timeout: 25000 });
             await page.waitForTimeout(8000);
@@ -158,12 +181,56 @@ jobs:
             });
             console.log("WEB CANVAS RELOADED:", JSON.stringify(reloadedCanvas));
             await page.screenshot({ path: "web-screens/web-reloaded.png" });
-            // Open Settings (Key6) after reload & verify live UI + capture web-settings.png (Q7)
+
+            // Open Settings (Enter -> Digit6) & exercise real Download JSON + File Picker Invalid Reject + Valid Import!
             await page.keyboard.press("Enter");
             await page.waitForTimeout(1000);
             await page.keyboard.press("Digit6");
-            await page.waitForTimeout(1000);
+            await page.waitForTimeout(1200);
             await page.screenshot({ path: "web-screens/web-settings.png" });
+
+            // Real click on DOWNLOAD JSON (center 528, 507)
+            const [download] = await Promise.all([
+              page.waitForEvent("download", { timeout: 10000 }),
+              page.mouse.click(528, 507)
+            ]);
+            const dlPath = path.join("/tmp", "dymok_dl.json");
+            await download.saveAs(dlPath);
+            const dlText = fs.readFileSync(dlPath, "utf-8");
+            const parsed = JSON.parse(dlText);
+            console.log("Q7 DOWNLOAD PARSED:", JSON.stringify({ version: parsed.version, lang: parsed.lang, shift: parsed.shift }));
+            if (parsed.version !== 1 || parsed.lang !== "en") {
+              throw new Error("Q7 downloaded save mismatch: " + dlText.slice(0, 200));
+            }
+
+            // Invalid JSON via real file picker (center 752, 507) -> rejected cleanly
+            const badPath = path.join("/tmp", "invalid.json");
+            fs.writeFileSync(badPath, JSON.stringify({ hello: 1 }), "utf-8");
+            const [badChooser] = await Promise.all([
+              page.waitForEvent("filechooser", { timeout: 10000 }),
+              page.mouse.click(752, 507)
+            ]);
+            await badChooser.setFiles(badPath);
+            await page.waitForTimeout(1200);
+            await page.screenshot({ path: "web-screens/web-import-invalid.png" });
+
+            // Valid JSON via real file picker -> 2-step preview -> confirm REPLACE SHIFT (center 760, 435)
+            parsed.shift = 17;
+            parsed.opened_count = 42;
+            parsed.tugriki = 123456;
+            const goodPath = path.join("/tmp", "valid_import.json");
+            fs.writeFileSync(goodPath, JSON.stringify(parsed), "utf-8");
+            const [goodChooser] = await Promise.all([
+              page.waitForEvent("filechooser", { timeout: 10000 }),
+              page.mouse.click(752, 507)
+            ]);
+            await goodChooser.setFiles(goodPath);
+            await page.waitForTimeout(1200);
+            await page.screenshot({ path: "web-screens/web-import-preview.png" });
+            await page.mouse.click(760, 435);
+            await page.waitForTimeout(1200);
+            await page.screenshot({ path: "web-screens/web-import-valid.png" });
+
             await browser.close();
             console.log("PAGE ERRORS:", pageErrors.length, pageErrors);
             console.log("CONSOLE ERRORS:", consoleErrors.length, consoleErrors);

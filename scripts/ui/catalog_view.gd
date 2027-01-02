@@ -127,10 +127,10 @@ func _build() -> void:
 	detail.add_child(dv)
 
 	_detail_icon = TextureRect.new()
-	_detail_icon.custom_minimum_size = Vector2(112, 112)
+	_detail_icon.custom_minimum_size = Vector2(128, 128)
 	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	dv.add_child(_detail_icon)
 
 	_detail_title = Label.new()
@@ -221,7 +221,7 @@ func _refresh() -> void:
 			ic.size = Vector2(48, 48)
 			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if found else CanvasItem.TEXTURE_FILTER_NEAREST
 			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ic.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), String(obj["rarity"]))
 			cell.add_child(ic)
@@ -291,6 +291,7 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 	var r := String(obj["rarity"])
 	var rcol: Color = Palette.RARITY_COLOR.get(r, Palette.TOXIC)
 	_detail_icon.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), r)
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if found else CanvasItem.TEXTURE_FILTER_NEAREST
 	if found:
 		var cnt := int(GameState.data["catalog"].get(obj["id"], 0))
 		var clue_tag: String = ("  " + Loc.t("desk_clue_tag")) if bool(obj.get("clue", false)) else ""

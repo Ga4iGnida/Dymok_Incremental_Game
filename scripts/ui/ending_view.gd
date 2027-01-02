@@ -47,7 +47,7 @@ var _epi_idx: int = 0
 var _epi_ending: String = ""
 var _pending_next_mult: float = 1.65
 var _cam_target_pos: Vector2 = Vector2.ZERO
-var _cam_target_scale: Vector2 = Vector2.ONE
+var _cam_target_size: Vector2 = Vector2(1280, 360)
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,17 +63,19 @@ func _ready() -> void:
 	_bg_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_bg_dim)
 
-	# Full-bleed clipped illustration stage with prop-focus drift
+	# Full-bleed clipped illustration stage with TRUE proportional panorama framing
 	_scene_clip = Control.new()
 	_scene_clip.clip_contents = true
-	_scene_clip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scene_clip.position = Vector2(0, 0)
+	_scene_clip.size = Vector2(1280, 540)
 	_scene_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scene_clip)
 
 	_scene_art = TextureRect.new()
 	_scene_art.position = Vector2(0, 0)
-	_scene_art.size = Vector2(1280, 720)
-	_scene_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_scene_art.size = Vector2(1280, 360)
+	_scene_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scene_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_scene_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_scene_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_art.visible = false
@@ -297,53 +299,47 @@ func _process(delta: float) -> void:
 	if not visible or not _scene_art.visible:
 		return
 	if GameState.is_reduced_motion():
-		_scene_art.position = Vector2.ZERO
+		_scene_art.position = _cam_target_pos
+		_scene_art.size = _cam_target_size
 		_scene_art.scale = Vector2.ONE
 		return
 	var dt: float = minf(delta, 0.05)
-	_scene_art.position = _scene_art.position.lerp(_cam_target_pos, dt * 2.8)
-	_scene_art.scale = _scene_art.scale.lerp(_cam_target_scale, dt * 2.8)
+	_scene_art.position = _scene_art.position.lerp(_cam_target_pos, dt * 3.5)
+	_scene_art.size = _scene_art.size.lerp(_cam_target_size, dt * 3.5)
+	_scene_art.scale = Vector2.ONE
 
 func _apply_camera_beat(ending_id: String, beat_idx: int) -> void:
 	_scene_art.texture = _tex_a if ending_id == "a" else _tex_b
 	_scene_art.visible = (_scene_art.texture != null)
-	if GameState.is_reduced_motion():
-		_cam_target_pos = Vector2.ZERO
-		_cam_target_scale = Vector2.ONE
-		_scene_art.position = Vector2.ZERO
-		_scene_art.scale = Vector2.ONE
+	if _scene_art.texture == null:
 		return
-	if ending_id == "a":
-		match beat_idx:
-			0:
-				_cam_target_scale = Vector2(1.16, 1.16)
-				_cam_target_pos = Vector2(-12.0, -34.0)
-			1:
-				_cam_target_scale = Vector2(1.14, 1.14)
-				_cam_target_pos = Vector2(-148.0, -28.0)
-			_:
-				_cam_target_scale = Vector2(1.02, 1.02)
-				_cam_target_pos = Vector2(-10.0, -6.0)
+	var tsz: Vector2 = _scene_art.texture.get_size()
+	var aspect: float = maxf(1.0, tsz.x / maxf(1.0, tsz.y))
+	var wide_h: float = 1280.0 / aspect
+	var wide_y: float = (540.0 - wide_h) * 0.5
+	if GameState.is_reduced_motion() or beat_idx >= 2:
+		# Exact proportional panoramic wide letterbox (zero distortion!)
+		_cam_target_size = Vector2(1280.0, wide_h)
+		_cam_target_pos = Vector2(0.0, wide_y)
 	else:
-		match beat_idx:
-			0:
-				_cam_target_scale = Vector2(1.16, 1.16)
-				_cam_target_pos = Vector2(-10.0, -32.0)
-			1:
-				_cam_target_scale = Vector2(1.14, 1.14)
-				_cam_target_pos = Vector2(-152.0, -26.0)
-			_:
-				_cam_target_scale = Vector2(1.02, 1.02)
-				_cam_target_pos = Vector2(-10.0, -6.0)
-	if beat_idx == 0:
-		_scene_art.scale = _cam_target_scale
+		# Crisp proportional horizontal pan across 520px-tall native artwork
+		var pan_h: float = 520.0
+		var pan_w: float = pan_h * aspect
+		var max_shift: float = maxf(0.0, pan_w - 1280.0)
+		_cam_target_size = Vector2(pan_w, pan_h)
+		if beat_idx == 0:
+			_cam_target_pos = Vector2(0.0, 10.0)
+		else:
+			_cam_target_pos = Vector2(-max_shift, 10.0)
+	_scene_art.scale = Vector2.ONE
+	if GameState.is_reduced_motion() or beat_idx == 0:
+		_scene_art.size = _cam_target_size
 		_scene_art.position = _cam_target_pos
 
 func _build_epi_beats(ending_id: String) -> Array:
-	var bonus_pct: int = int(round((1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65 - 1.0) * 100.0))
 	if ending_id == "a":
-		return [Loc.t("end_epi_a_1"), Loc.t("end_epi_a_2"), Loc.tf("end_a_text", [bonus_pct])]
-	return [Loc.t("end_epi_b_1"), Loc.t("end_epi_b_2"), Loc.tf("end_b_text", [bonus_pct])]
+		return [Loc.t("end_epi_a_1"), Loc.t("end_epi_a_2"), Loc.t("end_epi_a_3")]
+	return [Loc.t("end_epi_b_1"), Loc.t("end_epi_b_2"), Loc.t("end_epi_b_3")]
 
 func _on_lang_changed() -> void:
 	if not visible:
@@ -458,7 +454,7 @@ func advance_epilogue() -> void:
 	if not _epi_box.visible:
 		return
 	_epi_idx += 1
-	if _epi_idx >= _epi_beats.size() - 1:
+	if _epi_idx >= _epi_beats.size():
 		_show_post(_epi_ending)
 	else:
 		_render_epilogue_frame()

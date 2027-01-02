@@ -545,7 +545,7 @@ func _draw() -> void:
 		draw_circle(Vector2(w * 0.5, h * 0.5), 76.0, Color(r_col.r, r_col.g, r_col.b, 0.14))
 		draw_circle(Vector2(w * 0.5, h * 0.5), 52.0, Color(r_col.r, r_col.g, r_col.b, 0.12))
 		if preview_tex != null:
-			var box_sz: float = 168.0
+			var box_sz: float = 188.0
 			var bx: float = (w - box_sz) * 0.5
 			var by: float = (h - box_sz) * 0.5
 			draw_texture_rect(preview_tex, Rect2(bx, by, box_sz, box_sz), false)

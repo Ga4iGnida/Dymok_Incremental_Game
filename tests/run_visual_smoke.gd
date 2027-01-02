@@ -228,6 +228,11 @@ func _run() -> void:
 	_scene._hud._tab_btns["catalog"].pressed.emit()
 	_scene._catalog.open_with_mode("objects")
 	await _capture("13-catalog-late-ru")
+	_gs.data["catalog"]["dym_040"] = 1
+	_scene._catalog._render_key = ""
+	_scene._catalog._refresh()
+	_scene._catalog._show_object(DataRegistry.get_object_def("dym_040"), true)
+	await _capture("13b-catalog-040-ru")
 	_scene._catalog.open_with_mode("notes")
 	await _capture("14-notes-ru")
 
@@ -241,6 +246,8 @@ func _run() -> void:
 	await _capture("17b-ending-a-en")
 	_require("QUIET SHIFT" in _scene._ending._epi_title_lbl.text, "Ending A epilogue live-switches to EN")
 	_gs.toggle_lang()
+	_scene._ending.advance_epilogue()
+	await _capture("17b-ending-a-beat2-ru")
 	_require(_gs.has_ending("a"), "Ending A recorded via button")
 	if _scene._ending._epi_box.visible:
 		_scene._ending._btn_epi_skip.pressed.emit()
@@ -259,6 +266,8 @@ func _run() -> void:
 	await _capture("18b-ending-b-en")
 	_require("ARVITO HYPE" in _scene._ending._epi_title_lbl.text, "Ending B epilogue live-switches to EN")
 	_gs.toggle_lang()
+	_scene._ending.advance_epilogue()
+	await _capture("18c-ending-b-beat2-ru")
 	_require(_gs.has_ending("b"), "Ending B recorded via button on Cycle 2")
 	if _scene._ending._epi_box.visible:
 		_scene._ending._btn_epi_skip.pressed.emit()
@@ -289,6 +298,9 @@ func _run() -> void:
 	_gs.toggle_lang()
 	await _tab("settings", "26-settings-scale150-en")
 	_require(not ("Пустой" in _scene._settings._msg.text), "26-settings-scale150-en contains zero stale RU save error")
+	root.size = Vector2i(1280, 720)
+	await _tab("settings", "26b-settings-1280-scale150-en")
+	await _tab("desk", "02e-desk-1280-ru")
 	_gs.set_ui_scale(1.0)
 	_scene.queue_free()
 	await process_frame

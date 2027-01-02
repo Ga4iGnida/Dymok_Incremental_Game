@@ -89,10 +89,27 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     </div>
   </div>
 
+  <input id="dymok-file-input" type="file" accept=".json,application/json" style="display:none" />
   <script src="$GODOT_URL"></script>
   <script>
     const GODOT_CONFIG = $GODOT_CONFIG;
     const engine = new Engine(GODOT_CONFIG);
+
+    window.dymokPickJsonFile = function (onText) {
+      const inp = document.getElementById('dymok-file-input');
+      if (!inp) return;
+      inp.value = '';
+      inp.onchange = function () {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = function () {
+          if (typeof onText === 'function') onText(String(r.result || ''));
+        };
+        r.readAsText(f, 'utf-8');
+      };
+      inp.click();
+    };
 
     (function () {
       const statusEl = document.getElementById('status');

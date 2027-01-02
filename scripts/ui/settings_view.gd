@@ -24,6 +24,8 @@ var _amb_lbl: Label
 var _amb_slider: HSlider
 var _vol_test: Button
 var _btn_dl: Button
+var _btn_ul: Button
+var _web_file_cb = null
 var _msg: Label
 var _msg_key: String = ""
 var _msg_col: Color = Palette.GOLD
@@ -45,9 +47,9 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(180, 72)
-	panel.size = Vector2(920, 610)
-	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 20, 6))
+	panel.position = Vector2(160, 62)
+	panel.size = Vector2(960, 632)
+	panel.add_theme_stylebox_override("panel", Palette.make_panel(Palette.BG_ROOM, Palette.STEEL_LT, 18, 6))
 	add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -197,7 +199,7 @@ func _ready() -> void:
 	mus_row.add_child(_amb_slider)
 
 	_json_box = TextEdit.new()
-	_json_box.custom_minimum_size = Vector2(0, 185)
+	_json_box.custom_minimum_size = Vector2(0, 148)
 	_json_box.placeholder_text = "{ JSON save data }"
 	_json_box.add_theme_font_override("font", Palette.get_ui_font())
 	_json_box.add_theme_font_size_override("font_size", 13)
@@ -247,16 +249,34 @@ func _ready() -> void:
 	row2.add_child(_btn_reset)
 
 	_btn_dl = Button.new()
-	_btn_dl.custom_minimum_size = Vector2(150, 40)
-	_btn_dl.visible = OS.has_feature("web")
-	Palette.style_button(_btn_dl, Palette.MAT, Palette.CYAN, Palette.WHITE, 11)
+	_btn_dl.custom_minimum_size = Vector2(210, 38)
+	Palette.style_button(_btn_dl, Palette.MAT, Palette.CYAN, Palette.WHITE, 12)
 	_btn_dl.pressed.connect(func():
 		var raw: PackedByteArray = GameState.export_save().to_utf8_buffer()
 		if OS.has_feature("web"):
 			JavaScriptBridge.download_buffer(raw, "dymok_save.json", "application/json")
 			_set_msg("set_downloaded", Palette.CYAN)
 	)
-	row2.add_child(_btn_dl)
+
+	_btn_ul = Button.new()
+	_btn_ul.custom_minimum_size = Vector2(210, 38)
+	Palette.style_button(_btn_ul, Palette.MAT, Palette.GOLD, Palette.WHITE, 12)
+	_btn_ul.pressed.connect(func():
+		if OS.has_feature("web"):
+			if _web_file_cb == null:
+				_web_file_cb = JavaScriptBridge.create_callback(_on_web_file_loaded)
+			var win = JavaScriptBridge.get_interface("window")
+			if win != null:
+				win.dymokPickJsonFile(_web_file_cb)
+	)
+
+	var web_row := HBoxContainer.new()
+	web_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	web_row.add_theme_constant_override("separation", 14)
+	web_row.visible = OS.has_feature("web")
+	web_row.add_child(_btn_dl)
+	web_row.add_child(_btn_ul)
+	v.add_child(web_row)
 
 	_msg = Label.new()
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,6 +352,12 @@ func _build_confirm_overlay() -> void:
 	Palette.style_button(_confirm_ok, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 14, true)
 	_confirm_ok.pressed.connect(_execute_confirm)
 	brow.add_child(_confirm_ok)
+
+func _on_web_file_loaded(args: Array) -> void:
+	if args.is_empty():
+		return
+	_json_box.text = String(args[0])
+	_on_import_clicked()
 
 func _on_import_clicked() -> void:
 	var preview: Dictionary = GameState.preview_import(_json_box.text)
@@ -459,6 +485,8 @@ func _refresh() -> void:
 		_amb_lbl.text = Loc.tf("amb_vol", [apct])
 	if _btn_dl != null:
 		_btn_dl.text = Loc.t("set_download_web")
+	if _btn_ul != null:
+		_btn_ul.text = Loc.t("set_upload_web")
 	_hotkeys.text = Loc.t("set_hotkeys_ext")
 	if GameState.save_locked:
 		_msg.text = Loc.t("set_save_locked")

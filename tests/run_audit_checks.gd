@@ -136,7 +136,7 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc1", "project.godot config/version aligned to 1.2.0-rc1")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc2", "project.godot config/version aligned to 1.2.0-rc2")
 	# L1/L6: format_code translates LOT- prefix cleanly in EN
 	Loc.set_lang("en")
 	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
@@ -151,7 +151,7 @@ func _check_data_integrity() -> void:
 			continue
 		var itex := load(ip) as Texture2D
 		var iimg: Image = itex.get_image() if itex != null else null
-		if iimg == null or iimg.get_width() < 128 or iimg.get_height() < 128:
+		if iimg == null or (i >= 5 and (iimg.get_width() < 256 or iimg.get_height() < 256)) or (i < 5 and (iimg.get_width() < 128 or iimg.get_height() < 128)):
 			bad_items += 1
 			continue
 		var c0: float = iimg.get_pixel(0, 0).a
@@ -570,6 +570,9 @@ func _check_endings_and_prestige() -> void:
 	_gs.choose_ending("a")
 	_assert(String(_gs.data["ending_seen"]) == "a" and _gs.has_ending("a") and _gs.data["catalog"].has("dym_001"), "Ending A recorded and dym_001 logged")
 	_assert(_gs.data["notes"].has("n18"), "Ending grants epilogue note n18")
+	var notes_after_a: int = _gs.data["notes"].size()
+	_gs.choose_ending("a")
+	_assert(int(_gs.data["catalog"]["dym_001"]) == 1 and _gs.data["notes"].size() == notes_after_a, "Ending A idempotent (no duplicate reward)")
 	_assert(absf(float(_gs.stats["shred_heat_mult"]) - 0.85) < 0.001, "Ending A grants -15% shredder heat perk")
 	# N1: mutually exclusive within same shift cycle!
 	_gs.choose_ending("b")

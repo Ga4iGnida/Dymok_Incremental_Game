@@ -337,12 +337,13 @@ func _process_auto_dup() -> void:
 	var seen_pool: Array = []
 	for o in DataRegistry.OBJECTS:
 		var oid: String = String(o["id"])
-		if oid != "dym_001" and not bool(o.get("clue", false)) and cat.has(oid) and String(o["rarity"]) in ["safe", "euclid"]:
+		var allow_high: bool = int(data.get("selected_tier", 0)) >= 3 and String(o["rarity"]) in ["keter", "thaumiel"]
+		if oid != "dym_001" and not bool(o.get("clue", false)) and cat.has(oid) and (String(o["rarity"]) in ["safe", "euclid"] or allow_high):
 			seen_pool.append(o)
 	if seen_pool.is_empty():
 		return
 	var crew_sum: int = int(stats.get("beetle", 0.0)) + int(stats.get("intern", 0.0))
-	var batch_n: int = clampi(1 + int(crew_sum / 2), 1, 6)
+	var batch_n: int = clampi(1 + int(crew_sum / 2), 1, 8 if crew_sum >= 6 else 6)
 	var syn: Dictionary = get_krsk_synergy()
 	var total_cash: float = 0.0
 	var total_ash: float = 0.0
@@ -1523,6 +1524,8 @@ func krsk_buy(kind: String) -> bool:
 func choose_ending(ending_id: String) -> void:
 	# N1: Endings are mutually exclusive within a single shift cycle!
 	var chosen: String = String(data.get("cycle_ending_chosen", ""))
+	if chosen == ending_id:
+		return # Idempotent: never re-grant rewards or duplicate ending triggers
 	if chosen != "" and chosen != ending_id:
 		toast_posted.emit(Loc.t("end_cycle_locked"), Palette.GOLD)
 		return

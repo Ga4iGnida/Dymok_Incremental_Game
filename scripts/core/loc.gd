@@ -157,7 +157,7 @@ const STRINGS := {
 	"end_prestige": {"ru": "НОВАЯ РЕВИЗИЯ+ (×%.2f)", "en": "FRESH AUDIT+ (×%.2f)"},
 
 	# Onboarding directives & station clarity
-	"dir_first_pack": {"ru": "23:14 · «Газель» скинула коробки. Сдери обёртку [ЛКМ].", "en": "23:14 · White van dropped crates. Scratch the wrap [LMB]."},
+	"dir_first_pack": {"ru": "23:14 · «Газель» скинула коробки у крыльца Немировича, 156.", "en": "23:14 · White van dumped crates at Nemirovicha 156."},
 	"dir_first_shred": {"ru": "Дубль в шредере справа — переработай в Золу (♦).", "en": "Scrap queued on the right — shred it into Ash (♦)."},
 	"dir_buy_upgrade": {"ru": "Хватает на улучшение! Открой [4] СХЕМУ.", "en": "Upgrade affordable! Open [4] TREE."},
 	"dir_to_tier2": {"ru": "Цель: ПАРТИЯ 2 «ДЫМ-ЛОТО» (%s / 600₮).", "en": "Goal: BATCH 2 SCRATCHER (%s / 600₮)."},
@@ -247,10 +247,13 @@ const STRINGS := {
 	"end_title_b": {"ru": "ФИНАЛ B — ХАЙП НА АРВИТО", "en": "ENDING B — ARVITO HYPE"},
 	"end_epi_a_1": {"ru": "06:12 · Напарник с Взлётки стучит по коаксиалу: «Держи скобу, я варю снизу».", "en": "06:12 · Vzlyotka knocks on the coax: 'Hold the bracket, I'm welding from below.'"},
 	"end_epi_a_2": {"ru": "06:40 · Гул в плитке стихает. На кассе выходит акт: «бой, списано». Л. расписалась без вопросов.", "en": "06:40 · Floor hum dies down. Register prints: 'breakage write-off'. L. signed off quietly."},
+	"end_epi_a_3": {"ru": "07:00 · Утро над Новосибирском. Люк заварен, труба под полом спит. Открыта «Новая Ревизия+».", "en": "07:00 · Morning over Novosibirsk. Hatch welded shut, the pipe rests beneath the floor. Fresh Audit+ unlocked."},
 	"end_epi_b_1": {"ru": "06:05 · Выводишь камеру на Короб-1998 и крутишь ценник ×10. Чат рвёт ленту за секунду.", "en": "06:05 · You point the stream at Crate-1998 and flip the tag to ×10. Chat melts down instantly."},
 	"end_epi_b_2": {"ru": "06:33 · У двери очередь до соседнего КБ. Из «ДуюДыма» звонят с матом. ККТ выплёвывает штраф и премию одной подписью.", "en": "06:33 · Line stretches past the corner store. DuyuDym calls furious. KKT prints a fine and a bonus on one slip."},
+	"end_epi_b_3": {"ru": "07:05 · Весь город смотрит на крыльцо. Офис в ярости, но просмотры бьют рекорды. Открыта «Новая Ревизия+».", "en": "07:05 · The whole city crowds the storefront. HQ is furious, views hit records. Fresh Audit+ unlocked."},
 	"end_beat_fmt": {"ru": "СЦЕНА %d / %d", "en": "SCENE %d / %d"},
 	"desk_in_logs": {"ru": "в [5] Описи", "en": "in [5] Logs"},
+	"set_upload_web": {"ru": "ЗАГРУЗИТЬ JSON", "en": "UPLOAD JSON"},
 
 	"end_summary_line": {"ru": "Время: %s · Смен: %d · Паков: %d · Опись: %d/40 · Записок: %d/18", "en": "Time: %s · Shifts: %d · Packs: %d · Archive: %d/40 · Notes: %d/18"},
 	"end_perk_a": {"ru": "Перманентный бонус: +15% Золы · −15% перегрев шредера", "en": "Permanent perk: +15% Ash · −15% shredder heat"},

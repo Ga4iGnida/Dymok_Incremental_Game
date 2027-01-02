@@ -388,9 +388,9 @@ func _build_scene() -> void:
 
 	_result_icon = TextureRect.new()
 	_result_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_result_icon.custom_minimum_size = Vector2(128, 128)
+	_result_icon.custom_minimum_size = Vector2(136, 136)
 	_result_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_result_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_result_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	rh.add_child(_result_icon)
 
 	var rmeta_box := VBoxContainer.new()
