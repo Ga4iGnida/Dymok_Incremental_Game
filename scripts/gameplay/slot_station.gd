@@ -116,10 +116,11 @@ func _build_ui() -> void:
 	Palette.style_label(_msg_lbl, Palette.GOLD, 16)
 	add_child(_msg_lbl)
 
-	# ONE prominent Spin / Pull Lever CTA + 2 clean toggles (U9)
+	# ONE prominent Spin / Pull Lever CTA + 2 clean toggles (U9) — zero overlap on RU/EN!
 	_btn_cur = Button.new()
-	_btn_cur.position = Vector2(250, 506)
-	_btn_cur.size = Vector2(220, 46)
+	_btn_cur.position = Vector2(180, 506)
+	_btn_cur.size = Vector2(236, 46)
+	_btn_cur.clip_text = true
 	Palette.style_button(_btn_cur, Palette.CONCRETE, Palette.TOXIC, Palette.WHITE, 12)
 	_btn_cur.pressed.connect(func():
 		_use_token = not _use_token
@@ -129,16 +130,18 @@ func _build_ui() -> void:
 	add_child(_btn_cur)
 
 	_btn_spin = Button.new()
-	_btn_spin.position = Vector2(486, 502)
-	_btn_spin.size = Vector2(308, 54)
-	Palette.style_button(_btn_spin, Palette.RUST, Palette.GOLD, Palette.WHITE, 13, true)
+	_btn_spin.position = Vector2(432, 502)
+	_btn_spin.size = Vector2(416, 54)
+	_btn_spin.clip_text = true
+	Palette.style_button(_btn_spin, Palette.RUST, Palette.GOLD, Palette.WHITE, 12, true)
 	_btn_spin.pressed.connect(func(): _start_spin(_use_token, _high_roller))
 	add_child(_btn_spin)
 	_btn_tok = _btn_spin
 
 	_btn_stake = Button.new()
-	_btn_stake.position = Vector2(810, 506)
-	_btn_stake.size = Vector2(220, 46)
+	_btn_stake.position = Vector2(864, 506)
+	_btn_stake.size = Vector2(236, 46)
+	_btn_stake.clip_text = true
 	Palette.style_button(_btn_stake, Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12)
 	_btn_stake.pressed.connect(func():
 		_high_roller = not _high_roller

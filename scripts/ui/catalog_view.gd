@@ -128,6 +128,7 @@ func _build() -> void:
 
 	_detail_icon = TextureRect.new()
 	_detail_icon.custom_minimum_size = Vector2(112, 112)
+	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dv.add_child(_detail_icon)
@@ -218,6 +219,7 @@ func _refresh() -> void:
 			var ic := TextureRect.new()
 			ic.position = Vector2(35, 10)
 			ic.size = Vector2(48, 48)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE

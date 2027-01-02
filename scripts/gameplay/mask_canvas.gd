@@ -254,7 +254,6 @@ func _scratch_line(a: Vector2, b: Vector2, r_cells: float, power: int) -> void:
 func _carve_cell(gx: int, gy: int, cleared: bool) -> void:
 	var px0: int = gx * CELL_PX
 	var py0: int = gy * CELL_PX
-	var edge_lip: Color = Color(0.92, 0.86, 0.74, 0.92) if tier in [0, 2] else Color(0.76, 0.84, 0.88, 0.92)
 	for dy in range(CELL_PX):
 		for dx in range(CELL_PX):
 			var px: int = px0 + dx
@@ -262,12 +261,8 @@ func _carve_cell(gx: int, gy: int, cleared: bool) -> void:
 			if px < 0 or py < 0 or px >= TEX_W or py >= TEX_H:
 				continue
 			if cleared:
-				# Crisp paper/foil tear lip at cell boundary
-				var is_border: bool = (dx == 0 and gx > 0 and hp[gy * GRID_W + (gx - 1)] > 0) \
-					or (dx == CELL_PX - 1 and gx < GRID_W - 1 and hp[gy * GRID_W + (gx + 1)] > 0) \
-					or (dy == 0 and gy > 0 and hp[(gy - 1) * GRID_W + gx] > 0) \
-					or (dy == CELL_PX - 1 and gy < GRID_H - 1 and hp[(gy + 1) * GRID_W + gx] > 0)
-				_wrap_img.set_pixel(px, py, edge_lip if is_border else Color(0, 0, 0, 0))
+				# Clean transparent reveal so adjacent cleared cells never leave grid artifacts
+				_wrap_img.set_pixel(px, py, Color(0, 0, 0, 0))
 			else:
 				# Damaged fiber streak
 				var c: Color = _wrap_base_img.get_pixel(px, py)
