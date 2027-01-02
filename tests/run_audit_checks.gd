@@ -389,10 +389,10 @@ func _check_pack2_mechanics_q4() -> void:
 	_reset_fixture()
 	_gs.data["shred_heat"] = 89.0
 	var sp_hot: Dictionary = _gs.get_shred_preview()
-	_assert(bool(sp_hot["in_hot"]) and not bool(sp_hot["overheat"]), "G3 shredder 89% is in hot zone, not overheated")
+	_assert(bool(sp_hot["in_hot_zone"]) and not bool(sp_hot["overheat_warn"]), "G3 shredder 89% is in hot zone, not overheated")
 	_gs.data["shred_heat"] = 92.0
 	var sp_ov: Dictionary = _gs.get_shred_preview()
-	_assert(not bool(sp_ov["in_hot"]) and bool(sp_ov["overheat"]), "G3 shredder 92% is overheated, not hot zone")
+	_assert(not bool(sp_ov["in_hot_zone"]) and bool(sp_ov["overheat_warn"]), "G3 shredder 92% is overheated, not hot zone")
 	_gs.data["shred_queue"] = 2
 	_gs.data["shred_batches"] = {"0": 1, "4": 1}
 	_gs.data["selected_tier"] = 4

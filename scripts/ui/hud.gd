@@ -130,7 +130,7 @@ func _process(_delta: float) -> void:
 		_lbl_mist.text = "≈ %s" % Palette.fmt_num(float(GameState.data.get("mist", 0.0)))
 	if _cctv_btn != null:
 		var eye: Dictionary = GameState.active_audit
-		var eye_open: bool = not eye.is_empty() and String(eye.get("kind", "")) == "curator_eye" and bool(eye.get("camera_open", false))
+		var eye_open: bool = not eye.is_empty() and String(eye.get("id", "")) == "curator_eye" and bool(eye.get("curator_open", false))
 		_cctv_btn.visible = eye_open
 		if eye_open:
 			_cctv_btn.text = Loc.t("hud_cctv_alert")
