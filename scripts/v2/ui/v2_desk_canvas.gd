@@ -480,7 +480,10 @@ func _draw_auto_bay() -> void:
 	draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * pct, bar_bg.size.y)), V2Palette.CYAN if on else V2Palette.EDGE, true)
 	draw_rect(bar_bg, V2Palette.EDGE_LT, false, 1.0)
 	var f: Font = V2Palette.get_font(true)
-	draw_string(f, Vector2(_auto_rect.position.x - 8.0, bar_bg.end.y + 18.0), V2Loc.tf("auto_queue_lbl", [qn]) if on else "OFF", HORIZONTAL_ALIGNMENT_CENTER, _auto_rect.size.x + 16.0, V2Palette.size_for("small"), V2Palette.CYAN if on else V2Palette.CORAL)
+	var q_txt: String = V2Loc.tf("auto_queue_lbl", [qn]) if on else "OFF"
+	var q_rect := Rect2(_auto_rect.position.x - 4.0, bar_bg.end.y + 3.0, _auto_rect.size.x + 8.0, 22.0)
+	draw_rect(q_rect, Color(0.05, 0.08, 0.11, 0.88), true)
+	draw_string(f, Vector2(q_rect.position.x, q_rect.position.y + 16.0), q_txt, HORIZONTAL_ALIGNMENT_CENTER, q_rect.size.x, V2Palette.size_for("small"), V2Palette.CYAN if on else V2Palette.CORAL)
 
 func _draw_desk_props() -> void:
 	var rx := _room_rect.position.x

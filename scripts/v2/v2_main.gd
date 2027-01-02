@@ -167,6 +167,7 @@ func _build_desk_shell() -> void:
 	_desk_shell.add_child(_desk_canvas)
 
 	_right_panel = PanelContainer.new()
+	_right_panel.clip_contents = true
 	_right_panel.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL, V2Palette.EDGE, 12, 2))
 	_desk_shell.add_child(_right_panel)
 	var rsc := ScrollContainer.new()
@@ -488,19 +489,21 @@ func _build_supplier_shelf() -> void:
 		row.add_theme_constant_override("separation", 4)
 		cv.add_child(row)
 		var max_b: int = V2State.get_max_buyable(cat)
+		var compact_card: bool = _is_compact()
 		for qm in ["1", "5", "10", "max"]:
 			var b := Button.new()
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if qm != "1" else Control.SIZE_EXPAND_FILL
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.custom_minimum_size = Vector2(0, 36)
+			b.clip_text = true
 			if qm == "1":
-				b.text = V2Loc.tf("shelf_buy_1", [V2Palette.fmt_rub(cost)])
-				b.size_flags_stretch_ratio = 2.1
+				b.text = V2Loc.tf("shelf_buy_1_short" if compact_card else "shelf_buy_1", [V2Palette.fmt_rub(cost)])
+				b.size_flags_stretch_ratio = 1.6 if compact_card else 2.1
 			elif qm == "max":
-				b.text = V2Loc.tf("shelf_buy_max", [max_b]) if max_b > 0 else V2Loc.t("shelf_buy_max_0")
-				b.size_flags_stretch_ratio = 1.2
+				b.text = V2Loc.t("shelf_buy_max_0") if compact_card else (V2Loc.tf("shelf_buy_max", [max_b]) if max_b > 0 else V2Loc.t("shelf_buy_max_0"))
+				b.size_flags_stretch_ratio = 1.0 if compact_card else 1.2
 			else:
 				b.text = qm
-				b.size_flags_stretch_ratio = 0.7
+				b.size_flags_stretch_ratio = 0.65
 			b.disabled = (max_b <= 0) or (qm != "max" and max_b < int(qm))
 			V2Palette.style_button(b, "primary" if (qm == "1" and not b.disabled) else "secondary", "small", qm == "1")
 			var c_id := String(cat)
@@ -510,22 +513,34 @@ func _build_supplier_shelf() -> void:
 			_buy_btns[cat + "_" + qm] = b
 
 		if cnt > 0 or auto_cnt > 0:
-			var ar := HBoxContainer.new()
-			ar.add_theme_constant_override("separation", 4)
 			var sl := Label.new()
 			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sl.clip_text = true
 			sl.text = V2Loc.tf("shelf_counts", [cnt, cap, auto_cnt])
 			V2Palette.style_label(sl, V2Palette.CYAN, "small")
-			ar.add_child(sl)
-			if V2State.has_gear("auto_opener") and cnt > 0:
-				var ab := Button.new()
-				ab.custom_minimum_size = Vector2(138, 32)
-				ab.text = V2Loc.tf("shelf_to_auto", [mini(5, cnt)])
-				V2Palette.style_button(ab, "accent", "small", true)
-				var c_id2 := String(cat)
-				ab.pressed.connect(func(): V2State.send_to_auto(c_id2, 5))
-				ar.add_child(ab)
-			cv.add_child(ar)
+			if compact_card:
+				cv.add_child(sl)
+				if V2State.has_gear("auto_opener") and cnt > 0:
+					var ab_c := Button.new()
+					ab_c.custom_minimum_size = Vector2(0, 34)
+					ab_c.text = V2Loc.tf("shelf_to_auto", [mini(5, cnt)])
+					V2Palette.style_button(ab_c, "accent", "small", true)
+					var c_id_c := String(cat)
+					ab_c.pressed.connect(func(): V2State.send_to_auto(c_id_c, 5))
+					cv.add_child(ab_c)
+			else:
+				var ar := HBoxContainer.new()
+				ar.add_theme_constant_override("separation", 4)
+				ar.add_child(sl)
+				if V2State.has_gear("auto_opener") and cnt > 0:
+					var ab := Button.new()
+					ab.custom_minimum_size = Vector2(138, 32)
+					ab.text = V2Loc.tf("shelf_to_auto", [mini(5, cnt)])
+					V2Palette.style_button(ab, "accent", "small", true)
+					var c_id2 := String(cat)
+					ab.pressed.connect(func(): V2State.send_to_auto(c_id2, 5))
+					ar.add_child(ab)
+				cv.add_child(ar)
 		_right_body.add_child(card)
 
 func _layout() -> void:

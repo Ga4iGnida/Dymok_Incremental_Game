@@ -62,6 +62,7 @@ const STRINGS := {
 	"shelf_avg_range": {"ru": "Средняя: ~%s · от %s до %s", "en": "Avg: ~%s · %s to %s"},
 	"shelf_counts": {"ru": "На столе: %d/%d · В аппарате: %d", "en": "Desk: %d/%d · Auto: %d"},
 	"shelf_buy_1": {"ru": "Купить 1 (%s)", "en": "Buy 1 (%s)"},
+	"shelf_buy_1_short": {"ru": "1 (%s)", "en": "1 (%s)"},
 	"shelf_buy_max": {"ru": "Макс (%d)", "en": "Max (%d)"},
 	"shelf_buy_max_0": {"ru": "Макс", "en": "Max"},
 	"shelf_locked_fmt": {"ru": "Откроется: %s Ур.%d или %s", "en": "Unlocks: %s Lv.%d or %s"},

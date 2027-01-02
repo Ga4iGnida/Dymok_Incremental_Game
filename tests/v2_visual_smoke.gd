@@ -92,6 +92,7 @@ func _run() -> void:
 	root.get_node("V2Audio").set_muted(true)
 	_gs.reset_night()
 	_gs.settings["first_run_done"] = false
+	_gs.settings["muted"] = true
 	_gs.settings["lang"] = "ru"
 	_gs.settings["font_mode"] = "pixel"
 	_gs.settings["ui_scale"] = 1.0
