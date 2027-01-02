@@ -656,6 +656,7 @@ func _run() -> void:
 	_require(_gs.in_game and _scene._cur_tab == "desk", "Q2-KB Title Enter starts shift")
 	var _kb_guard := 0
 	while int(_gs.data["opened_count"]) == 0 and _kb_guard < 160:
+		_scene._desk.mask._process(0.06)
 		_scene._desk.mask.keyboard_scratch_step(0.06)
 		_kb_guard += 1
 	await process_frame
