@@ -185,13 +185,15 @@ func _build_scene() -> void:
 	mask.scratcher_choice_ready.connect(func():
 		if _loto_bar != null and mask.tier == 1:
 			_loto_bar.visible = true
+			_loto_cashout_btn.grab_focus()
 	)
 	mask.latch_released.connect(func(_side):
 		_add_popup(Vector2(600, 274), Loc.t("desk_latch_released"), Palette.CYAN)
 	)
 	mask.material_action_changed.connect(func(label_key: String):
 		if _mat_action_btn != null:
-			_mat_action_btn.visible = (label_key != "")
+			var clip_active: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
+			_mat_action_btn.visible = (label_key != "" and not clip_active)
 			if label_key != "":
 				_mat_action_btn.text = Loc.t(label_key)
 	)
@@ -234,8 +236,13 @@ func _build_scene() -> void:
 	_loto_risk_btn = Button.new()
 	_loto_risk_btn.custom_minimum_size = Vector2(190, 34)
 	Palette.style_button(_loto_risk_btn, Palette.CONCRETE, Palette.AMBER, Palette.WHITE, 12)
-	_loto_risk_btn.pressed.connect(func(): _loto_bar.visible = false)
+	_loto_risk_btn.pressed.connect(func():
+		_loto_bar.visible = false
+		mask.confirm_scratcher_risk()
+	)
 	_loto_bar.add_child(_loto_risk_btn)
+	_loto_cashout_btn.focus_neighbor_right = _loto_risk_btn.get_path()
+	_loto_risk_btn.focus_neighbor_left = _loto_cashout_btn.get_path()
 
 	_peel_btn = Button.new()
 	_peel_btn.position = Vector2(468, 528)
@@ -425,7 +432,13 @@ func _build_scene() -> void:
 	_result_next_btn.pressed.connect(func(): _dismiss_result(true))
 	rv.add_child(_result_next_btn)
 
-	mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
+	# Single-owner parcel init: NEVER reroll on Title! Only bind read-only if a saved parcel exists.
+	if not GameState.current_parcel.is_empty():
+		mask.restore_or_spawn(int(GameState.data.get("selected_tier", 0)))
+
+func ensure_parcel_ready() -> void:
+	if mask != null:
+		mask.restore_or_spawn(int(GameState.data.get("selected_tier", 0)))
 
 func _reset_run_view() -> void:
 	_smoke_puffs.clear()
@@ -435,7 +448,15 @@ func _reset_run_view() -> void:
 	_receipt_lbl.text = ""
 	_loto_bar.visible = false
 	_dup_next_timer = 0.0
-	_dismiss_result(true)
+	_result_panel.visible = false
+	_last_result_data.clear()
+	_result_pending_new = false
+	GameState.combo_paused = false
+	GameState.pop_pause_reason("reading")
+	if not GameState.current_parcel.is_empty():
+		mask.restore_or_spawn(int(GameState.data.get("selected_tier", 0)))
+	elif GameState.in_game:
+		mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
 
 func is_result_open() -> bool:
 	return _result_panel != null and _result_panel.visible
@@ -452,10 +473,14 @@ func _change_tier(dir: int) -> void:
 	var nxt: int = clampi(cur + dir, 0, max_t)
 	if nxt != cur:
 		GameState.data["selected_tier"] = nxt
+		AudioSynth.play("coin", 0.9 + nxt * 0.08, -7.0)
+		if mask != null and mask.has_progress():
+			# U10: Do NOT wipe/reset an already-started parcel! Queue selected tier for next delivery.
+			_refresh()
+			return
 		GameState.current_parcel = {}
 		GameState.data["current_parcel"] = {}
 		_loto_bar.visible = false
-		AudioSynth.play("coin", 0.9 + nxt * 0.08, -7.0)
 		_dismiss_result(true)
 		_refresh()
 
@@ -494,9 +519,12 @@ func handle_key(keycode: int) -> bool:
 	if not visible or GameState.is_paused() or is_result_open():
 		return false
 	if keycode == KEY_R:
-		if not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false)):
+		var clip_active: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
+		if clip_active:
 			return GameState.pull_paperclip_safe()
-		return mask.trigger_material_action()
+		if _mat_action_btn != null and _mat_action_btn.visible:
+			return mask.trigger_material_action()
+		return false
 	if keycode == KEY_F:
 		if not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "smoke_leak":
 			var cnt: int = GameState.use_exhaust_fan()
@@ -524,6 +552,7 @@ func _on_parcel_opened(res: Dictionary) -> void:
 		_last_result_data = res.duplicate(true)
 		_result_pending_new = true
 		GameState.combo_paused = true
+		GameState.push_pause_reason("reading")
 		_render_result_card()
 		_result_panel.visible = true
 		_result_next_btn.grab_focus()
@@ -571,6 +600,7 @@ func _dismiss_result(force_spawn: bool = false) -> void:
 		_result_pending_new = false
 		_loto_bar.visible = false
 		GameState.combo_paused = false
+		GameState.pop_pause_reason("reading")
 		_dup_next_timer = 0.0
 		mask.spawn_parcel(int(GameState.data.get("selected_tier", 0)))
 
@@ -785,10 +815,11 @@ func _get_late_blend() -> float:
 
 func _refresh() -> void:
 	var cur: int = int(GameState.data.get("selected_tier", 0))
+	var shown_tier: int = mask.tier if (mask != null and mask.has_progress()) else cur
 	var max_t: int = int(GameState.stats.get("max_tier", 0))
 	var opened_n: int = int(GameState.data.get("opened_count", 0))
-	var pdef: Dictionary = DataRegistry.get_parcel(cur)
-	_tier_lbl.text = "%s\n%s" % [Loc.tf("tier_label", [cur + 1]), Loc.pick(pdef["name_ru"], pdef["name_en"])]
+	var pdef: Dictionary = DataRegistry.get_parcel(shown_tier)
+	_tier_lbl.text = "%s\n%s" % [Loc.tf("tier_label", [shown_tier + 1]), Loc.pick(pdef["name_ru"], pdef["name_en"])]
 	_tier_prev.disabled = cur <= 0
 	_tier_next.disabled = cur >= max_t
 	_peel_btn.text = Loc.t("desk_peel_btn")
@@ -812,7 +843,10 @@ func _refresh() -> void:
 	_crew_btn.text = Loc.t("desk_crew_auto") if GameState.get_helper_mode() == "auto_dups" else Loc.t("desk_crew_seals")
 
 	var next_tier_nodes: Array = ["", "tier_2", "tier_3", "tier_4", "tier_5", "tier_6"]
-	if max_t >= 5:
+	if mask != null and mask.has_progress() and mask.tier != cur:
+		_tier_hint_lbl.text = Loc.tf("desk_next_batch_queued", [cur + 1])
+		_tier_hint_lbl.add_theme_color_override("font_color", Palette.CYAN)
+	elif max_t >= 5:
 		_tier_hint_lbl.text = Loc.t("tier_maxed_lbl")
 		_tier_hint_lbl.add_theme_color_override("font_color", Palette.CYAN)
 	else:
@@ -861,8 +895,9 @@ func _refresh() -> void:
 	if _result_panel.visible and not _last_result_data.is_empty():
 		_render_result_card()
 	if _mat_action_btn != null and mask != null:
+		var clip_active2: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
 		var mk: String = mask.get_material_action_key()
-		_mat_action_btn.visible = (mk != "")
+		_mat_action_btn.visible = (mk != "" and not clip_active2)
 		if mk != "":
 			_mat_action_btn.text = Loc.t(mk)
 	if opened_n == 0 and _result_panel.visible:

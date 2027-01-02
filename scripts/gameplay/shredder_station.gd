@@ -13,6 +13,7 @@ var _auto_btn: Button
 var _heat_bar: ProgressBar
 var _queue_lbl: Label
 var _jam_btn: Button
+var _clip_btn: Button
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -74,6 +75,18 @@ func _build_controls() -> void:
 	Palette.style_button(_jam_btn, Palette.RED, Palette.GOLD, Palette.WHITE, 14, true)
 	_jam_btn.pressed.connect(_on_unjam_pressed)
 	add_child(_jam_btn)
+
+	_clip_btn = Button.new()
+	_clip_btn.position = Vector2(24, 198)
+	_clip_btn.size = Vector2(232, 30)
+	_clip_btn.clip_text = true
+	_clip_btn.visible = false
+	Palette.style_button(_clip_btn, Color(0.18, 0.09, 0.02, 0.94), Palette.AMBER, Palette.AMBER, 11, true)
+	_clip_btn.pressed.connect(func():
+		GameState.pull_paperclip_safe()
+		_refresh()
+	)
+	add_child(_clip_btn)
 
 	_auto_btn = Button.new()
 	_auto_btn.position = Vector2(20, 376)
@@ -166,6 +179,11 @@ func _refresh() -> void:
 	_jam_btn.visible = jammed
 	if jammed:
 		_jam_btn.text = Loc.tf("shred_jam", [GameState.shred_jam_clicks])
+	if _clip_btn != null:
+		var is_kkt: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "kkt_audit" and GameState.pending_gold_receipts > 0
+		var is_clip: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
+		_clip_btn.visible = is_clip and not is_kkt
+		_clip_btn.text = Loc.t("clip_pull_btn")
 	# Subtle quiet presence before first parcel is opened (02 progressive clarity)
 	var opened_n: int = int(GameState.data.get("opened_count", 0))
 	modulate = Color(0.68, 0.72, 0.78, 0.88) if opened_n == 0 else Color(1.0, 1.0, 1.0, 1.0)
@@ -214,11 +232,6 @@ func _draw() -> void:
 		draw_rect(Rect2(24, 198, 232, 28), Color(0.28, 0.04, 0.04, 0.92))
 		draw_rect(Rect2(24, 198, 232, 28), Palette.RED_LT, false, 2.0)
 		draw_string(Palette.get_ui_font(), Vector2(26, 217), Loc.t("desk_gold_receipt_warn"), HORIZONTAL_ALIGNMENT_CENTER, 228, 12, Palette.GOLD)
-	var is_clip: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
-	if is_clip and not is_kkt:
-		draw_rect(Rect2(24, 198, 232, 26), Color(0.18, 0.09, 0.02, 0.90))
-		draw_rect(Rect2(24, 198, 232, 26), Palette.AMBER, false, 2.0)
-		draw_string(Palette.get_ui_font(), Vector2(26, 216), Loc.t("clip_pull_btn"), HORIZONTAL_ALIGNMENT_CENTER, 228, 11, Palette.AMBER)
 
 	if jammed and not GameState.is_reduced_motion() and int(Time.get_ticks_msec() / 180) % 2 == 0:
 		draw_rect(Rect2(20, 62, w - 40, 232), Color(1.0, 0.25, 0.25, 0.24))

@@ -1,7 +1,7 @@
 {
   "product": "DYM'OK: Night Intake",
-  "version": "1.2.0-rc3",
-  "status": "UNPUBLISHED_RC3_READY_FOR_ASTRA_MAX",
+  "version": "1.2.0-rc4",
+  "status": "UNPUBLISHED_RC4_PACK1_VERIFIED",
   "branch": "polish/quality-overhaul",
-  "notes": "Package 8 RC3: real transparent Web UPLOAD JSON filechooser overlay with focus return & cancel handling, airtight Playwright Q7 round-trip (invalid/empty/cancel/confirm/re-download/reload hard assertions), HUD currency/station tooltips, Shredder/Settings/SkillTree 150% scale clip & height polish, late-belt clue/unseen/story-gate safety check. Not merged to main, tagged, or published to Pages."
+  "notes": "Package 1 (Astra RC3 re-audit P0/P1): explicit incident failure receipt (no empty perk draft trap), persistent pending_perk_choices including consumables (c_tokens/c_ash/c_surge) with one-shot pick_perk(), validated backup rotation protecting last good .bak with fault-injection CI tests, transactional GameState mutations, strict SaveManager field-type validation & invariants, single-owner parcel persistence (P2/P6 hp_rle + seal/latch/choice lock with zero Title reroll), reading pause & top-layer input ownership, clickable shredder paperclip button with single [R] context, resize-safe Web upload overlay & rich-profile Playwright round-trip. Not merged to main, tagged, or published to Pages."
 }

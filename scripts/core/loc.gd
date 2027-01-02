@@ -394,6 +394,14 @@ const STRINGS := {
 	"tree_first_avail": {"ru": "ПЕРВЫЙ ШАГ", "en": "FIRST STEP"},
 
 	"audit_failed": {"ru": "ЧП СО ШТРАФОМ (%d) — без бонуса.", "en": "INCIDENT FINED (%d) — no bonus."},
+	"audit_fail_title": {"ru": "ЧП НЕ ПРОЙДЕНО — ШТРАФ", "en": "INCIDENT FAILED — FINED"},
+	"audit_fail_body": {"ru": "%s\nНарушений: %d · Списано штрафами: −%s₮\nБонус смены за это ЧП не выдаётся.", "en": "%s\nViolations: %d · Total fines: −%s₮\nNo shift trick awarded for this incident."},
+	"audit_fail_continue": {"ru": "ПРОДОЛЖИТЬ [ENTER / ESC]", "en": "CONTINUE [ENTER / ESC]"},
+	"perk_empty_continue": {"ru": "ПРОДОЛЖИТЬ СМЕНУ [ENTER]", "en": "CONTINUE SHIFT [ENTER]"},
+	"save_warn_banner": {"ru": "ОШИБКА СОХРАНЕНИЯ — СКАЧАЙ JSON В ОПЦИЯХ", "en": "SAVE FAILED — DOWNLOAD JSON IN OPT"},
+	"desk_next_batch_queued": {"ru": "СЛЕД. ПАРТИЯ: %d", "en": "NEXT BATCH: %d"},
+	"set_imp_malformed": {"ru": "Битые типы полей в JSON — сейв отклонён.", "en": "Malformed field types in JSON — save rejected."},
+	"set_storage_warn": {"ru": "Хранилище недоступно: скачай копию JSON!", "en": "Storage unavailable: download a JSON backup!"},
 	"perk_tok_name": {"ru": "Жестянка с жетонами", "en": "Token Tin"},
 	"perk_tok_desc": {"ru": "+2 жетона 777 прямо сейчас", "en": "+2 777 tokens immediately"},
 	"perk_ash_name": {"ru": "Мешок золы", "en": "Ash Sack"},
@@ -420,3 +428,5 @@ static func pick(ru: String, en: String) -> String:
 static func set_lang(new_lang: String) -> void:
 	lang = "en" if new_lang == "en" else "ru"
 	TranslationServer.set_locale(lang)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.dymokSetHtmlLang && window.dymokSetHtmlLang('%s');" % lang)

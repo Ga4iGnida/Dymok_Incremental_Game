@@ -305,6 +305,10 @@ func _ready() -> void:
 	GameState.state_changed.connect(_refresh)
 	GameState.lang_changed.connect(_refresh)
 	GameState.settings_changed.connect(_refresh)
+	GameState.save_status_changed.connect(func(ok: bool, _msg_txt: String):
+		if not ok:
+			_set_msg("set_storage_warn" if OS.has_feature("web") else "set_save_failed", Palette.RED_LT)
+	)
 	GameState.run_replaced.connect(_close_confirm)
 	visibility_changed.connect(func():
 		if not visible:
@@ -322,7 +326,8 @@ func _sync_web_upload_overlay() -> void:
 		return
 	var show_ul: bool = is_visible_in_tree() and not is_confirm_open() and _btn_ul != null and _btn_ul.is_visible_in_tree()
 	var r: Rect2 = _btn_ul.get_global_rect() if show_ul else Rect2()
-	var key: String = "%s:%d:%d:%d:%d" % [str(show_ul), int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
+	var vp: Vector2 = get_viewport_rect().size
+	var key: String = "%s:%d:%d:%d:%d:%d:%d" % [str(show_ul), int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y), int(vp.x), int(vp.y)]
 	if key == _last_ul_rect_key:
 		return
 	_last_ul_rect_key = key
@@ -398,6 +403,8 @@ func _on_import_clicked() -> void:
 		var key: String = "set_bad_json"
 		if rsn == "empty":
 			key = "set_imp_empty"
+		elif rsn == "malformed":
+			key = "set_imp_malformed"
 		elif rsn == "foreign":
 			key = "set_imp_foreign"
 		elif rsn == "future_version":
@@ -446,9 +453,12 @@ func _execute_confirm() -> void:
 			_set_msg("set_save_failed", Palette.RED_LT)
 			AudioSynth.play("error", 1.0, -6.0)
 	elif mode == "reset":
-		GameState.wipe_all()
-		_json_box.text = ""
-		_set_msg("set_saved", Palette.TOXIC)
+		if GameState.wipe_all():
+			_json_box.text = ""
+			_set_msg("set_saved", Palette.TOXIC)
+		else:
+			_set_msg("set_save_failed", Palette.RED_LT)
+			AudioSynth.play("error", 1.0, -6.0)
 
 func _set_msg(key: String, col: Color) -> void:
 	_msg_key = key

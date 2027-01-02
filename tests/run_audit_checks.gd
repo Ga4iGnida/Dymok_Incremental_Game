@@ -26,6 +26,7 @@ func _run() -> void:
 	_check_tree_graph()
 	_check_save_sanitization()
 	_check_save_integrity_q1()
+	_check_pack1_integrity_and_fault_injection()
 	_check_slot_cash_ev()
 	_check_fairness_and_keystones()
 	_check_onboarding_and_story_beats()
@@ -46,6 +47,7 @@ func _run() -> void:
 		quit(1)
 
 func _reset_fixture() -> void:
+	_sm.test_fail_stage = ""
 	_gs.wipe_all()
 	# An instant logic simulation is not an audio load test: avoid spinning up
 	# thousands of real playback objects in a single engine frame.
@@ -136,7 +138,7 @@ func _check_data_integrity() -> void:
 			if bg in String(s["label"]):
 				bad_glyphs += 1
 	_assert(bad_glyphs == 0, "Zero unbundled WebGL-missing glyphs (✦/◌/↔/♨/◎) in player text")
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc3", "project.godot config/version aligned to 1.2.0-rc3")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "1.2.0-rc4", "project.godot config/version aligned to 1.2.0-rc4")
 	# L1/L6: format_code translates LOT- prefix cleanly in EN
 	Loc.set_lang("en")
 	_assert(DataRegistry.format_code("ЛОТ-029") == "LOT-029", "DataRegistry.format_code maps ЛОТ- -> LOT- in EN")
@@ -222,6 +224,7 @@ func _check_save_sanitization() -> void:
 	_assert(not d["tree"].has("fake_node"), "Unknown tree node stripped")
 	_assert(float(d["tugriki"]) == 0.0, "Negative tugriki clamped to 0")
 	_assert(int(d["catalog"].get("dym_002", 0)) == 999999 and not d["catalog"].has("not_real"), "Catalog clamped & unknown stripped")
+	_assert(not d["catalog"].has("dym_003"), "Catalog non-positive entry dropped instead of becoming 1")
 	_assert(d["notes"].size() == 1 and d["notes"][0] == "n01", "Notes deduplicated & filtered")
 	_assert(d["perks"].size() == 1 and d["perks"][0] == "p_nail", "Perks deduplicated & filtered")
 	_assert(String(d["ending_seen"]) == "", "Invalid ending_seen cleared")
@@ -560,6 +563,113 @@ func _check_causal_notes_and_new_mechanics() -> void:
 	var hi_hot: float = float(_gs.active_buffs.get("hot", 0.0))
 	_assert(hi_hot > base_hot * 1.7, "High-Roller spin extends buff duration x1.75")
 
+func _check_pack1_integrity_and_fault_injection() -> void:
+	# P1: Malformed field types MUST be rejected cleanly!
+	_reset_fixture()
+	_gs.add_tugriki(500.0)
+	_gs.data["shift"] = 6
+	_gs.save_now()
+	for mal in ['{"shift":"не число"}', '{"tugriki":"abc"}', '{"catalog":"bad"}', '{"tree":[]}', '{"version":1,"shift":true}']:
+		_assert(not _gs.import_save(mal), "P1/S1 rejects malformed JSON: " + mal)
+		_assert(int(_gs.data["shift"]) == 6, "P1/S1 keeps shift=6 after malformed JSON: " + mal)
+
+	# P1: Strict normalization invariants (catalog 0/-5 dropped, legacy shred_queue migration, orphan tree strip, vault gate, shift_time clamp)
+	var inv_raw := JSON.stringify({
+		"version": 1,
+		"lifetime_tugriki": 3000000.0,
+		"tugriki": 100.0,
+		"selected_tier": 5,
+		"shred_queue": 7,
+		"shift_time": 999.0,
+		"vault_unlocked": true,
+		"catalog": {"dym_002": 0, "dym_003": -5, "dym_004": 3},
+		"tree": {"hub_147": 1, "d_key": 1},
+	})
+	var inv_clean: Dictionary = _sm.sanitize(JSON.parse_string(inv_raw))
+	_assert(not inv_clean["catalog"].has("dym_002") and not inv_clean["catalog"].has("dym_003") and int(inv_clean["catalog"].get("dym_004", 0)) == 3, "S7 catalog 0/-5 dropped and positive kept")
+	_assert(int(inv_clean["tree"].get("unlock_slot", 0)) == 1 and int(inv_clean["tree"].get("unlock_krsk", 0)) == 1, "B2 legacy lifetime thresholds auto-grant station keys")
+	_assert(int(inv_clean["tree"].get("d_key", 0)) == 0, "S7 orphan tree node without prerequisites stripped")
+	_assert(not bool(inv_clean["vault_unlocked"]) and not bool(inv_clean["vault_ready_for_protocol"]), "S7 vault_unlocked forced false below GOAL_CLEARANCE")
+	_assert(float(inv_clean["shift_time"]) < DataRegistry.SHIFT_DURATION, "S7 shift_time clamped below SHIFT_DURATION")
+	_assert(int(inv_clean["shred_queue"]) == 7 and int(inv_clean["shred_batches"].get("0", 0)) == 7, "G4 legacy shred_queue migrated into shred_batches")
+
+	# P0 #2: pending_perk_choices & consumables persist across reload for 0, 10, 11, 12 owned perks + one-shot pick_perk()
+	for owned_n in [0, 10, 11, 12]:
+		_reset_fixture()
+		_gs.in_game = true
+		var owned_arr: Array = []
+		for pi in range(owned_n):
+			owned_arr.append(String(DataRegistry.PERKS[pi]["id"]))
+		_gs.data["perks"] = owned_arr
+		_gs.active_audit = {"id": "smoke_leak", "name_ru": "t", "name_en": "t", "left": 0.0, "dur": 25.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 1}
+		_gs._finish_audit()
+		_assert(_gs.pending_perk_choices.size() == 3, "P0#2 owned=%d produces 3 choices" % owned_n)
+		var orig_ids: Array = []
+		var cons_count: int = 0
+		for ch in _gs.pending_perk_choices:
+			orig_ids.append(String(ch["id"]))
+			if bool(ch.get("consumable", false)):
+				cons_count += 1
+		var expected_cons: int = maxi(0, 3 - (12 - owned_n))
+		_assert(cons_count == expected_cons, "P0#2 owned=%d fills %d consumable slot(s)" % [owned_n, expected_cons])
+		var reloaded_d: Dictionary = _sm.load_save()
+		var re_ids: Array = []
+		for rch in reloaded_d["pending_perk_choices"]:
+			re_ids.append(String(rch["id"]))
+		_assert(re_ids == orig_ids, "P0#2 owned=%d exact choices survive disk reload" % owned_n)
+		var pick_id: String = String(orig_ids[orig_ids.size() - 1])
+		_assert(_gs.pick_perk(pick_id), "P0#2 owned=%d pick_perk(%s) succeeds once" % [owned_n, pick_id])
+		_assert(not _gs.pick_perk(pick_id), "P0#2 owned=%d pick_perk(%s) blocked on second call (one-shot)" % [owned_n, pick_id])
+		_assert(_gs.pending_perk_choices.is_empty(), "P0#2 owned=%d pending_perk_choices cleared after pick" % owned_n)
+
+	# P0 #3: Fault injection — corrupt primary + valid .bak MUST NOT lose .bak on failed import/wipe/prestige/buy/spin/ending!
+	_reset_fixture()
+	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE + 50000.0)
+	_gs.data["shift"] = 9
+	_gs.data["tokens_777"] = 4
+	_gs.data["vault_ready_for_protocol"] = true
+	_gs.data["vault_unlocked"] = true
+	_assert(_gs.save_now(), "P0#3 baseline Shift 9 written")
+	_gs.data["shift"] = 10
+	_assert(_gs.save_now(), "P0#3 rotated Shift 9 into .bak")
+	var pf := FileAccess.open(_sm.SAVE_PATH, FileAccess.WRITE)
+	pf.store_string("{CORRUPT PRIMARY")
+	pf.close()
+	var rec: Dictionary = _sm.load_save_detailed()
+	_assert(String(rec["status"]) == "recovered_backup" and int(rec["data"]["shift"]) == 9, "P0#3 recovered Shift 9 from .bak")
+	_gs.data = rec["data"]
+	_gs.load_status = "recovered_backup"
+	_gs.recalc_stats()
+	_gs._restore_volatile_from_data()
+	var fail_events := [0]
+	var fail_cb := func(ok: bool, _m: String):
+		if not ok:
+			fail_events[0] += 1
+	_gs.save_status_changed.connect(fail_cb)
+	var cash_saved: float = float(_gs.data["tugriki"])
+	var toks_saved: int = int(_gs.data["tokens_777"])
+	var cand_raw: String = JSON.stringify({"version": 1, "shift": 99, "tugriki": 123.0})
+	for stage in ["backup_write", "primary_write", "primary_rename"]:
+		_sm.test_fail_stage = stage
+		_assert(not _gs.import_save(cand_raw), "P0#3 import_save fails cleanly at " + stage)
+		_assert(not _gs.wipe_all(), "P0#3 wipe_all fails cleanly at " + stage)
+		_assert(not _gs.trigger_prestige(), "P0#3 trigger_prestige fails cleanly at " + stage)
+		_assert(not _gs.choose_ending("a"), "P0#3 choose_ending fails cleanly at " + stage)
+		_assert(not _gs.buy_node("d_rad1"), "P0#3 buy_node fails cleanly at " + stage)
+		var sp_res: Dictionary = _gs.commit_slot_spin(true, false)
+		_assert(not bool(sp_res["ok"]), "P0#3 commit_slot_spin fails cleanly at " + stage)
+		_assert(int(_gs.data["shift"]) == 9 and is_equal_approx(float(_gs.data["tugriki"]), cash_saved) and int(_gs.data["tokens_777"]) == toks_saved, "P0#3 live state untouched after fault at " + stage)
+	_sm.test_fail_stage = ""
+	_gs.save_status_changed.disconnect(fail_cb)
+	_assert(int(fail_events[0]) >= 6, "P0#3 save_status_changed emitted failures (%d)" % int(fail_events[0]))
+	var post_rec: Dictionary = _sm.load_save_detailed()
+	_assert(String(post_rec["status"]) == "recovered_backup" and int(post_rec["data"]["shift"]) == 9, "P0#3 .bak Shift 9 survived all fault injections intact!")
+
+	# P1: wipe_all() commits fresh save to disk (does NOT resurrect old .bak)
+	_assert(_gs.wipe_all(), "P1 wipe_all persists fresh save to disk")
+	var after_wipe: Dictionary = _sm.load_save_detailed()
+	_assert(String(after_wipe["status"]) == "ok" and int(after_wipe["data"]["shift"]) == 1, "P1 reload after wipe_all sees fresh Shift 1 (no .bak resurrection)")
+
 func _check_endings_and_prestige() -> void:
 	_reset_fixture()
 	_gs.add_tugriki(DataRegistry.GOAL_CLEARANCE)
@@ -756,18 +866,25 @@ func _simulate_progression() -> void:
 	_assert(int(_gs.last_ending_delta["obj"]) == 0 and int(_gs.last_ending_delta["note"]) == 0, "N8 Cycle 2 Ending B reports +0 obj/+0 note when already logged")
 	_assert(_gs.has_ending("a") and _gs.has_ending("b"), "Q5 full Cycle1(A)->Prestige->Cycle2(B) continuity verified")
 
-	# Late Bulk Belt Safety Check: never eats unseen items, clues, or bypasses Joint Protocol!
+	# Late Bulk Belt Safety Check: real P6 save WITH known clues & rare dup in catalog!
 	_reset_fixture()
-	_gs.data["selected_tier"] = 5
+	_gs.data["tree"]["tier_2"] = 1
+	_gs.data["tree"]["tier_3"] = 1
+	_gs.data["tree"]["tier_4"] = 1
+	_gs.data["tree"]["tier_5"] = 1
+	_gs.data["tree"]["tier_6"] = 1
 	_gs.data["tree"]["h_beetle"] = 4
 	_gs.data["tree"]["h_intern"] = 4
+	_gs.data["selected_tier"] = 5
 	_gs.recalc_stats()
-	_gs.data["catalog"] = {"dym_002": 1, "dym_022": 1}
-	for _i in range(20):
+	_gs.data["catalog"] = {"dym_002": 1, "dym_012": 1, "dym_023": 1, "dym_040": 1, "dym_022": 1}
+	var cash_b0: float = float(_gs.data["tugriki"])
+	for _i in range(25):
 		_gs._process_auto_dup()
 	var cat_after: Dictionary = _gs.data["catalog"]
-	_assert(cat_after.size() == 2, "G10 late belt never adds unseen items (kept 2/2)")
-	_assert(not cat_after.has("dym_012") and not cat_after.has("dym_023") and not cat_after.has("dym_040") and not cat_after.has("dym_001"), "G10 late belt never consumes featured clues or Crate #001")
+	_assert(cat_after.size() == 5 and float(_gs.data["tugriki"]) > cash_b0, "G10 late belt runs with cash gain & never adds unseen items (5/5)")
+	_assert(int(cat_after["dym_012"]) == 1 and int(cat_after["dym_023"]) == 1 and int(cat_after["dym_040"]) == 1 and not cat_after.has("dym_001"), "G10 late belt never touches known featured clues or Crate #001")
+	_assert(int(cat_after["dym_022"]) > 1 or int(cat_after["dym_002"]) > 1, "G10 late belt increments allowed routine duplicates")
 	_assert(not bool(_gs.data["vault_unlocked"]), "N1 late belt never bypasses Joint Protocol story gate")
 
 func _check_pack3_audio_and_narrative() -> void:

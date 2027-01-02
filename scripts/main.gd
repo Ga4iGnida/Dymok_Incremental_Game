@@ -102,7 +102,12 @@ func _ready() -> void:
 
 	_hud = GameHUD.new()
 	_hud.visible = false
-	_hud.tab_selected.connect(_switch_tab)
+	_hud.tab_selected.connect(func(tid: String):
+		if _pause_layer.visible or _perk_draft.visible or _ending.visible or _recovery_layer.visible:
+			_hud.set_active_tab(_cur_tab)
+			return
+		_switch_tab(tid)
+	)
 	add_child(_hud)
 
 	_toast_panel = PanelContainer.new()
@@ -149,17 +154,24 @@ func _ready() -> void:
 
 	_perk_draft = PerkDraftView.new()
 	_perk_draft.visible = false
-	_perk_draft.picked.connect(func(): GameState.set_modal_pause(false))
+	_perk_draft.picked.connect(func():
+		_recompute_pause_reasons()
+		if _desk.is_result_open():
+			_desk._result_next_btn.grab_focus()
+	)
 	add_child(_perk_draft)
 	_fit_full(_perk_draft)
 
 	_ending = EndingView.new()
 	_ending.visible = false
-	_ending.closed.connect(func(): GameState.set_modal_pause(false))
+	_ending.closed.connect(func():
+		_recompute_pause_reasons()
+		AudioSynth.set_scene_audio("climax" if bool(GameState.data.get("vault_unlocked", false)) else _cur_tab)
+	)
 	_ending.prestiged.connect(func():
-		GameState.set_modal_pause(false)
+		_recompute_pause_reasons()
 		_switch_tab("desk")
-		_desk.mask.spawn_parcel(0)
+		_desk.ensure_parcel_ready()
 	)
 	add_child(_ending)
 	_fit_full(_ending)
@@ -181,15 +193,26 @@ func _ready() -> void:
 
 	GameState.toast_posted.connect(_show_toast)
 	GameState.screen_fx.connect(_trigger_fx)
-	GameState.audit_finished.connect(func(_ok, choices):
-		GameState.set_modal_pause(true)
-		_perk_draft.show_choices(choices)
+	GameState.save_status_changed.connect(func(ok: bool, _msg: String):
+		if not ok:
+			_show_toast(Loc.t("save_warn_banner"), Palette.RED_LT)
+	)
+	GameState.audit_finished.connect(func(survived: bool, choices: Array):
+		if survived:
+			_perk_draft.show_choices(choices)
+		else:
+			_perk_draft.show_failure_receipt(GameState.last_audit_result)
+		_recompute_pause_reasons()
 	)
 	GameState.pause_changed.connect(func(_is_p: bool):
 		_pause_layer.visible = GameState.paused and GameState.in_game and not _settings.visible
 		if _pause_layer.visible:
 			_refresh_pause_overlay()
 			_pause_resume.grab_focus()
+		elif _perk_draft.visible:
+			pass
+		elif _desk != null and _desk.is_result_open():
+			_desk._result_next_btn.grab_focus()
 	)
 	GameState.run_replaced.connect(func():
 		_pause_layer.visible = false
@@ -197,6 +220,9 @@ func _ready() -> void:
 		_ending.visible = false
 		_return_to_pause = false
 		_refresh_title()
+		_recompute_pause_reasons()
+		if GameState.in_game and not _title_layer.visible and not _settings.visible:
+			_sync_pending_perk_modal()
 	)
 	GameState.lang_changed.connect(func():
 		_refresh_title()
@@ -490,11 +516,14 @@ func _build_recovery_overlay() -> void:
 			_rec_fresh_armed = true
 			_rec_fresh_btn.text = Loc.t("rec_fresh_confirm")
 		else:
-			_rec_fresh_armed = false
-			GameState.wipe_all()
-			_recovery_layer.visible = false
-			_refresh_title()
-			_title_btn.grab_focus()
+			if GameState.wipe_all():
+				_rec_fresh_armed = false
+				_recovery_layer.visible = false
+				_recompute_pause_reasons()
+				_refresh_title()
+				_title_btn.grab_focus()
+			else:
+				_show_toast(Loc.t("set_save_failed"), Palette.RED_LT)
 	)
 	row.add_child(_rec_fresh_btn)
 
@@ -515,6 +544,34 @@ func _show_recovery(_info: Dictionary) -> void:
 	_rec_raw_box.visible = false
 	_recovery_layer.visible = true
 	_refresh_recovery_overlay()
+	_recompute_pause_reasons()
+	if _rec_btn_bak != null:
+		_rec_btn_bak.grab_focus()
+
+func _recompute_pause_reasons() -> void:
+	if _desk != null and _desk.is_result_open() and GameState.in_game:
+		GameState.push_pause_reason("reading")
+	else:
+		GameState.pop_pause_reason("reading")
+	var modal_up: bool = (_perk_draft != null and _perk_draft.visible) \
+		or (_ending != null and _ending.visible) \
+		or (_recovery_layer != null and _recovery_layer.visible) \
+		or (_settings != null and _settings.visible and _settings.is_confirm_open())
+	if modal_up:
+		GameState.push_pause_reason("modal")
+	else:
+		GameState.pop_pause_reason("modal")
+	if _settings_from_title or (GameState.in_game and not GameState.is_station_live(_cur_tab)):
+		GameState.push_pause_reason("menu_tab")
+	else:
+		GameState.pop_pause_reason("menu_tab")
+
+func _sync_pending_perk_modal() -> void:
+	if not GameState.in_game or _title_layer.visible or _recovery_layer.visible or _settings.visible or _ending.visible:
+		return
+	if not GameState.pending_perk_choices.is_empty() and not _perk_draft.visible:
+		_perk_draft.show_choices(GameState.pending_perk_choices)
+		_recompute_pause_reasons()
 
 func _show_story_beat(beat: Dictionary) -> void:
 	_active_beat = beat
@@ -555,6 +612,8 @@ func _handle_settings_back() -> void:
 		_pause_resume.grab_focus()
 	else:
 		_switch_tab("desk")
+		_sync_pending_perk_modal()
+	_recompute_pause_reasons()
 
 func _start_game() -> void:
 	AudioSynth.play("stamp", 1.0, -3.0)
@@ -562,7 +621,10 @@ func _start_game() -> void:
 	_stage.visible = true
 	_hud.visible = true
 	GameState.in_game = true
+	_desk.ensure_parcel_ready()
 	_switch_tab("desk")
+	_sync_pending_perk_modal()
+	_recompute_pause_reasons()
 	_trigger_fx(3.0, Palette.GOLD)
 
 func _open_tree_node(node_id: String) -> void:
@@ -674,7 +736,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not GameState.in_game:
 		return
+	# Manual pause overlay strictly owns input (blocks 1-6, Space, R, F, X!)
+	if _pause_layer.visible:
+		if k == KEY_P or k == KEY_ESCAPE:
+			_return_to_pause = false
+			GameState.set_paused(false)
+		return
 	if _perk_draft.visible:
+		if _perk_draft.is_dismissible() and (k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE or k == KEY_ESCAPE):
+			_perk_draft.dismiss()
+		elif k == KEY_1 or k == KEY_2 or k == KEY_3:
+			_perk_draft.pick_by_index(k - KEY_1)
 		return
 	if _ending.visible:
 		if _ending._epi_box.visible:
@@ -684,12 +756,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_ending.skip_epilogue()
 		elif k == KEY_ESCAPE and _ending.can_close_post():
 			_ending.visible = false
-			GameState.set_modal_pause(false)
+			_recompute_pause_reasons()
 		return
-	# First-discovery Result Card absorbs Enter/Space cleanly (U4)
+	# First-discovery Result Card absorbs Enter/Space & allows P/Esc pause cleanly (U1/U4)
 	if _cur_tab == "desk" and _desk.is_result_open():
 		if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
 			_desk.dismiss_result_if_open()
+		elif k == KEY_P or k == KEY_ESCAPE:
+			GameState.set_paused(true)
 		return
 	# Station-local keyboard shortcuts (U2, G1, G11)
 	if not GameState.is_paused():

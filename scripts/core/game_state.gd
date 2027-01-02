@@ -31,6 +31,8 @@ var shred_jam_clicks: int = 0
 var shred_progress: float = 0.0
 var pending_gold_receipts: int = 0
 var pending_perk_choices: Array = []
+var last_audit_result: Dictionary = {}
+var parcel_sync_hook: Callable = Callable()
 var unread_notes: int = 0
 var in_game: bool = false
 var paused: bool = false
@@ -101,6 +103,8 @@ func _restore_volatile_from_data() -> void:
 	unread_notes = get_unread_notes_count()
 
 func _sync_volatile_to_data() -> void:
+	if parcel_sync_hook.is_valid():
+		parcel_sync_hook.call()
 	data["shred_jam_clicks"] = clampi(shred_jam_clicks, 0, 3)
 	data["shred_progress"] = clampf(shred_progress, 0.0, 1.0)
 	data["pending_gold_receipts"] = clampi(pending_gold_receipts, 0, 20)
@@ -451,9 +455,46 @@ func _complete_shift() -> void:
 	save_now()
 	state_changed.emit()
 
+func _snapshot_live() -> Dictionary:
+	_sync_volatile_to_data()
+	return {
+		"data": data.duplicate(true),
+		"active_buffs": active_buffs.duplicate(true),
+		"active_audit": active_audit.duplicate(true),
+		"pending_perk_choices": pending_perk_choices.duplicate(true),
+		"current_parcel": current_parcel.duplicate(true),
+		"shred_jam_clicks": shred_jam_clicks,
+		"shred_progress": shred_progress,
+		"pending_gold_receipts": pending_gold_receipts,
+		"combo": combo,
+		"combo_timer": combo_timer,
+		"last_ending_delta": last_ending_delta.duplicate(true),
+		"spin_receipt_seq": _spin_receipt_seq,
+	}
+
+func _restore_snapshot(snap: Dictionary) -> void:
+	data = (snap["data"] as Dictionary).duplicate(true)
+	active_buffs = (snap["active_buffs"] as Dictionary).duplicate(true)
+	active_audit = (snap["active_audit"] as Dictionary).duplicate(true)
+	pending_perk_choices = (snap["pending_perk_choices"] as Array).duplicate(true)
+	current_parcel = (snap["current_parcel"] as Dictionary).duplicate(true)
+	shred_jam_clicks = int(snap["shred_jam_clicks"])
+	shred_progress = float(snap["shred_progress"])
+	pending_gold_receipts = int(snap["pending_gold_receipts"])
+	combo = float(snap["combo"])
+	combo_timer = float(snap["combo_timer"])
+	last_ending_delta = (snap["last_ending_delta"] as Dictionary).duplicate(true)
+	_spin_receipt_seq = int(snap["spin_receipt_seq"])
+	unread_notes = get_unread_notes_count()
+	recalc_stats()
+
 func _finish_audit() -> void:
 	var prev_id: String = String(active_audit.get("id", ""))
+	var prev_ru: String = String(active_audit.get("name_ru", prev_id))
+	var prev_en: String = String(active_audit.get("name_en", prev_id))
 	var fines_hit: int = int(active_audit.get("fines", 0))
+	var fine_total: float = float(active_audit.get("fine_total", 0.0))
+	var ok_actions: int = int(active_audit.get("ok_actions", 0))
 	var survived: bool = (fines_hit == 0)
 	active_audit = {}
 	# G11: leftover un-stamped KKT receipts revert cleanly to normal scrap without double-pay or surprise fines
@@ -461,7 +502,17 @@ func _finish_audit() -> void:
 		_enqueue_scrap(int(data.get("selected_tier", 0)), pending_gold_receipts)
 		pending_gold_receipts = 0
 	if not survived:
-		# Honest failure outcome: NO fake congratulations for taking fines (G11)!
+		# P0 #1: Record explicit failure receipt with exact fine sum — NEVER emit empty perk draft!
+		pending_perk_choices = []
+		last_audit_result = {
+			"id": prev_id,
+			"name_ru": prev_ru,
+			"name_en": prev_en,
+			"survived": false,
+			"fines": fines_hit,
+			"fine_total": fine_total,
+			"ok_actions": ok_actions,
+		}
 		toast_posted.emit(Loc.tf("audit_failed", [fines_hit]), Palette.RED_LT)
 		save_now()
 		audit_finished.emit(false, [])
@@ -472,45 +523,73 @@ func _finish_audit() -> void:
 	for p in DataRegistry.PERKS:
 		if not owned.has(p["id"]):
 			pool.append(p)
-	pool.shuffle()
+	# Deterministic Fisher-Yates shuffle using GameState._rng (not global shuffle!)
+	for i in range(pool.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
 	var choices: Array = pool.slice(0, mini(3, pool.size()))
-	# Always fill remaining slots with genuinely useful immediate shift rewards (G11)!
-	var consumables: Array = [
-		{"id": "c_tokens", "name_ru": Loc.STRINGS["perk_tok_name"]["ru"], "name_en": Loc.STRINGS["perk_tok_name"]["en"], "desc_ru": Loc.STRINGS["perk_tok_desc"]["ru"], "desc_en": Loc.STRINGS["perk_tok_desc"]["en"], "consumable": true},
-		{"id": "c_ash", "name_ru": Loc.STRINGS["perk_ash_name"]["ru"], "name_en": Loc.STRINGS["perk_ash_name"]["en"], "desc_ru": Loc.STRINGS["perk_ash_desc"]["ru"], "desc_en": Loc.STRINGS["perk_ash_desc"]["en"], "consumable": true},
-		{"id": "c_surge", "name_ru": Loc.STRINGS["perk_surge_name"]["ru"], "name_en": Loc.STRINGS["perk_surge_name"]["en"], "desc_ru": Loc.STRINGS["perk_surge_desc"]["ru"], "desc_en": Loc.STRINGS["perk_surge_desc"]["en"], "consumable": true},
-	]
-	for c in consumables:
+	# Always fill remaining slots with canonical consumable defs so reload/import preserves them!
+	for cid in DataRegistry.CONSUMABLE_PERK_IDS:
 		if choices.size() >= 3:
 			break
-		choices.append(c)
+		choices.append(DataRegistry.get_consumable_perk_def(cid))
 	pending_perk_choices = choices
+	last_audit_result = {
+		"id": prev_id,
+		"name_ru": prev_ru,
+		"name_en": prev_en,
+		"survived": true,
+		"fines": 0,
+		"fine_total": 0.0,
+		"ok_actions": ok_actions,
+	}
 	save_now()
 	AudioSynth.play("open_thaumiel", 1.0, -3.0)
-	audit_finished.emit(true, choices)
+	audit_finished.emit(true, choices.duplicate(true))
 	state_changed.emit()
 
-func pick_perk(perk_id: String) -> void:
+func pick_perk(perk_id: String) -> bool:
+	# P0 #2: Strictly one-shot — only accept an id present in pending_perk_choices!
+	var found: bool = false
+	for ch in pending_perk_choices:
+		if typeof(ch) == TYPE_DICTIONARY and String(ch.get("id", "")) == perk_id:
+			found = true
+			break
+		elif typeof(ch) == TYPE_STRING and String(ch) == perk_id:
+			found = true
+			break
+	if not found:
+		return false
+	var snap: Dictionary = _snapshot_live()
 	if perk_id == "c_tokens":
 		data["tokens_777"] = int(data.get("tokens_777", 0)) + 2
-		toast_posted.emit("+2 777!", Palette.GOLD)
 	elif perk_id == "c_ash":
 		var burst: float = round((120.0 + float(int(data.get("selected_tier", 0))) * 180.0) * float(stats.get("ash_mult", 1.0)))
 		add_ash(burst)
-		toast_posted.emit("+%s♦!" % Palette.fmt_num(burst), Palette.TOXIC)
 	elif perk_id == "c_surge":
 		active_buffs["surge"] = maxf(float(active_buffs.get("surge", 0.0)), 35.0)
 		active_buffs["hot"] = maxf(float(active_buffs.get("hot", 0.0)), 35.0)
-		toast_posted.emit("OVERDRIVE 35s!", Palette.CYAN)
 	else:
 		var owned: Array = data["perks"]
 		if not owned.has(perk_id):
 			owned.append(perk_id)
 	pending_perk_choices = []
-	AudioSynth.play("buy", 1.15, -3.0)
 	recalc_stats()
-	save_now()
+	if not save_now():
+		_restore_snapshot(snap)
+		return false
+	if perk_id == "c_tokens":
+		toast_posted.emit("+2 777!", Palette.GOLD)
+	elif perk_id == "c_ash":
+		var burst_msg: float = round((120.0 + float(int(data.get("selected_tier", 0))) * 180.0) * float(stats.get("ash_mult", 1.0)))
+		toast_posted.emit("+%s♦!" % Palette.fmt_num(burst_msg), Palette.TOXIC)
+	elif perk_id == "c_surge":
+		toast_posted.emit("OVERDRIVE 35s!", Palette.CYAN)
+	AudioSynth.play("buy", 1.15, -3.0)
 	state_changed.emit()
+	return true
 
 func _get_krsk_auto_threshold() -> float:
 	var lv: int = int(data["tree"].get("k_auto_v", 0))
@@ -922,6 +1001,7 @@ func apply_fine(pct: float) -> void:
 	data["tugriki"] = maxf(0.0, float(data["tugriki"]) - loss)
 	if not active_audit.is_empty():
 		active_audit["fines"] = int(active_audit.get("fines", 0)) + 1
+		active_audit["fine_total"] = float(active_audit.get("fine_total", 0.0)) + loss
 	combo = 1.0
 	combo_timer = 0.0
 	AudioSynth.play("error", 0.9, -4.0)
@@ -970,6 +1050,7 @@ func buy_node(id: String) -> bool:
 	if not can_buy_node(id):
 		AudioSynth.play("error", 1.1, -8.0)
 		return false
+	var snap: Dictionary = _snapshot_live()
 	var def: Dictionary = DataRegistry.get_node_def(id)
 	var tree: Dictionary = data["tree"]
 	var lv: int = int(tree.get(id, 0))
@@ -987,7 +1068,12 @@ func buy_node(id: String) -> bool:
 		data["selected_tier"] = maxi(int(data["selected_tier"]), 4)
 	elif id == "tier_6":
 		data["selected_tier"] = maxi(int(data["selected_tier"]), 5)
-	elif id == "unlock_slot":
+	recalc_stats()
+	if not save_now():
+		_restore_snapshot(snap)
+		AudioSynth.play("error", 1.0, -8.0)
+		return false
+	if id == "unlock_slot":
 		toast_posted.emit(Loc.t("toast_slot_unlocked"), Palette.GOLD)
 		_grant_story_note("n09")
 	elif id == "unlock_krsk":
@@ -995,9 +1081,7 @@ func buy_node(id: String) -> bool:
 		_grant_story_note("n13")
 	elif id == "h_beetle":
 		_grant_story_note("n07")
-	recalc_stats()
 	AudioSynth.play("buy", 1.0 + lv * 0.08, -4.0)
-	save_now()
 	state_changed.emit()
 	return true
 
@@ -1034,12 +1118,14 @@ func _roll_object_for_tier(tier: int) -> Dictionary:
 		pool = [DataRegistry.OBJECTS[0]]
 	return pool[_rng.randi_range(0, pool.size() - 1)]
 
-func ensure_current_parcel(tier: int) -> Dictionary:
+func ensure_current_parcel(tier: int, allow_existing_other_tier: bool = false) -> Dictionary:
 	var clamped_t: int = clampi(tier, 0, DataRegistry.PARCELS.size() - 1)
-	if not current_parcel.is_empty() and int(current_parcel.get("tier", -1)) == clamped_t:
-		var existing_def: Dictionary = DataRegistry.get_object_def(String(current_parcel.get("obj_id", "")))
-		if not existing_def.is_empty():
-			return current_parcel
+	if not current_parcel.is_empty():
+		var cur_t: int = int(current_parcel.get("tier", -1))
+		if allow_existing_other_tier or cur_t == clamped_t:
+			var existing_def: Dictionary = DataRegistry.get_object_def(String(current_parcel.get("obj_id", "")))
+			if not existing_def.is_empty():
+				return current_parcel
 	var pdef: Dictionary = DataRegistry.get_parcel(clamped_t)
 	var obj: Dictionary = _roll_object_for_tier(clamped_t)
 	var is_gold: bool = clamped_t >= 1 and _rng.randf() < 0.16
@@ -1058,6 +1144,7 @@ func ensure_current_parcel(tier: int) -> Dictionary:
 	# Seal location tailored to material geometry (G1)
 	var sx: int = 40
 	var sy: int = 23 if clamped_t == 0 else 26
+	var s_max: int = maxi(1, int(pdef["hp"]) * 2 if clamped_t == 2 else int(pdef["hp"]))
 	current_parcel = {
 		"tier": clamped_t,
 		"obj_id": String(obj["id"]),
@@ -1067,6 +1154,14 @@ func ensure_current_parcel(tier: int) -> Dictionary:
 		"is_match3_win": m3_win,
 		"seal_x": sx,
 		"seal_y": sy,
+		"seal_hp": s_max,
+		"seal_max_hp": s_max,
+		"seal_broken": false,
+		"latch_left_open": false,
+		"latch_right_open": false,
+		"scratcher_choice_emitted": false,
+		"scratcher_risk_chosen": false,
+		"hp_rle": "",
 	}
 	data["current_parcel"] = current_parcel.duplicate(true)
 	return current_parcel
@@ -1342,12 +1437,15 @@ func commit_slot_spin(use_token: bool, high_roller: bool = false) -> Dictionary:
 		if int(data["tokens_777"]) < tok_cost:
 			AudioSynth.play("error", 1.0, -7.0)
 			return {"ok": false, "reason": "no_tokens"}
-		data["tokens_777"] = int(data["tokens_777"]) - tok_cost
-		paid_label = "%d TOK" % tok_cost
 	else:
 		if float(data["tugriki"]) < locked_bet:
 			AudioSynth.play("error", 1.0, -7.0)
 			return {"ok": false, "reason": "no_cash"}
+	var snap: Dictionary = _snapshot_live()
+	if use_token:
+		data["tokens_777"] = int(data["tokens_777"]) - tok_cost
+		paid_label = "%d TOK" % tok_cost
+	else:
 		data["tugriki"] = float(data["tugriki"]) - locked_bet
 		paid_label = "%s₮" % Palette.fmt_num(locked_bet)
 	var reels: Array = [_roll_slot_weighted(), _roll_slot_weighted(), _roll_slot_weighted()]
@@ -1355,7 +1453,10 @@ func commit_slot_spin(use_token: bool, high_roller: bool = false) -> Dictionary:
 		reels[2] = reels[0]
 	_spin_receipt_seq += 1
 	var res: Dictionary = resolve_slot_spin(reels, locked_bet, high_roller, paid_label)
-	save_now()
+	if not save_now():
+		_restore_snapshot(snap)
+		AudioSynth.play("error", 1.0, -7.0)
+		return {"ok": false, "reason": "save_failed"}
 	return {
 		"ok": true,
 		"reels": reels,
@@ -1504,6 +1605,7 @@ func krsk_upgrade_cost(kind: String) -> float:
 
 func krsk_buy(kind: String) -> bool:
 	var cost: float = krsk_upgrade_cost(kind)
+	var snap: Dictionary = _snapshot_live()
 	if kind == "comp" and float(data["tugriki"]) >= cost:
 		data["tugriki"] = float(data["tugriki"]) - cost
 		data["krsk_comp_lv"] = int(data["krsk_comp_lv"]) + 1
@@ -1516,19 +1618,23 @@ func krsk_buy(kind: String) -> bool:
 	else:
 		AudioSynth.play("error", 1.0, -8.0)
 		return false
+	if not save_now():
+		_restore_snapshot(snap)
+		AudioSynth.play("error", 1.0, -8.0)
+		return false
 	AudioSynth.play("buy", 1.05, -4.0)
-	save_now()
 	state_changed.emit()
 	return true
 
-func choose_ending(ending_id: String) -> void:
+func choose_ending(ending_id: String) -> bool:
 	# N1: Endings are mutually exclusive within a single shift cycle!
 	var chosen: String = String(data.get("cycle_ending_chosen", ""))
 	if chosen == ending_id:
-		return # Idempotent: never re-grant rewards or duplicate ending triggers
+		return true # Idempotent: never re-grant rewards or duplicate ending triggers
 	if chosen != "" and chosen != ending_id:
 		toast_posted.emit(Loc.t("end_cycle_locked"), Palette.GOLD)
-		return
+		return false
+	var snap: Dictionary = _snapshot_live()
 	data["cycle_ending_chosen"] = ending_id
 	data["ending_seen"] = ending_id
 	var unlocked: Array = data["endings_unlocked"]
@@ -1544,29 +1650,41 @@ func choose_ending(ending_id: String) -> void:
 		d_note = 1
 	last_ending_delta = {"obj": d_obj, "note": d_note}
 	recalc_stats()
+	if not save_now():
+		_restore_snapshot(snap)
+		AudioSynth.play("error", 1.0, -6.0)
+		return false
 	AudioSynth.play("ending_a" if ending_id == "a" else "ending_b", 1.0, -2.0)
-	save_now()
 	ending_triggered.emit(ending_id)
 	state_changed.emit()
+	return true
 
-func trigger_prestige() -> void:
-	SaveManager.backup_current_save()
+func trigger_prestige() -> bool:
+	var prev_snap: Dictionary = _snapshot_live()
 	var keep_cat: Dictionary = (data["catalog"] as Dictionary).duplicate(true)
 	var keep_notes: Array = (data["notes"] as Array).duplicate(true)
 	var keep_read: Array = (data.get("read_notes", []) as Array).duplicate(true)
 	var keep_endings: Array = (data.get("endings_unlocked", []) as Array).duplicate(true)
 	var keep_time: float = float(data["total_playtime"])
 	var next_p: int = int(data["prestige"]) + 1
-	data = SaveManager.default_data()
-	data["catalog"] = keep_cat
-	data["notes"] = keep_notes
-	data["read_notes"] = keep_read
-	data["endings_unlocked"] = keep_endings
-	data["total_playtime"] = keep_time
-	data["cycle_playtime"] = 0.0
-	data["cycle_ending_chosen"] = ""
-	data["prestige"] = next_p
-	data["tokens_777"] = 4 if keep_endings.has("b") else 2
+	var next_data: Dictionary = SaveManager.default_data()
+	next_data["catalog"] = keep_cat
+	next_data["notes"] = keep_notes
+	next_data["read_notes"] = keep_read
+	next_data["endings_unlocked"] = keep_endings
+	next_data["total_playtime"] = keep_time
+	next_data["cycle_playtime"] = 0.0
+	next_data["cycle_ending_chosen"] = ""
+	next_data["prestige"] = next_p
+	next_data["tokens_777"] = 4 if keep_endings.has("b") else 2
+	next_data["lang"] = String(settings.get("lang", "ru"))
+	next_data["muted"] = bool(settings.get("muted", false))
+	next_data["sfx_volume"] = float(settings.get("sfx_volume", 0.75))
+	if not SaveManager.write_save(next_data, true, prev_snap["data"]):
+		last_save_ok = false
+		save_status_changed.emit(false, Loc.t("set_save_failed"))
+		return false
+	data = next_data
 	active_buffs.clear()
 	active_audit.clear()
 	pending_perk_choices.clear()
@@ -1579,13 +1697,14 @@ func trigger_prestige() -> void:
 	combo_timer = 0.0
 	combo_paused = false
 	save_locked = false
+	last_save_ok = true
 	clear_pause_reasons()
 	recalc_stats()
-	save_now()
 	AudioSynth.play("slot_jackpot", 1.0, -3.0)
 	toast_posted.emit(Loc.tf("cycle2_greeting", [next_p + 1]), Palette.CYAN)
 	run_replaced.emit()
 	state_changed.emit()
+	return true
 
 func toggle_lang() -> void:
 	var nl: String = "en" if Loc.lang == "ru" else "ru"
@@ -1656,8 +1775,14 @@ func import_save(raw: String) -> bool:
 	if not bool(parsed["ok"]):
 		return false
 	var candidate: Dictionary = parsed["data"]
-	SaveManager.backup_current_save()
-	if not SaveManager.write_save(candidate):
+	var prev_snap: Dictionary = _snapshot_live()
+	var valid_prev: Dictionary = (prev_snap["data"] as Dictionary) if load_status != "needs_recovery" else {}
+	if not valid_prev.is_empty():
+		if not SaveManager.backup_current_save(valid_prev) and not SaveManager.has_valid_backup():
+			last_save_ok = false
+			save_status_changed.emit(false, Loc.t("set_save_failed"))
+			return false
+	if not SaveManager.write_save(candidate, not valid_prev.is_empty(), valid_prev):
 		last_save_ok = false
 		save_status_changed.emit(false, Loc.t("set_save_failed"))
 		return false
@@ -1679,8 +1804,8 @@ func import_save(raw: String) -> bool:
 	if candidate.has("sfx_volume"):
 		settings["sfx_volume"] = float(candidate["sfx_volume"])
 		AudioSynth.sfx_volume = float(settings["sfx_volume"])
+	AudioSynth.apply_volumes()
 	SaveManager.write_settings(settings)
-	clear_pause_reasons()
 	recalc_stats()
 	run_replaced.emit()
 	lang_changed.emit()
@@ -1688,18 +1813,26 @@ func import_save(raw: String) -> bool:
 	state_changed.emit()
 	return true
 
-func wipe_all() -> void:
-	SaveManager.backup_current_save()
-	SaveManager.wipe_save()
-	data = SaveManager.default_data()
-	data["lang"] = String(settings.get("lang", "ru"))
-	data["muted"] = bool(settings.get("muted", false))
-	data["sfx_volume"] = float(settings.get("sfx_volume", 0.75))
+func wipe_all(persist_fresh: bool = true) -> bool:
+	var fresh: Dictionary = SaveManager.default_data()
+	fresh["lang"] = String(settings.get("lang", "ru"))
+	fresh["muted"] = bool(settings.get("muted", false))
+	fresh["sfx_volume"] = float(settings.get("sfx_volume", 0.75))
+	if persist_fresh:
+		var prev_snap: Dictionary = _snapshot_live()
+		var valid_prev: Dictionary = (prev_snap["data"] as Dictionary) if load_status != "needs_recovery" else {}
+		if not SaveManager.write_save(fresh, not valid_prev.is_empty(), valid_prev):
+			last_save_ok = false
+			save_status_changed.emit(false, Loc.t("set_save_failed"))
+			return false
+	data = fresh
 	Loc.set_lang(String(settings.get("lang", "ru")))
 	AudioSynth.muted = bool(settings.get("muted", false))
 	AudioSynth.sfx_volume = float(settings.get("sfx_volume", 0.75))
+	AudioSynth.apply_volumes()
 	save_locked = false
 	load_status = "new"
+	last_save_ok = true
 	clear_pause_reasons()
 	active_buffs.clear()
 	active_audit.clear()
@@ -1715,3 +1848,4 @@ func wipe_all() -> void:
 	recalc_stats()
 	run_replaced.emit()
 	state_changed.emit()
+	return true

@@ -6,6 +6,11 @@ signal picked
 var _header: Label
 var _sub: Label
 var _cards_row: HBoxContainer
+var _mode: String = "none" # "none" | "choice" | "receipt" | "fallback"
+var _last_choices: Array = []
+var _last_fail_info: Dictionary = {}
+var _action_btns: Array[Button] = []
+var _dismiss_btn: Button
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -36,11 +41,106 @@ func _ready() -> void:
 	_cards_row.add_theme_constant_override("separation", 28)
 	add_child(_cards_row)
 
-func show_choices(choices: Array) -> void:
-	_header.text = Loc.t("audit_survived")
-	_sub.text = Loc.tf("perk_owned_count", [GameState.data.get("perks", []).size(), DataRegistry.PERKS.size()])
+	GameState.lang_changed.connect(_on_lang_changed)
+
+func _clear_cards() -> void:
+	_action_btns.clear()
+	_dismiss_btn = null
 	for ch in _cards_row.get_children():
+		_cards_row.remove_child(ch)
 		ch.queue_free()
+
+func is_dismissible() -> bool:
+	return _mode in ["receipt", "fallback"]
+
+func dismiss() -> void:
+	if not is_dismissible():
+		return
+	visible = false
+	_mode = "none"
+	_clear_cards()
+	picked.emit()
+
+func pick_by_index(idx: int) -> bool:
+	if _mode != "choice" or idx < 0 or idx >= _action_btns.size():
+		return false
+	var btn: Button = _action_btns[idx]
+	if btn != null and is_instance_valid(btn):
+		btn.pressed.emit()
+		return true
+	return false
+
+func _on_lang_changed() -> void:
+	if not visible:
+		return
+	if _mode == "choice":
+		show_choices(_last_choices)
+	elif _mode == "receipt":
+		show_failure_receipt(_last_fail_info)
+	elif _mode == "fallback":
+		show_choices([])
+
+func show_failure_receipt(info: Dictionary) -> void:
+	_last_fail_info = info.duplicate(true)
+	_mode = "receipt"
+	_clear_cards()
+	_header.text = Loc.t("audit_fail_title")
+	_header.add_theme_color_override("font_color", Palette.RED_LT)
+	_sub.text = ""
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(540, 250)
+	card.add_theme_stylebox_override("panel", Palette.make_panel(Palette.CONCRETE_DK, Palette.RED_LT, 20, 6))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 18)
+	card.add_child(v)
+
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Palette.style_label(body, Palette.PAPER_LT, 16)
+	var name_txt: String = Loc.pick(String(info.get("name_ru", "")), String(info.get("name_en", "")))
+	var fines_n: int = maxi(1, int(info.get("fines", 1)))
+	var fine_sum: String = Palette.fmt_num(float(info.get("fine_total", 0.0)))
+	body.text = Loc.tf("audit_fail_body", [name_txt, fines_n, fine_sum])
+	v.add_child(body)
+
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(320, 46)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.text = Loc.t("audit_fail_continue")
+	Palette.style_button(btn, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 13, true)
+	btn.pressed.connect(dismiss)
+	v.add_child(btn)
+	_dismiss_btn = btn
+	_cards_row.add_child(card)
+	visible = true
+	btn.grab_focus()
+
+func show_choices(choices: Array) -> void:
+	_last_choices = choices.duplicate(true)
+	_clear_cards()
+	if choices.is_empty():
+		_mode = "fallback"
+		_header.text = Loc.t("audit_survived")
+		_header.add_theme_color_override("font_color", Palette.GOLD)
+		_sub.text = ""
+		var fb := Button.new()
+		fb.custom_minimum_size = Vector2(320, 48)
+		fb.text = Loc.t("perk_empty_continue")
+		Palette.style_button(fb, Palette.MAT, Palette.GOLD, Palette.WHITE, 14, true)
+		fb.pressed.connect(dismiss)
+		_dismiss_btn = fb
+		_cards_row.add_child(fb)
+		visible = true
+		fb.grab_focus()
+		return
+
+	_mode = "choice"
+	_header.text = Loc.t("audit_survived")
+	_header.add_theme_color_override("font_color", Palette.GOLD)
+	_sub.text = Loc.tf("perk_owned_count", [GameState.data.get("perks", []).size(), DataRegistry.PERKS.size()])
 	for p in choices:
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(290, 300)
@@ -53,7 +153,7 @@ func show_choices(choices: Array) -> void:
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		Palette.style_label(t, Palette.TOXIC, 18, true)
-		t.text = Loc.pick(p["name_ru"], p["name_en"])
+		t.text = Loc.pick(String(p.get("name_ru", "")), String(p.get("name_en", "")))
 		v.add_child(t)
 
 		var d := Label.new()
@@ -61,19 +161,29 @@ func show_choices(choices: Array) -> void:
 		d.custom_minimum_size = Vector2(250, 130)
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		Palette.style_label(d, Palette.PAPER_LT, 16)
-		d.text = Loc.pick(p["desc_ru"], p["desc_en"])
+		d.text = Loc.pick(String(p.get("desc_ru", "")), String(p.get("desc_en", "")))
 		v.add_child(d)
 
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(0, 44)
 		btn.text = Loc.t("perk_pick")
 		Palette.style_button(btn, Palette.TOXIC_DK, Palette.WHITE, Palette.WHITE, 14, true)
-		var pid := String(p["id"])
+		var pid: String = String(p.get("id", ""))
 		btn.pressed.connect(func():
-			GameState.pick_perk(pid)
-			visible = false
-			picked.emit()
+			if GameState.pick_perk(pid):
+				visible = false
+				_mode = "none"
+				_clear_cards()
+				picked.emit()
 		)
 		v.add_child(btn)
+		_action_btns.append(btn)
 		_cards_row.add_child(card)
+	for i in range(_action_btns.size()):
+		if i > 0:
+			_action_btns[i].focus_neighbor_left = _action_btns[i - 1].get_path()
+		if i + 1 < _action_btns.size():
+			_action_btns[i].focus_neighbor_right = _action_btns[i + 1].get_path()
 	visible = true
+	if not _action_btns.is_empty():
+		_action_btns[0].grab_focus()

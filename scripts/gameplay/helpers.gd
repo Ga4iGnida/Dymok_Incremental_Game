@@ -38,9 +38,9 @@ func _process(delta: float) -> void:
 	if _beetles.size() > want_b:
 		_beetles.resize(want_b)
 
-	# Движение жуков по маске (не перекрывают пломбу — A5)
+	# Движение жуков по маске (не перекрывают пломбу — A5; ждут выбор риска на П2!)
 	for b in _beetles:
-		if mask.is_open:
+		if mask.is_open or mask.awaiting_scratcher_choice:
 			continue
 		var tgt_px: Vector2 = mask.position + (b["target"] as Vector2) * MaskCanvas.CELL_PX
 		var cur: Vector2 = b["pos"]
@@ -67,11 +67,11 @@ func _process(delta: float) -> void:
 			if GameState.shred_jam_clicks > 0:
 				_intern_target_pos = Vector2(1080, 350)
 				GameState.slam_unjam()
-			elif not mask.is_open and not mask.seal_broken:
+			elif not mask.is_open and not mask.awaiting_scratcher_choice and not mask.seal_broken:
 				_intern_target_pos = mask.position + Vector2(mask.seal_center.x, mask.seal_center.y) * MaskCanvas.CELL_PX
 				mask.break_seal_by_helper()
 				intern_slammed.emit(_intern_target_pos)
-			elif not mask.is_open:
+			elif not mask.is_open and not mask.awaiting_scratcher_choice:
 				var c: Vector2 = mask.find_uncleared_cell_outside_seal()
 				_intern_target_pos = mask.position + c * MaskCanvas.CELL_PX
 				mask.scratch_circle(c.x, c.y, 5.2, GameState.get_scratch_power(), true)

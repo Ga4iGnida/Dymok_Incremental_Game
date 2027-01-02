@@ -32,6 +32,8 @@ var is_golden: bool = false
 var match3_row: Array = []
 var is_match3_win: bool = false
 var scratcher_choice_emitted: bool = false
+var scratcher_risk_chosen: bool = false
+var awaiting_scratcher_choice: bool = false
 var latch_left_open: bool = false
 var latch_right_open: bool = false
 var is_open: bool = false
@@ -65,7 +67,9 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hit_cooldown.resize(total_cells)
-	spawn_parcel(0)
+	hp.resize(total_cells)
+	max_hp.resize(total_cells)
+	GameState.parcel_sync_hook = Callable(self, "sync_progress_to_state")
 
 static func _get_wrap_image(t: int) -> Image:
 	if _wrap_img_cache.has(t):
@@ -126,20 +130,106 @@ func get_effective_progress() -> float:
 	var raw_pct: float = float(cleared_cells) / float(maxi(1, _solid_cells))
 	return clampf(raw_pct / get_open_threshold(), 0.0, 1.0)
 
+func has_progress() -> bool:
+	return not is_open and (cleared_cells > 0 or seal_broken or latch_left_open or latch_right_open or awaiting_scratcher_choice)
+
+func encode_hp_rle() -> String:
+	if hp.size() != total_cells:
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	var cur_v: int = int(hp[0])
+	var run: int = 1
+	for i in range(1, total_cells):
+		var v: int = int(hp[i])
+		if v == cur_v:
+			run += 1
+		else:
+			parts.append("%d:%d" % [cur_v, run])
+			cur_v = v
+			run = 1
+	parts.append("%d:%d" % [cur_v, run])
+	return ",".join(parts)
+
+func _decode_hp_rle(rle: String, base_h: int) -> bool:
+	if rle == "" or _wrap_base_img == null:
+		return false
+	var parts: PackedStringArray = rle.split(",")
+	var idx: int = 0
+	for part in parts:
+		var kv: PackedStringArray = part.split(":")
+		if kv.size() != 2 or not kv[0].is_valid_int() or not kv[1].is_valid_int():
+			return false
+		var hv: int = clampi(kv[0].to_int(), 0, base_h)
+		var cnt: int = kv[1].to_int()
+		if cnt <= 0 or idx + cnt > total_cells:
+			return false
+		for _c in range(cnt):
+			hp[idx] = hv
+			idx += 1
+	if idx != total_cells:
+		return false
+	cleared_cells = 0
+	_wrap_img = _wrap_base_img.duplicate() as Image
+	for y in range(GRID_H):
+		for x in range(GRID_W):
+			var i2: int = y * GRID_W + x
+			if max_hp[i2] == 0:
+				hp[i2] = 0
+				continue
+			if hp[i2] == 0:
+				cleared_cells += 1
+				_carve_cell(x, y, true)
+			elif int(hp[i2]) < int(max_hp[i2]):
+				_carve_cell(x, y, false)
+	return true
+
+func sync_progress_to_state() -> void:
+	if is_open or GameState.current_parcel.is_empty():
+		return
+	if int(GameState.current_parcel.get("tier", -1)) != tier:
+		return
+	GameState.current_parcel["seal_hp"] = seal_hp
+	GameState.current_parcel["seal_max_hp"] = seal_max_hp
+	GameState.current_parcel["seal_broken"] = seal_broken
+	GameState.current_parcel["latch_left_open"] = latch_left_open
+	GameState.current_parcel["latch_right_open"] = latch_right_open
+	GameState.current_parcel["scratcher_choice_emitted"] = scratcher_choice_emitted
+	GameState.current_parcel["scratcher_risk_chosen"] = scratcher_risk_chosen
+	GameState.current_parcel["hp_rle"] = encode_hp_rle() if has_progress() else ""
+	GameState.data["current_parcel"] = GameState.current_parcel.duplicate(true)
+
+func confirm_scratcher_risk() -> void:
+	scratcher_risk_chosen = true
+	awaiting_scratcher_choice = false
+	sync_progress_to_state()
+
+func restore_or_spawn(fallback_tier: int) -> void:
+	var pre: Dictionary = GameState.current_parcel
+	if pre.is_empty() or DataRegistry.get_object_def(String(pre.get("obj_id", ""))).is_empty():
+		spawn_parcel(fallback_tier)
+		return
+	_setup_parcel_visuals(pre, true)
+
 func spawn_parcel(new_tier: int) -> void:
-	tier = clampi(new_tier, 0, DataRegistry.PARCELS.size() - 1)
+	var clamped_t: int = clampi(new_tier, 0, DataRegistry.PARCELS.size() - 1)
+	var pre: Dictionary = GameState.ensure_current_parcel(clamped_t, false)
+	_setup_parcel_visuals(pre, false)
+
+func _setup_parcel_visuals(pre: Dictionary, restore_progress: bool) -> void:
+	tier = clampi(int(pre.get("tier", 0)), 0, DataRegistry.PARCELS.size() - 1)
 	_is_scratching = false
 	_last_grid = Vector2(-1, -1)
 	_key_peel_angle = 0.0
 	_key_peel_cd = 0.0
 	var pdef: Dictionary = DataRegistry.get_parcel(tier)
-	var pre: Dictionary = GameState.ensure_current_parcel(tier)
 	preview_obj = DataRegistry.get_object_def(String(pre.get("obj_id", "")))
 	preview_tex = PixelArt.get_object_art(preview_obj)
 	is_golden = bool(pre.get("is_golden", false))
 	match3_row = (pre.get("match3_row", []) as Array).duplicate()
 	is_match3_win = bool(pre.get("is_match3_win", false))
 	scratcher_choice_emitted = false
+	scratcher_risk_chosen = false
+	awaiting_scratcher_choice = false
 	latch_left_open = false
 	latch_right_open = false
 
@@ -155,17 +245,15 @@ func spawn_parcel(new_tier: int) -> void:
 	seal_radius = int(pdef.get("seal_radius", 7))
 	seal_max_hp = maxi(1, int(pdef["hp"]) * 2 if tier == 2 else int(pdef["hp"]))
 	seal_hp = seal_max_hp
-	# Map exact physical feature center per illustrated atlas parcel!
 	match tier:
-		0: seal_center = Vector2i(40, 26) # red wax seal on kraft envelope
-		2: seal_center = Vector2i(40, 26) # hemp twine knot
-		3: seal_center = Vector2i(62, 27) # steel pull-tab ring (right)
-		4: seal_center = Vector2i(26, 12) # upper red cloth ribbon
-		5: seal_center = Vector2i(40, 25) # blue center wax seal
+		0: seal_center = Vector2i(40, 26)
+		2: seal_center = Vector2i(40, 26)
+		3: seal_center = Vector2i(62, 27)
+		4: seal_center = Vector2i(26, 12)
+		5: seal_center = Vector2i(40, 25)
 		_: seal_center = Vector2i(40, 26)
 	var base_h: int = int(pdef["hp"])
 	_wrap_base_img = _get_wrap_image(tier)
-	# Silhouette-ready mask calibration: transparent outer pixels don't block 100% completion!
 	_solid_cells = 0
 	for y in range(GRID_H):
 		for x in range(GRID_W):
@@ -183,14 +271,30 @@ func spawn_parcel(new_tier: int) -> void:
 		max_hp.fill(base_h)
 		_solid_cells = total_cells
 	_wrap_img = _wrap_base_img.duplicate() as Image
+	if restore_progress:
+		seal_broken = bool(pre.get("seal_broken", false))
+		seal_hp = 0 if seal_broken else clampi(int(pre.get("seal_hp", seal_max_hp)), 0, seal_max_hp)
+		latch_left_open = bool(pre.get("latch_left_open", false))
+		latch_right_open = bool(pre.get("latch_right_open", false))
+		scratcher_choice_emitted = bool(pre.get("scratcher_choice_emitted", false))
+		scratcher_risk_chosen = bool(pre.get("scratcher_risk_chosen", false))
+		awaiting_scratcher_choice = (tier == 1 and scratcher_choice_emitted and not scratcher_risk_chosen)
+		var rle_s: String = String(pre.get("hp_rle", ""))
+		if rle_s != "":
+			_decode_hp_rle(rle_s, base_h)
 	if _wrap_tex == null:
 		_wrap_tex = ImageTexture.create_from_image(_wrap_img)
 	else:
 		_wrap_tex.update(_wrap_img)
 	_inner_tex = _get_inner_tex(tier)
 	_shadow_tex = _get_shadow_tex(tier)
-	material_action_changed.emit("")
-	progress_changed.emit(0.0)
+	sync_progress_to_state()
+	var mk: String = get_material_action_key()
+	_last_mat_key = mk
+	material_action_changed.emit(mk)
+	progress_changed.emit(get_effective_progress())
+	if awaiting_scratcher_choice:
+		scratcher_choice_ready.emit()
 	queue_redraw()
 
 func get_material_action_key() -> String:
@@ -282,10 +386,9 @@ func _process(delta: float) -> void:
 		_dirty = false
 		queue_redraw()
 
-func keyboard_scratch_step(dt: float) -> void:
-	if is_open or not GameState.in_game or GameState.is_paused():
+func keyboard_scratch_step(_dt: float) -> void:
+	if is_open or awaiting_scratcher_choice or not GameState.in_game or GameState.is_paused():
 		return
-	_key_peel_cd -= dt
 	if _key_peel_cd > 0.0:
 		return
 	_key_peel_cd = 0.055
@@ -320,7 +423,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		_hover_pos = mm.position
-		var lmb_held: bool = _is_scratching or ((mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
+		var lmb_held: bool = (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 		if lmb_held:
 			_is_scratching = true
 			var gp: Vector2 = _to_grid(mm.position)
@@ -337,9 +440,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		_hover_pos = Vector2(-100, -100)
 		_last_grid = Vector2(-1, -1)
-		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			_is_scratching = false
+		_is_scratching = false
 		queue_redraw()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_is_scratching = false
+		_last_grid = Vector2(-1, -1)
 
 func _to_grid(local_pos: Vector2) -> Vector2:
 	return Vector2(local_pos.x / CELL_PX, local_pos.y / CELL_PX)
@@ -372,7 +477,7 @@ func _carve_cell(gx: int, gy: int, cleared: bool) -> void:
 					_wrap_img.set_pixel(px, py, c.lightened(0.14))
 
 func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helper: bool = false) -> int:
-	if is_open:
+	if is_open or awaiting_scratcher_choice:
 		return 0
 	var min_x: int = maxi(0, int(floor(gx - r_cells)))
 	var max_x: int = mini(GRID_W - 1, int(ceil(gx + r_cells)))
@@ -427,17 +532,20 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 			if not latch_right_open and gx >= 55 and gx <= 69 and gy >= 17 and gy <= 31:
 				latch_right_open = true
 				_trigger_latch("right")
-		# P2 scratcher: once ~45% peeled, offer Safe Cashout vs Risk 3rd Window
+		# P2 scratcher: once ~45% peeled, PAUSE scratching and offer Safe Cashout vs Risk 3rd Window
 		var eff_pct: float = get_effective_progress()
 		if tier == 1 and not scratcher_choice_emitted and eff_pct >= 0.45 and eff_pct < 0.96:
 			scratcher_choice_emitted = true
+			awaiting_scratcher_choice = true
+			sync_progress_to_state()
 			scratcher_choice_ready.emit()
 		var mk: String = get_material_action_key()
 		if mk != _last_mat_key:
 			_last_mat_key = mk
 			material_action_changed.emit(mk)
+		sync_progress_to_state()
 		progress_changed.emit(eff_pct)
-		if eff_pct >= 1.0:
+		if eff_pct >= 1.0 and not awaiting_scratcher_choice:
 			force_open()
 	return dmg
 

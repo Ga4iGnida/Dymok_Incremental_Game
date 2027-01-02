@@ -286,10 +286,12 @@ func _ready() -> void:
 	_btn_pres_yes.custom_minimum_size = Vector2(240, 44)
 	Palette.style_button(_btn_pres_yes, Palette.RED_DK, Palette.GOLD, Palette.WHITE, 12, true)
 	_btn_pres_yes.pressed.connect(func():
-		_pres_confirm_box.visible = false
-		GameState.trigger_prestige()
-		visible = false
-		prestiged.emit()
+		if GameState.trigger_prestige():
+			_pres_confirm_box.visible = false
+			visible = false
+			prestiged.emit()
+		else:
+			GameState.toast_posted.emit(Loc.t("set_save_failed"), Palette.RED_LT)
 	)
 	_pres_confirm_box.add_child(_btn_pres_yes)
 
@@ -422,7 +424,8 @@ func can_close_post() -> bool:
 	return _post_box.visible
 
 func _pick(ending_id: String) -> void:
-	GameState.choose_ending(ending_id)
+	if not GameState.choose_ending(ending_id):
+		return
 	_epi_ending = ending_id
 	_epi_idx = 0
 	_mode = "epilogue"

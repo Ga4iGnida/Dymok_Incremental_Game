@@ -12,8 +12,11 @@
       overflow: hidden;
     }
     canvas {
-      display: block; outline: none;
+      display: block;
       image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    canvas:focus-visible, #dymok-retry-btn:focus-visible {
+      outline: 2px solid #4FD8E8; outline-offset: -2px;
     }
     #status {
       position: fixed; inset: 0;
@@ -97,27 +100,50 @@ Could not start the Web build. Check your connection and WebGL support, then cli
     const engine = new Engine(GODOT_CONFIG);
 
     window.__dymokOnJson = null;
+    window.__dymokUploadRect = { visible: false, lx: 0, ly: 0, lw: 0, lh: 0 };
     window.dymokRegisterJsonCallback = function (onText) {
       window.__dymokOnJson = onText;
     };
-    window.dymokPlaceUploadOverlay = function (visible, lx, ly, lw, lh) {
-      const lbl = document.getElementById('dymok-file-label');
+    window.dymokSetHtmlLang = function (l) {
+      document.documentElement.lang = (l === 'en' ? 'en' : 'ru');
+    };
+    window.dymokLogicalToClient = function (lx, ly, lw, lh) {
       const canvas = document.getElementById('canvas');
-      if (!lbl || !canvas) return;
-      if (!visible || lw <= 1 || lh <= 1) {
-        lbl.style.display = 'none';
-        return;
-      }
+      if (!canvas) return { x: 0, y: 0, width: 0, height: 0 };
       const r = canvas.getBoundingClientRect();
       const s = Math.min(r.width / 1280.0, r.height / 720.0);
       const ox = r.left + (r.width - 1280.0 * s) * 0.5;
       const oy = r.top + (r.height - 720.0 * s) * 0.5;
-      lbl.style.left = Math.round(ox + lx * s) + 'px';
-      lbl.style.top = Math.round(oy + ly * s) + 'px';
-      lbl.style.width = Math.round(lw * s) + 'px';
-      lbl.style.height = Math.round(lh * s) + 'px';
+      return {
+        x: Math.round(ox + lx * s),
+        y: Math.round(oy + ly * s),
+        width: Math.round(lw * s),
+        height: Math.round(lh * s),
+      };
+    };
+    window.dymokRepositionUploadOverlay = function () {
+      const lbl = document.getElementById('dymok-file-label');
+      const st = window.__dymokUploadRect;
+      if (!lbl || !st) return;
+      if (!st.visible || st.lw <= 1 || st.lh <= 1) {
+        lbl.style.display = 'none';
+        return;
+      }
+      const b = window.dymokLogicalToClient(st.lx, st.ly, st.lw, st.lh);
+      lbl.style.left = b.x + 'px';
+      lbl.style.top = b.y + 'px';
+      lbl.style.width = b.width + 'px';
+      lbl.style.height = b.height + 'px';
       lbl.style.display = 'block';
     };
+    window.dymokPlaceUploadOverlay = function (visible, lx, ly, lw, lh) {
+      window.__dymokUploadRect = { visible: !!visible, lx: lx, ly: ly, lw: lw, lh: lh };
+      window.dymokRepositionUploadOverlay();
+    };
+    window.addEventListener('resize', window.dymokRepositionUploadOverlay);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', window.dymokRepositionUploadOverlay);
+    }
     window.dymokPickJsonFile = function (onText) {
       if (typeof onText === 'function') window.__dymokOnJson = onText;
       const inp = document.getElementById('dymok-file-input');

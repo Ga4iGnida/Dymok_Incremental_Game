@@ -197,11 +197,25 @@ func _run() -> void:
 	_require(_scene._desk.mask.tier == 5, "Imported parcel tier matches live mask")
 	await _tab("desk", "09-desk-late-ru")
 
-	# Capture all 6 distinct parcel materials (p1..p5; p0 already captured in 02-desk-ru)
+	# Capture all 6 distinct parcel materials cleanly (pause helpers & match selected_tier so labels match!)
+	var saved_beetle: int = int(_gs.data["tree"].get("h_beetle", 0))
+	var saved_intern: int = int(_gs.data["tree"].get("h_intern", 0))
+	_gs.data["tree"]["h_beetle"] = 0
+	_gs.data["tree"]["h_intern"] = 0
+	_gs.recalc_stats()
 	for tier_idx in range(1, 6):
+		_gs.data["selected_tier"] = tier_idx
+		_gs.current_parcel = {}
 		_scene._desk.mask.spawn_parcel(tier_idx)
+		_scene._desk._refresh()
 		await _capture("02d-parcel-p%d" % tier_idx)
+	_gs.data["tree"]["h_beetle"] = saved_beetle
+	_gs.data["tree"]["h_intern"] = saved_intern
+	_gs.data["selected_tier"] = 5
+	_gs.recalc_stats()
+	_gs.current_parcel = {}
 	_scene._desk.mask.spawn_parcel(5)
+	_scene._desk._refresh()
 
 	var img_777: Image = await _tab("777", "10-777-ru")
 	_check_region_variety(img_777, Rect2(330, 124, 560, 304), 4, "10-777 cabinet")
@@ -303,6 +317,145 @@ func _run() -> void:
 	await _tab("tree", "12b-tree-1280-scale150-en")
 	await _tab("desk", "02e-desk-1280-ru")
 	_gs.set_ui_scale(1.0)
+	root.size = Vector2i(1280, 720)
+
+	# --- Package 1 Acceptance in Real Main Scene (P0 #1, P0 #2, P1 parcel/clip/reading pause) ---
+	_gs.wipe_all()
+	_gs.data["muted"] = true
+	_gs.data["tugriki"] = 5000.0
+	_gs.data["lifetime_tugriki"] = 600000.0
+	_gs.data["tree"]["d_rad1"] = 1
+	_gs.data["tree"]["tier_2"] = 1
+	_gs.data["tree"]["tier_3"] = 1
+	_gs.data["tree"]["tier_4"] = 1
+	_gs.data["tree"]["tier_5"] = 1
+	_gs.data["tree"]["tier_6"] = 1
+	_gs.recalc_stats()
+	_scene._start_game()
+	# P0 #1a: curator_eye failure -> explicit failure receipt (NOT empty perk draft!) -> Enter -> next parcel & next incident
+	_gs.active_audit = {"id": "curator_eye", "name_ru": "КАМЕРА НАД КАССОЙ", "name_en": "OFFICE CCTV", "left": 0.1, "dur": 30.0, "curator_open": true, "curator_cd": 1.0, "fines": 0, "fine_total": 0.0, "ok_actions": 0}
+	_gs.apply_fine(0.05)
+	_gs.active_audit["left"] = 0.0
+	_gs._finish_audit()
+	_require(_scene._perk_draft.visible and _scene._perk_draft._mode == "receipt", "P0#1 curator_eye fail opens explicit receipt modal")
+	await _capture("27-audit-fail-receipt-ru")
+	var ent_ev2 := InputEventKey.new()
+	ent_ev2.keycode = KEY_ENTER
+	ent_ev2.pressed = true
+	_scene._unhandled_input(ent_ev2)
+	_require(not _scene._perk_draft.visible and not _gs.is_paused(), "P0#1 Enter dismisses failure receipt cleanly")
+	_scene._desk.mask.spawn_parcel(0)
+	_scratch_open_mask()
+	if _scene._desk.is_result_open():
+		_scene._desk.dismiss_result_if_open()
+	# P0 #1b: kkt_audit failure -> receipt -> Esc closes cleanly
+	_gs.active_audit = {"id": "kkt_audit", "name_ru": "ЗАВИСЛА ККТ", "name_en": "KKT FREEZE", "left": 10.0, "dur": 26.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "fine_total": 0.0, "ok_actions": 0}
+	_gs.pending_gold_receipts = 1
+	_gs.data["shred_queue"] = 1
+	_gs.process_shred_item(false)
+	_gs.active_audit["left"] = 0.0
+	_gs._finish_audit()
+	_require(_scene._perk_draft.visible and _scene._perk_draft._mode == "receipt", "P0#1 kkt_audit fail opens explicit receipt modal")
+	var esc_ev2 := InputEventKey.new()
+	esc_ev2.keycode = KEY_ESCAPE
+	esc_ev2.pressed = true
+	_scene._unhandled_input(esc_ev2)
+	_require(not _scene._perk_draft.visible and not _gs.is_paused(), "P0#1 Esc dismisses KKT failure receipt cleanly")
+	# G11: clip_jam real clickable button & single [R] context
+	_gs.active_audit = {"id": "clip_jam", "name_ru": "СКРЕПОЧНЫЙ ЗАЖОР", "name_en": "CLIP JAM", "left": 20.0, "dur": 26.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "fine_total": 0.0, "ok_actions": 0, "clip_pulled": false}
+	_scene._desk._refresh()
+	_scene._desk.shredder._refresh()
+	_require(_scene._desk.shredder._clip_btn.visible, "G11 shredder paperclip button visible during clip_jam")
+	_require(not _scene._desk._mat_action_btn.visible, "G11 desk [R] button hidden while clip_jam owns [R]")
+	_scene._desk.shredder._clip_btn.pressed.emit()
+	_require(bool(_gs.active_audit.get("clip_pulled", false)), "G11 clicking shredder paperclip button pulls clip safely")
+	_gs.active_audit = {}
+	# P1: Reading pause freezes audit & shift timer; manual Pause blocks Digit1
+	_gs.active_audit = {"id": "curator_eye", "name_ru": "КАМЕРА НАД КАССОЙ", "name_en": "OFFICE CCTV", "left": 5.0, "dur": 30.0, "curator_open": true, "curator_cd": 1.0, "fines": 0, "fine_total": 0.0, "ok_actions": 0}
+	_gs.data["shift_time"] = 12.0
+	_scene._desk.mask.spawn_parcel(0)
+	_scratch_open_mask()
+	if _scene._desk.is_result_open():
+		for _s in range(600):
+			_gs._process(0.05)
+		_require(is_equal_approx(float(_gs.data["shift_time"]), 12.0) and is_equal_approx(float(_gs.active_audit["left"]), 5.0), "U1 reading card pauses shift & audit timers")
+		var p_ev := InputEventKey.new()
+		p_ev.keycode = KEY_P
+		p_ev.pressed = true
+		_scene._unhandled_input(p_ev)
+		_require(_scene._pause_layer.visible and _gs.paused, "U1 P pauses on top of reading card")
+		var d2_ev := InputEventKey.new()
+		d2_ev.keycode = KEY_2
+		d2_ev.pressed = true
+		_scene._unhandled_input(d2_ev)
+		_require(_scene._cur_tab == "desk" and _gs.paused, "U1 Digit2 blocked while manual pause is open")
+		_scene._unhandled_input(p_ev)
+		_scene._desk.dismiss_result_if_open()
+	_gs.active_audit = {}
+
+	# P1: P2 scratcher at ~50% stops at choice (E/helpers cannot skip!) & survives TWO scene reloads without Title reroll
+	_gs.data["selected_tier"] = 1
+	_gs.current_parcel = {}
+	_scene._desk.mask.spawn_parcel(1)
+	var p2_obj_id: String = String(_gs.current_parcel["obj_id"])
+	var p2_m3: Array = (_gs.current_parcel["match3_row"] as Array).duplicate()
+	var mask_p2: MaskCanvas = _scene._desk.mask
+	for _st in range(18):
+		mask_p2.scratch_circle(40.0, 26.0, 7.0, 3, false)
+		if mask_p2.awaiting_scratcher_choice:
+			break
+		mask_p2.scratch_circle(24.0 + float(_st) * 2.0, 20.0, 6.0, 3, false)
+		if mask_p2.awaiting_scratcher_choice:
+			break
+	_require(mask_p2.awaiting_scratcher_choice and _scene._desk._loto_bar.visible, "P1 P2 stops at 45% choice modal")
+	var cleared_before: int = mask_p2.cleared_cells
+	mask_p2.keyboard_scratch_step(0.2)
+	_require(mask_p2.cleared_cells == cleared_before, "P1 E-hold cannot skip P2 choice")
+	_gs.save_now()
+	for _rl in range(2):
+		_scene.queue_free()
+		await process_frame
+		await process_frame
+		var re_d: Dictionary = root.get_node("SaveManager").load_save()
+		_gs.data = re_d
+		_gs._restore_volatile_from_data()
+		_gs.in_game = false
+		_gs.recalc_stats()
+		_scene = load("res://scenes/main.tscn").instantiate()
+		root.add_child(_scene)
+		await process_frame
+		# Title screen MUST NOT reroll saved P2 parcel!
+		_require(String(_gs.current_parcel.get("obj_id", "")) == p2_obj_id and int(_gs.current_parcel.get("tier", -1)) == 1, "P1 Title reload %d preserves P2 parcel obj_id" % (_rl + 1))
+	_scene._start_game()
+	_require(String(_scene._desk.mask.preview_obj.get("id", "")) == p2_obj_id and _scene._desk.mask.tier == 1, "P1 P2 obj_id & tier preserved after 2 reloads")
+	_require((_scene._desk.mask.match3_row as Array) == p2_m3 and _scene._desk.mask.awaiting_scratcher_choice and _scene._desk._loto_bar.visible, "P1 P2 match3_row & awaiting choice preserved after 2 reloads")
+
+	# P0 #2: Reload with pending_perk_choices (11 owned + consumables) opens exact draft once after Title!
+	var p11: Array = []
+	for pi2 in range(11):
+		p11.append(String(DataRegistry.PERKS[pi2]["id"]))
+	_gs.data["perks"] = p11
+	_gs.pending_perk_choices = [DataRegistry.PERKS[11], DataRegistry.get_consumable_perk_def("c_tokens"), DataRegistry.get_consumable_perk_def("c_ash")]
+	_gs.save_now()
+	_scene.queue_free()
+	await process_frame
+	await process_frame
+	var re_d2: Dictionary = root.get_node("SaveManager").load_save()
+	_gs.data = re_d2
+	_gs._restore_volatile_from_data()
+	_gs.in_game = false
+	_gs.recalc_stats()
+	_scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(_scene)
+	await process_frame
+	_require(not _scene._perk_draft.visible, "P0#2 perk draft hidden while on Title")
+	_scene._start_game()
+	_require(_scene._perk_draft.visible and _scene._perk_draft._action_btns.size() == 3, "P0#2 pending perk draft with consumables resumes on game enter")
+	await _capture("28-perk-draft-resume-ru")
+	var tok_b: int = int(_gs.data["tokens_777"])
+	_scene._perk_draft._action_btns[1].pressed.emit()
+	_require(not _scene._perk_draft.visible and int(_gs.data["tokens_777"]) == tok_b + 2 and _gs.pending_perk_choices.is_empty(), "P0#2 consumable c_tokens applied once and cleared")
+
 	_scene.queue_free()
 	await process_frame
 	await process_frame

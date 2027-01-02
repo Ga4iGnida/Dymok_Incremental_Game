@@ -455,6 +455,45 @@ static func get_perk_def(id: String) -> Dictionary:
 			return p
 	return {}
 
+const CONSUMABLE_PERK_IDS := ["c_tokens", "c_ash", "c_surge"]
+
+static func get_consumable_perk_def(id: String) -> Dictionary:
+	match id:
+		"c_tokens":
+			return {
+				"id": "c_tokens",
+				"name_ru": String(Loc.STRINGS["perk_tok_name"]["ru"]),
+				"name_en": String(Loc.STRINGS["perk_tok_name"]["en"]),
+				"desc_ru": String(Loc.STRINGS["perk_tok_desc"]["ru"]),
+				"desc_en": String(Loc.STRINGS["perk_tok_desc"]["en"]),
+				"consumable": true,
+			}
+		"c_ash":
+			return {
+				"id": "c_ash",
+				"name_ru": String(Loc.STRINGS["perk_ash_name"]["ru"]),
+				"name_en": String(Loc.STRINGS["perk_ash_name"]["en"]),
+				"desc_ru": String(Loc.STRINGS["perk_ash_desc"]["ru"]),
+				"desc_en": String(Loc.STRINGS["perk_ash_desc"]["en"]),
+				"consumable": true,
+			}
+		"c_surge":
+			return {
+				"id": "c_surge",
+				"name_ru": String(Loc.STRINGS["perk_surge_name"]["ru"]),
+				"name_en": String(Loc.STRINGS["perk_surge_name"]["en"]),
+				"desc_ru": String(Loc.STRINGS["perk_surge_desc"]["ru"]),
+				"desc_en": String(Loc.STRINGS["perk_surge_desc"]["en"]),
+				"consumable": true,
+			}
+	return {}
+
+static func get_any_choice_def(id: String) -> Dictionary:
+	var p: Dictionary = get_perk_def(id)
+	if not p.is_empty():
+		return p
+	return get_consumable_perk_def(id)
+
 static func get_note_def(id: String) -> Dictionary:
 	for n in NOTES:
 		if n["id"] == id:
