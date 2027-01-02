@@ -456,6 +456,8 @@ func _run() -> void:
 		_gs.toggle_lang()
 	_gs.active_audit = {"id": "smoke_leak", "name_ru": "УТЕЧКА ДЫМА", "name_en": "SMOKE LEAK", "left": 25.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
 	_gs.audit_started.emit(_gs.active_audit)
+	if _scene._desk.is_result_open():
+		_scene._desk.dismiss_result_if_open()
 	_gs.set_ui_scale(1.0)
 	_require(not _gs.is_paused(), "Q9 active shift must be unpaused before 120-frame profile")
 	var frame_us: Array[int] = []
@@ -706,7 +708,7 @@ func _run() -> void:
 		_scene._switch_tab("777")
 		await process_frame
 		_require(not _gs.is_paused(), "Blocker3 switching to 777 unpauses hidden reading card")
-		_scene._slot._on_spin_pressed(true)
+		_scene._slot._start_spin(true, false)
 		var _sp_guard := 0
 		while _scene._slot._spinning and _sp_guard < 240:
 			await process_frame
