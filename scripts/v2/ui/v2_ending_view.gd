@@ -40,6 +40,7 @@ func show_ending(code: String, is_replay: bool = false) -> void:
 	_is_replay = is_replay
 	_refresh()
 	_layout()
+	call_deferred("_layout")
 
 func _build() -> void:
 	var bg := ColorRect.new()
@@ -66,6 +67,7 @@ func _build() -> void:
 	v.add_child(_title_lbl)
 
 	_img = TextureRect.new()
+	_img.custom_minimum_size = Vector2(0, 260)
 	_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -128,7 +130,11 @@ func _refresh() -> void:
 	V2Palette.reapply_fonts_recursive(self)
 
 func _layout() -> void:
-	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var vs: Vector2 = get_viewport_rect().size
+	if vs.x < 100.0 or vs.y < 100.0:
+		vs = size
+	position = Vector2.ZERO
+	size = vs
 	var pw: float = minf(vs.x - 32.0, 1140.0)
 	var ph: float = minf(vs.y - 32.0, 820.0)
 	_panel.reset_size()

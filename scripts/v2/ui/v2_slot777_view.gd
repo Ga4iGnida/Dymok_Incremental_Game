@@ -207,11 +207,18 @@ func _refresh() -> void:
 	V2Palette.reapply_fonts_recursive(self)
 
 func _layout() -> void:
-	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var vs: Vector2 = get_viewport_rect().size
+	if vs.x < 100.0 or vs.y < 100.0:
+		vs = size
+	position = Vector2.ZERO
+	size = vs
+	if _stage != null:
+		_stage.position = Vector2.ZERO
+		_stage.size = vs
 	var compact: bool = vs.x < 1480.0
 	var pad: float = 16.0 if compact else 28.0
-	var nav_h: float = 70.0
-	var pw: float = clampf(vs.x * (0.48 if compact else 0.42), 420.0, 580.0)
+	var nav_h: float = 82.0
+	var pw: float = clampf(vs.x * (0.48 if compact else 0.42), 420.0, 560.0)
 	var ph: float = maxf(260.0, vs.y - pad * 2.0 - nav_h)
 	_panel.reset_size()
 	_panel.position = Vector2(vs.x - pw - pad, pad)

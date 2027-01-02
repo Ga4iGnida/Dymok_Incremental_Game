@@ -239,6 +239,11 @@ func _show_screen(screen: String) -> void:
 	_first_run.visible = (screen == "firstrun")
 	_title.visible = (screen == "title")
 	_desk_shell.visible = (screen in ["desk", "krsk", "slot777", "gear", "case", "settings"])
+	var show_desk_content: bool = (screen in ["desk", "gear", "case", "settings"])
+	_hdr_panel.visible = show_desk_content
+	_goal_panel.visible = show_desk_content
+	_desk_canvas.visible = show_desk_content
+	_right_panel.visible = show_desk_content
 	_krsk_view.visible = (screen == "krsk")
 	_slot_view.visible = (screen == "slot777")
 	_gear_view.visible = (screen == "gear")

@@ -122,7 +122,7 @@ const STRINGS := {
 	"krsk_witness_T": {"ru": "Позвать Т. (ремонтник, метка на стуле)", "en": "Call T. (stool-stamp tech)"},
 	"krsk_witness_set_L": {"ru": "Свидетель: Л. (знает вторую подпись)", "en": "Witness: L. (knows second signature)"},
 	"krsk_witness_set_T": {"ru": "Свидетель: Т. (держит ключи люка)", "en": "Witness: T. (holds hatch wrench)"},
-	"krsk_dispatch_title": {"ru": "Переброс на Взлётку (+35%, %d/3)", "en": "Dispatch to Vzletka (+35%, %d/3)"},
+	"krsk_dispatch_title": {"ru": "Переброс на Взлётку (+35%%, %d/3)", "en": "Dispatch to Vzletka (+35%%, %d/3)"},
 	"krsk_dispatch_empty": {"ru": "Нет пачек на столе или жди 2 ручных вскрытия (+1 рейс).", "en": "No desk packs or complete 2 manual opens (+1 run)."},
 	"krsk_dispatch_btn": {"ru": "%s (+~%s)", "en": "%s (+~%s)"},
 	"krsk_hatch_title": {"ru": "Люк №156 и короб 001", "en": "Hatch #156 & Crate 001"},

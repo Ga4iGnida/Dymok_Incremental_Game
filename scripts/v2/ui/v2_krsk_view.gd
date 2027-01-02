@@ -6,6 +6,7 @@ signal ending_triggered(code: String, is_replay: bool)
 
 var _room_tex: Texture2D
 var _tank_tex: Texture2D
+var _bg_col: ColorRect
 var _bg_rect: TextureRect
 var _tank_rect: TextureRect
 var _panel: PanelContainer
@@ -40,10 +41,10 @@ func _exit_tree() -> void:
 	_tank_tex = null
 
 func _build() -> void:
-	var bg_col := ColorRect.new()
-	bg_col.color = V2Palette.NIGHT_DEEP
-	bg_col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg_col)
+	_bg_col = ColorRect.new()
+	_bg_col.color = V2Palette.NIGHT_DEEP
+	_bg_col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg_col)
 
 	_bg_rect = TextureRect.new()
 	_bg_rect.texture = _room_tex
@@ -190,15 +191,23 @@ func _refresh() -> void:
 		var s3 := _add_section(V2Loc.tf("krsk_dispatch_title", [avail]), V2Palette.EDGE_LT)
 		var any_d := false
 		if avail > 0:
-			var dgrid := HBoxContainer.new()
-			dgrid.add_theme_constant_override("separation", 6)
+			var non_empty: Array = []
 			for cat in V2Catalog.PACK_ORDER:
 				if V2State.get_stack_count(cat) > 0:
-					any_d = true
+					non_empty.append(cat)
+			if not non_empty.is_empty():
+				any_d = true
+				var dgrid := GridContainer.new()
+				dgrid.columns = 3
+				dgrid.add_theme_constant_override("h_separation", 6)
+				dgrid.add_theme_constant_override("v_separation", 6)
+				s3.add_child(dgrid)
+				for cat in non_empty:
 					var ev: int = int(round(V2Catalog.get_expected_value(cat, int(V2State.get_cat_stat(cat)["lv"]), V2State.has_gear("loupe")) * 1.35))
 					var db := Button.new()
 					db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					db.custom_minimum_size = Vector2(0, 40)
+					db.clip_text = true
 					db.text = V2Loc.tf("krsk_dispatch_btn", [cat, V2Palette.fmt_rub(ev)])
 					V2Palette.style_button(db, "accent", "small", true)
 					var dc := String(cat)
@@ -209,8 +218,6 @@ func _refresh() -> void:
 							_refresh()
 					)
 					dgrid.add_child(db)
-			if any_d:
-				s3.add_child(dgrid)
 		if not any_d:
 			var el := Label.new()
 			el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -301,20 +308,30 @@ func _tap_hatch(beat: int) -> void:
 	_refresh()
 
 func _layout() -> void:
-	var vs: Vector2 = size if (size.x >= 100.0 and size.y >= 100.0) else get_viewport_rect().size
+	var vs: Vector2 = get_viewport_rect().size
+	if vs.x < 100.0 or vs.y < 100.0:
+		vs = size
+	position = Vector2.ZERO
+	size = vs
+	if _bg_col != null:
+		_bg_col.position = Vector2.ZERO
+		_bg_col.size = vs
+	if _bg_rect != null:
+		_bg_rect.position = Vector2.ZERO
+		_bg_rect.size = vs
 	var compact: bool = vs.x < 1480.0
 	var pad: float = 16.0 if compact else 28.0
-	var nav_h: float = 70.0
-	var pw: float = clampf(vs.x * (0.48 if compact else 0.40), 420.0, 600.0)
+	var nav_h: float = 82.0
+	var pw: float = clampf(vs.x * (0.48 if compact else 0.40), 420.0, 580.0)
 	var ph: float = maxf(260.0, vs.y - pad * 2.0 - nav_h)
 	_panel.reset_size()
 	_panel.position = Vector2(vs.x - pw - pad, pad)
 	_panel.size = Vector2(pw, ph)
 
 	var left_w: float = vs.x - pw - pad * 2.0
-	var tw: float = clampf(left_w * 0.46, 140.0, 260.0)
+	var tw: float = clampf(left_w * 0.42, 160.0, 290.0)
 	var th: float = round(tw * (160.0 / 128.0))
-	_tank_rect.position = Vector2(round(left_w * 0.50 - tw * 0.5 + pad * 0.5), round(vs.y * 0.72 - th))
+	_tank_rect.position = Vector2(round(left_w * 0.50 - tw * 0.5 + pad * 0.5), round(vs.y * 0.77 - th))
 	_tank_rect.size = Vector2(tw, th)
 
 func focus_initial() -> void:
