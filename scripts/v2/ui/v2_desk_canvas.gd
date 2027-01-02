@@ -527,7 +527,7 @@ func _draw_carrier_C() -> void:
 	draw_line(Vector2(mid_x, _carrier_rect.position.y + 48), Vector2(mid_x, _carrier_rect.end.y - 12), V2Palette.EDGE, 2.0)
 
 	var left_rows := [V2Loc.t("c_row_1"), V2Loc.t("c_row_2"), V2Loc.t("c_row_3"), V2Loc.t("c_row_4")]
-	var right_rows := [V2Loc.t("c_row_1"), V2Loc.t("c_row_r2"), V2Loc.t("c_row_3"), V2Loc.t("c_row_r4")]
+	var right_rows := [V2Loc.t("c_row_r1"), V2Loc.t("c_row_r2"), V2Loc.t("c_row_3"), V2Loc.t("c_row_r4")]
 	for i in range(_c_row_rects.size()):
 		var rr: Rect2 = _c_row_rects[i]
 		var is_dup: bool = (i == 2)

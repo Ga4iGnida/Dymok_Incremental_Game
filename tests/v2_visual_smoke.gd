@@ -210,6 +210,7 @@ func _run() -> void:
 	await _capture("v2-09-compact-150-ru-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_card, "Desk vs RightCard 1280@150 RU")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause button inside 1280px at 150% RU")
+	_require(_scene._hdr_cash.size.x >= 40.0 and _scene._hdr_cash.get_global_rect().end.x <= _scene._hdr_pause.get_global_rect().position.x, "Cash counter visible & unclipped at 150% RU")
 
 	_gs.update_setting("lang", "en")
 	_scene._layout()
@@ -217,6 +218,7 @@ func _run() -> void:
 	await _capture("v2-10-compact-150-en-1280")
 	_check_no_overlap(_scene._desk_canvas, _scene._right_card, "Desk vs RightCard 1280@150 EN")
 	_require(_scene._hdr_pause.get_global_rect().end.x <= 1280.0, "Pause button inside 1280px at 150% EN")
+	_require(_scene._hdr_cash.size.x >= 40.0 and _scene._hdr_cash.get_global_rect().end.x <= _scene._hdr_pause.get_global_rect().position.x, "Cash counter visible & unclipped at 150% EN")
 
 	# 9. Pause + Settings view capture & persistence reload check
 	root.size = Vector2i(1600, 934)

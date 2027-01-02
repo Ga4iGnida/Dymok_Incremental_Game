@@ -145,7 +145,7 @@ func _build_desk_shell() -> void:
 
 	_hdr_cash = Label.new()
 	_hdr_cash.name = "HdrCash"
-	_hdr_cash.clip_text = true
+	_hdr_cash.clip_text = false
 	V2Palette.style_label(_hdr_cash, V2Palette.CYAN, "header", true)
 	hh.add_child(_hdr_cash)
 
