@@ -124,6 +124,10 @@ func _run() -> void:
 	_assert(gs.select_batch(bid_l2) and gs.complete_carrier_open(bid_l2, "short") and gs.post_batch_verdict(bid_l2, "quick_return"), "2nd clean L closes Showcase order")
 	_assert(gs.get_cash() == 520 and int(gs.get_orders()["completed_count"]) == 1, "Order #1 closed (+160 ₽ -> 520 ₽, tokens still locked)")
 	_assert(not gs.is_777_unlocked(), "777 tokens stay locked after 1 order")
+	if String(gs.get_orders()["active"]["kind"]) != "returns":
+		gs.swap_order(0)
+	if String(gs.get_orders()["active"]["kind"]) != "returns":
+		gs.swap_order(1)
 
 	# 11. Carrier P (012 re-crimped): match seal, photo before open, save/reload -> earns bonus & advances Returns order!
 	var bid_p1: String = String(gs.get_cart_choices()[0]["batch_id"])
@@ -141,10 +145,7 @@ func _run() -> void:
 	_assert(bool(gs.profile["flags"]["verified_017"]), "verified_017 flag set")
 	_assert(gs.buy_gear("frame") and gs.has_gear("frame"), "Link shelf (frame) unlocked and purchased after 017")
 
-	# 13. Complete 2nd order -> unlocks 777 token #1!
-	gs.swap_order(0) # Swap to archive or returns
-	if String(gs.get_orders()["active"]["kind"]) != "returns":
-		gs.swap_order(1)
+	# 13. Complete 2nd order (returns was active for 012 + 010) -> unlocks 777 token #1!
 	var b_f2: String = ""
 	for cb in gs.get_manifest_queue():
 		if String(cb["carrier"]) == "F":
@@ -188,7 +189,7 @@ func _sim_route(gs: Node, route: String) -> Dictionary:
 	gs.complete_carrier_open("b_005_tut", "tutorial")
 	gs.post_batch_verdict("b_005_tut", "save_evidence")
 	gs.buy_gear("clamp")
-	gs.profile["cash_rub"] = 2000 # equal test budget to compare pure route mechanics on identical 38-unit queue
+	gs._record_ledger("test_seed_" + route, 2000, "Тест-бюджет", "Test budget", "test") # equal budget to compare routes on identical 38-unit queue
 	if route == "inspection":
 		gs.buy_gear("loupe")
 		gs.buy_gear("copier")

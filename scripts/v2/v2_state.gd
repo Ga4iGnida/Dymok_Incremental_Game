@@ -469,7 +469,8 @@ func post_batch_verdict(batch_id: String, verdict: String) -> bool:
 		cartons.pop_front()
 	profile["empty_cartons"] = cartons
 	profile["active_batch"] = {}
-	_advance_orders(units, is_ev and not is_clean, carrier)
+	if item_id != "005":
+		_advance_orders(units, is_ev and not is_clean, carrier)
 	if not _commit(snap):
 		return false
 	V2Audio.play("receipt_post")

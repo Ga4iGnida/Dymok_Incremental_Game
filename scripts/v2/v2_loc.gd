@@ -34,6 +34,7 @@ const STRINGS := {
 	"title_continue": {"ru": "Продолжить смену", "en": "Continue Shift"},
 	"title_start": {"ru": "Начать приёмку", "en": "Start Intake"},
 	"title_settings": {"ru": "Настройки", "en": "Settings"},
+	"title_last_check": {"ru": "Касса: %s · Записей в журнале: %d", "en": "Cash: %s · Receipts logged: %d"},
 
 	# Nav
 	"nav_desk": {"ru": "Стол", "en": "Desk"},
