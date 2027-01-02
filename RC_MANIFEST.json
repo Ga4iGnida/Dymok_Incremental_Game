@@ -1,8 +1,8 @@
 {
   "product": "DYM'OK V2: Second Signature",
-  "version": "2.0.0-p2b",
-  "status": "UNPUBLISHED_V2_P2B_SLICE",
+  "version": "2.0.0-p2c",
+  "status": "UNPUBLISHED_V2_P2C_SLICE",
   "branch": "v2/second-signature",
   "base_rc7_commit": "68b05c6",
-  "notes": "P2b Physical Desk Loop (per owner feedback): high-craft Bayer-dithered pixel-art backroom with left stock tray, center PVC mat, and right Auto-Opener machine bay; buy physical packs 1/5/10/max across L/F/P/C tiers; deterministic pre-seeded RNG with real in-game loss & 1-shot mistake penalties on P/C; variable generated C audit strips; per-category XP/levels (Lv5 early can outperform Lv1 next tier); Auto-Opener queue (sets story finds aside); anti-exploit softlock rescue; no receipt ledger tab; no gesture-clone buttons; Дело 39/40 collection; dual fonts (Terminus + Golos), RU/EN 1600x934 and 1280x720@150%. Unpublished CI preview artifact."
+  "notes": "P2c: integrates original ImageGen P2B backroom art (768x512 nearest), harmonized pixel parcel/item/Auto-Opener sprites, pixel-aliased Golos ruble glyph matched to TerminusTTF height, exact 2x2 wooden tray & right bay coordinate alignment, jargon-free Supplier Shelf with XP bar, separate desk/auto counters, pre-click Buy 1 price, clean autoload signal teardown (0 ObjectDB leaks target). Unpublished CI preview artifact."
 }

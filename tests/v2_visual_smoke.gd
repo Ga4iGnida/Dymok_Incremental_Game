@@ -133,13 +133,17 @@ func _run() -> void:
 	await _press_key(KEY_ENTER)
 	_require(_gs.get_cash() == 60, "Starter 005 + double Enter yields EXACTLY 60 ₽")
 
-	# 4. Buy stacks on Supplier Shelf & capture physical stacks + Auto-Opener running!
+	# 4. Real click Buy 1 & Buy 5 on Supplier Shelf, then seed F/P/C/Auto for full visual showcase!
+	await _click_btn(_scene._buy_btns["L_1"])
+	_require(_gs.get_stack_count("L") == 1 and _gs.get_cash() == 30, "Real click Buy 1 L pack -> 1 on desk, 30 ₽ left")
 	_gs.profile["cash_rub"] = 1800
 	_gs.profile["cat_stats"]["F"]["unlocked"] = true
 	_gs.profile["cat_stats"]["P"]["unlocked"] = true
 	_gs.profile["cat_stats"]["C"]["unlocked"] = true
 	_gs.buy_gear("auto_opener")
-	_gs.buy_packs("L", "5")
+	_scene._refresh()
+	await process_frame
+	await _click_btn(_scene._buy_btns["L_5"])
 	_gs.buy_packs("F", "5")
 	_gs.buy_packs("P", "1")
 	_gs.buy_packs("C", "1")
@@ -147,8 +151,8 @@ func _run() -> void:
 	_gs.step_auto_opener(0.1)
 	_gs.step_auto_opener(2.0)
 	_scene._refresh()
-	await _capture("v2-p2b-04-desk-stacks-auto-ru-1600")
-	_require(_gs.get_stack_count("F") == 5 and _gs.get_stack_count("P") == 1, "Physical stacks visible on desk")
+	await _capture("v2-p2c-04-desk-stacks-auto-ru-1600")
+	_require(_gs.get_stack_count("F") == 5 and _gs.get_stack_count("P") == 1, "Physical stacks visible in 2x2 wooden tray")
 
 	# 5. Click physical F stack on desk -> scratch zone via keyboard -> capture!
 	await _click_at(_scene._desk_canvas.get_stack_global("F"))
@@ -209,9 +213,12 @@ func _run() -> void:
 
 	var cash_saved: int = _gs.get_cash()
 	_scene.queue_free()
+	_scene = null
+	packed = null
+	await process_frame
 	await process_frame
 	var reloaded: Dictionary = root.get_node("V2Save").load_profile()
-	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 P2b profile persisted (%d ₽)" % cash_saved)
+	_require(String(reloaded["status"]) == "ok" and int(reloaded["data"]["cash_rub"]) == cash_saved, "V2 P2c profile persisted (%d ₽)" % cash_saved)
 
 	print("V2 VISUAL SMOKE: %d failures" % _errors.size())
 	root.get_node("V2Audio")._exit_tree()

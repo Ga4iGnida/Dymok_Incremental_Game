@@ -19,13 +19,22 @@ func _ready() -> void:
 	resized.connect(_layout)
 	V2State.settings_changed.connect(_refresh)
 	V2State.state_changed.connect(_refresh)
-	V2State.save_error.connect(func(msg: String):
-		_status_msg = msg
-		_refresh()
-	)
+	V2State.save_error.connect(_on_save_error)
 	_refresh()
 	_layout()
 	call_deferred("_layout")
+
+func _on_save_error(msg: String) -> void:
+	_status_msg = msg
+	_refresh()
+
+func _exit_tree() -> void:
+	if V2State.settings_changed.is_connected(_refresh):
+		V2State.settings_changed.disconnect(_refresh)
+	if V2State.state_changed.is_connected(_refresh):
+		V2State.state_changed.disconnect(_refresh)
+	if V2State.save_error.is_connected(_on_save_error):
+		V2State.save_error.disconnect(_on_save_error)
 
 func _build() -> void:
 	# Compact centered modal over dimmed room backdrop (no giant empty fullscreen box!)

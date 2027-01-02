@@ -46,14 +46,25 @@ func _ready() -> void:
 	V2State.state_changed.connect(_refresh)
 	V2State.settings_changed.connect(_refresh)
 	V2State.pause_changed.connect(_on_pause_changed)
-	V2State.toast_posted.connect(func(txt: String):
-		_hint_override = txt
-		_refresh_goal()
-	)
+	V2State.toast_posted.connect(_on_toast_posted)
 	var first_done: bool = bool(V2State.settings.get("first_run_done", false))
 	_show_screen("title" if first_done else "firstrun")
 	V2Audio.start_room_audio()
 	_layout()
+
+func _on_toast_posted(txt: String) -> void:
+	_hint_override = txt
+	_refresh_goal()
+
+func _exit_tree() -> void:
+	if V2State.state_changed.is_connected(_refresh):
+		V2State.state_changed.disconnect(_refresh)
+	if V2State.settings_changed.is_connected(_refresh):
+		V2State.settings_changed.disconnect(_refresh)
+	if V2State.pause_changed.is_connected(_on_pause_changed):
+		V2State.pause_changed.disconnect(_on_pause_changed)
+	if V2State.toast_posted.is_connected(_on_toast_posted):
+		V2State.toast_posted.disconnect(_on_toast_posted)
 
 func _build_all() -> void:
 	var bg := ColorRect.new()
@@ -307,7 +318,8 @@ func _build_active_pack_card(ap: Dictionary) -> void:
 	if st == "OPENING":
 		var info := Label.new()
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.text = V2Loc.tf("shelf_meta", [lv, int(stat["xp"]), V2Catalog.xp_for_next_level(lv), V2Palette.fmt_rub(V2Catalog.get_expected_value(cat, lv, V2State.has_gear("loupe"))), V2Palette.fmt_rub(rng.x), V2Palette.fmt_rub(rng.y)])
+		var bonus_pct: int = int(round((V2Catalog.category_mult(lv) - 1.0) * 100.0))
+		info.text = V2Loc.tf("shelf_lv_bonus", [lv, int(stat["xp"]), V2Catalog.xp_for_next_level(lv), bonus_pct]) + "\n" + V2Loc.tf("shelf_avg_range", [V2Palette.fmt_rub(V2Catalog.get_expected_value(cat, lv, V2State.has_gear("loupe"))), V2Palette.fmt_rub(rng.x), V2Palette.fmt_rub(rng.y)])
 		V2Palette.style_label(info, V2Palette.PAPER_MUTED, "small")
 		_right_body.add_child(info)
 
@@ -408,39 +420,67 @@ func _build_supplier_shelf() -> void:
 		_right_body.add_child(rc)
 
 	var cap: int = V2State.get_stack_cap()
+	var auto_q: Array = V2State.get_auto_queue()
 	for cat in V2Catalog.PACK_ORDER:
 		var def: Dictionary = V2Catalog.PACK_DEFS[cat]
 		var st: Dictionary = V2State.get_cat_stat(cat)
 		var unlocked: bool = bool(st["unlocked"])
 		var lv: int = int(st["lv"])
+		var xp: int = int(st["xp"])
+		var xp_need: int = V2Catalog.xp_for_next_level(lv)
+		var bonus_pct: int = int(round((V2Catalog.category_mult(lv) - 1.0) * 100.0))
 		var cost: int = int(def["cost"])
 		var cnt: int = V2State.get_stack_count(cat)
+		var auto_cnt: int = 0
+		for aq_item in auto_q:
+			if String((aq_item as Dictionary).get("cat", "")) == cat:
+				auto_cnt += 1
 		var rng: Vector2i = V2Catalog.get_display_range(cat, lv)
 		var ev: int = V2Catalog.get_expected_value(cat, lv, V2State.has_gear("loupe"))
 
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL_DK, V2Palette.CYAN if cnt > 0 else (V2Palette.EDGE_LT if unlocked else V2Palette.EDGE), 8, 2 if unlocked else 1))
+		card.add_theme_stylebox_override("panel", V2Palette.make_panel(V2Palette.PANEL_DK, V2Palette.CYAN if cnt > 0 else V2Palette.EDGE, 8, 1))
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 4)
 		card.add_child(cv)
 
+		var hdr_row := HBoxContainer.new()
 		var hdr := Label.new()
-		hdr.text = "%s · %s" % [V2Loc.t("cat_" + cat + "_name"), V2Palette.fmt_rub(cost)]
+		hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hdr.text = V2Loc.t("cat_" + cat + "_name")
 		V2Palette.style_label(hdr, V2Palette.AMBER if unlocked else V2Palette.EDGE_LT, "small", true)
-		cv.add_child(hdr)
+		hdr_row.add_child(hdr)
+		var pr_lbl := Label.new()
+		pr_lbl.text = V2Loc.tf("shelf_unit_price", [V2Palette.fmt_rub(cost)])
+		V2Palette.style_label(pr_lbl, V2Palette.CYAN if unlocked else V2Palette.EDGE_LT, "small", true)
+		hdr_row.add_child(pr_lbl)
+		cv.add_child(hdr_row)
 
 		if not unlocked:
 			var ul := Label.new()
 			ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ul.text = V2Loc.tf("shelf_locked_fmt", [String(def["unlock_cat"]), int(def["unlock_lv"]), V2Palette.fmt_rub(int(def["unlock_cash"]))])
+			ul.text = V2Loc.tf("shelf_locked_fmt", [V2Loc.t("cat_" + String(def["unlock_cat"]) + "_name"), int(def["unlock_lv"]), V2Palette.fmt_rub(int(def["unlock_cash"]))])
 			V2Palette.style_label(ul, V2Palette.PAPER_MUTED, "small")
 			cv.add_child(ul)
 			_right_body.add_child(card)
 			continue
 
+		var xp_lbl := Label.new()
+		xp_lbl.text = V2Loc.tf("shelf_lv_bonus", [lv, xp, xp_need, bonus_pct])
+		V2Palette.style_label(xp_lbl, V2Palette.PAPER, "small")
+		cv.add_child(xp_lbl)
+
+		var pb := ProgressBar.new()
+		pb.min_value = 0.0
+		pb.max_value = float(xp_need)
+		pb.value = float(xp)
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 6)
+		cv.add_child(pb)
+
 		var ml := Label.new()
 		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ml.text = V2Loc.tf("shelf_meta", [lv, int(st["xp"]), V2Catalog.xp_for_next_level(lv), V2Palette.fmt_rub(ev), V2Palette.fmt_rub(rng.x), V2Palette.fmt_rub(rng.y)])
+		ml.text = V2Loc.tf("shelf_avg_range", [V2Palette.fmt_rub(ev), V2Palette.fmt_rub(rng.x), V2Palette.fmt_rub(rng.y)])
 		V2Palette.style_label(ml, V2Palette.PAPER_MUTED, "small")
 		cv.add_child(ml)
 
@@ -450,9 +490,17 @@ func _build_supplier_shelf() -> void:
 		var max_b: int = V2State.get_max_buyable(cat)
 		for qm in ["1", "5", "10", "max"]:
 			var b := Button.new()
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if qm != "1" else Control.SIZE_EXPAND_FILL
 			b.custom_minimum_size = Vector2(0, 36)
-			b.text = "Max" if qm == "max" else qm
+			if qm == "1":
+				b.text = V2Loc.tf("shelf_buy_1", [V2Palette.fmt_rub(cost)])
+				b.size_flags_stretch_ratio = 2.1
+			elif qm == "max":
+				b.text = V2Loc.tf("shelf_buy_max", [max_b]) if max_b > 0 else V2Loc.t("shelf_buy_max_0")
+				b.size_flags_stretch_ratio = 1.2
+			else:
+				b.text = qm
+				b.size_flags_stretch_ratio = 0.7
 			b.disabled = (max_b <= 0) or (qm != "max" and max_b < int(qm))
 			V2Palette.style_button(b, "primary" if (qm == "1" and not b.disabled) else "secondary", "small", qm == "1")
 			var c_id := String(cat)
@@ -461,17 +509,17 @@ func _build_supplier_shelf() -> void:
 			row.add_child(b)
 			_buy_btns[cat + "_" + qm] = b
 
-		if cnt > 0:
+		if cnt > 0 or auto_cnt > 0:
 			var ar := HBoxContainer.new()
 			ar.add_theme_constant_override("separation", 4)
 			var sl := Label.new()
 			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sl.text = V2Loc.tf("shelf_stack", [cnt, cap])
+			sl.text = V2Loc.tf("shelf_counts", [cnt, cap, auto_cnt])
 			V2Palette.style_label(sl, V2Palette.CYAN, "small")
 			ar.add_child(sl)
-			if V2State.has_gear("auto_opener"):
+			if V2State.has_gear("auto_opener") and cnt > 0:
 				var ab := Button.new()
-				ab.custom_minimum_size = Vector2(110, 32)
+				ab.custom_minimum_size = Vector2(138, 32)
 				ab.text = V2Loc.tf("shelf_to_auto", [mini(5, cnt)])
 				V2Palette.style_button(ab, "accent", "small", true)
 				var c_id2 := String(cat)

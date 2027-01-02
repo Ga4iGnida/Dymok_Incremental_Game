@@ -19,7 +19,7 @@ func _run() -> void:
 	root.get_node("V2Audio").set_muted(true)
 
 	# 1. Version & isolated paths
-	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p2b", "project.godot version is 2.0.0-p2b")
+	_assert(String(ProjectSettings.get_setting("application/config/version")) == "2.0.0-p2c", "project.godot version is 2.0.0-p2c")
 	_assert(sm.PROFILE_PATH == "user://v2_profile.json" and sm.PROFILE_PATH != "user://save_v1.json", "V2 save path strictly isolated from RC7")
 
 	# 2. RU/EN key & format-specifier parity

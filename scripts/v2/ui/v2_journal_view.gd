@@ -21,6 +21,12 @@ func _ready() -> void:
 	_layout()
 	call_deferred("_layout")
 
+func _exit_tree() -> void:
+	if V2State.state_changed.is_connected(_refresh):
+		V2State.state_changed.disconnect(_refresh)
+	if V2State.settings_changed.is_connected(_refresh):
+		V2State.settings_changed.disconnect(_refresh)
+
 func _build() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color(0.04, 0.06, 0.09, 0.90)

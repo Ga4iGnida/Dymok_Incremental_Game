@@ -53,15 +53,22 @@ func _ready() -> void:
 	_load_assets()
 	resized.connect(_recompute_rects)
 	V2State.state_changed.connect(_on_state_changed)
-	V2State.settings_changed.connect(func():
-		_pop_text = ""
-		_pop_t = 0.0
-		_on_state_changed()
-	)
+	V2State.settings_changed.connect(_on_settings_changed)
 	V2State.result_pop.connect(_on_result_pop)
 	_on_state_changed()
 
+func _on_settings_changed() -> void:
+	_pop_text = ""
+	_pop_t = 0.0
+	_on_state_changed()
+
 func _exit_tree() -> void:
+	if V2State.state_changed.is_connected(_on_state_changed):
+		V2State.state_changed.disconnect(_on_state_changed)
+	if V2State.settings_changed.is_connected(_on_settings_changed):
+		V2State.settings_changed.disconnect(_on_settings_changed)
+	if V2State.result_pop.is_connected(_on_result_pop):
+		V2State.result_pop.disconnect(_on_result_pop)
 	_room_tex = null
 	_sleeve_closed = null
 	_sleeve_open = null
@@ -131,82 +138,75 @@ func is_grabbed() -> bool:
 	return _grabbed
 
 func _recompute_rects() -> void:
-	var tsz := Vector2(400.0, 225.0)
+	# Aligned directly to P2B-desk-art-original.png (768x512 nearest downsample)
+	var tsz := Vector2(768.0, 512.0)
 	var k: float = maxf(size.x / tsz.x, size.y / tsz.y)
-	var draw_sz := tsz * maxf(1.0, k)
+	var draw_sz := tsz * k
 	_room_rect = Rect2(round((size.x - draw_sz.x) * 0.5), round((size.y - draw_sz.y) * 0.5), round(draw_sz.x), round(draw_sz.y))
 	var rx := _room_rect.position.x
 	var ry := _room_rect.position.y
-	var sx := _room_rect.size.x / 400.0
-	var sy := _room_rect.size.y / 225.0
+	var rw := _room_rect.size.x
+	var rh := _room_rect.size.y
 
-	# Left wooden stock tray -> 2x2 physical stacks (L, F, P, C)
+	# Left 2x2 wooden tray compartments (normalized coords from original art)
 	_stack_rects.clear()
-	var tw: float = maxf(68.0, 40.0 * sx)
-	var th: float = maxf(48.0, 32.0 * sy)
-	var gx0: float = maxf(8.0, rx + 10.0 * sx)
-	var gy0: float = clampf(ry + 132.0 * sy, 16.0, maxf(16.0, size.y - th * 2.0 - 20.0))
-	var slots := [
-		["L", Vector2(gx0, gy0)],
-		["F", Vector2(gx0 + tw + 6.0, gy0)],
-		["P", Vector2(gx0, gy0 + th + 10.0)],
-		["C", Vector2(gx0 + tw + 6.0, gy0 + th + 10.0)],
-	]
-	for sl in slots:
-		_stack_rects[String(sl[0])] = Rect2(sl[1], Vector2(tw, th))
+	_stack_rects["L"] = Rect2(rx + rw * 0.025, ry + rh * 0.605, rw * 0.093, rh * 0.100)
+	_stack_rects["F"] = Rect2(rx + rw * 0.124, ry + rh * 0.605, rw * 0.090, rh * 0.100)
+	_stack_rects["P"] = Rect2(rx + rw * 0.008, ry + rh * 0.715, rw * 0.096, rh * 0.110)
+	_stack_rects["C"] = Rect2(rx + rw * 0.112, ry + rh * 0.715, rw * 0.092, rh * 0.110)
 
-	# Right steel machine bay -> Auto-Opener
-	var aw: float = maxf(88.0, 74.0 * sx)
-	var ah: float = round(aw * (68.0 / 80.0))
-	_auto_rect = Rect2(minf(size.x - aw - 8.0, rx + 314.0 * sx), clampf(ry + 136.0 * sy, 24.0, maxf(24.0, size.y - ah - 18.0)), aw, ah)
+	# Right oak workspace bay -> Auto-Opener machine (shredder_mk2 harmonized)
+	var aw: float = clampf(rw * 0.145, 96.0, 172.0)
+	var ah: float = round(aw * (136.0 / 112.0))
+	_auto_rect = Rect2(minf(size.x - aw - 8.0, rx + rw * 0.822), clampf(ry + rh * 0.575, 24.0, maxf(24.0, size.y - ah - 28.0)), aw, ah)
 
-	# Center cutting mat -> active pack carrier
-	var cx: float = size.x * 0.5
-	var mat_cy: float = clampf(ry + 168.0 * sy, size.y * 0.42, size.y * 0.68)
+	# Center dark-teal cutting mat (clear of HUD & labels)
+	var cx: float = clampf(rx + rw * 0.510, size.x * 0.36, size.x * 0.64)
+	var mat_cy: float = clampf(ry + rh * 0.728, size.y * 0.44, size.y * 0.72)
 	var ap: Dictionary = V2State.get_active_pack()
 	var cat: String = String(ap.get("cat", "L"))
 
 	if cat == "C":
 		var cw: float = minf(size.x * 0.68, 560.0)
-		var ch: float = minf(size.y * 0.66, 320.0)
-		_carrier_rect = Rect2(round(cx - cw * 0.5), round(clampf(mat_cy - ch * 0.55, 22.0, maxf(22.0, size.y - ch - 12.0))), round(cw), round(ch))
+		var ch: float = minf(size.y * 0.64, 310.0)
+		_carrier_rect = Rect2(round(cx - cw * 0.5), round(clampf(mat_cy - ch * 0.54, 24.0, maxf(24.0, size.y - ch - 12.0))), round(cw), round(ch))
 		_c_row_rects.clear()
 		var rtop: float = _carrier_rect.position.y + 52.0
 		var rh_row: float = maxf(44.0, (_carrier_rect.size.y - 66.0) / 4.0)
 		for i in range(4):
 			_c_row_rects.append(Rect2(_carrier_rect.position.x + 12.0, rtop + i * rh_row, _carrier_rect.size.x - 24.0, rh_row - 6.0))
 	elif cat == "F":
-		var fw: float = minf(size.x * 0.56, 400.0)
-		var fh: float = round(fw * (92.0 / 144.0))
-		_carrier_rect = Rect2(round(cx - fw * 0.5), round(clampf(mat_cy - fh * 0.52, 22.0, maxf(22.0, size.y - fh - 16.0))), round(fw), round(fh))
+		var fw: float = minf(size.x * 0.54, 420.0)
+		var fh: float = round(fw * (104.0 / 168.0))
+		_carrier_rect = Rect2(round(cx - fw * 0.5), round(clampf(mat_cy - fh * 0.50, 24.0, maxf(24.0, size.y - fh - 16.0))), round(fw), round(fh))
 		_f_zone_rects.clear()
-		var fsx: float = fw / 144.0
-		var fsy: float = fh / 92.0
-		for zx in [18.0, 56.0, 94.0]:
-			_f_zone_rects.append(Rect2(_carrier_rect.position.x + zx * fsx, _carrier_rect.position.y + 31.0 * fsy, 32.0 * fsx, 30.0 * fsy))
+		var fsx: float = fw / 168.0
+		var fsy: float = fh / 104.0
+		for zx in [22.0, 66.0, 110.0]:
+			_f_zone_rects.append(Rect2(_carrier_rect.position.x + zx * fsx, _carrier_rect.position.y + 36.0 * fsy, 36.0 * fsx, 34.0 * fsy))
 	elif cat == "P":
-		var pw: float = minf(size.x * 0.56, 380.0)
-		var ph: float = round(pw * (96.0 / 128.0))
-		_carrier_rect = Rect2(round(cx - pw * 0.5), round(clampf(mat_cy - ph * 0.55, 18.0, maxf(18.0, size.y - ph - 18.0))), round(pw), round(ph))
+		var pw: float = minf(size.x * 0.54, 390.0)
+		var ph: float = round(pw * (112.0 / 160.0))
+		_carrier_rect = Rect2(round(cx - pw * 0.5), round(clampf(mat_cy - ph * 0.52, 20.0, maxf(20.0, size.y - ph - 18.0))), round(pw), round(ph))
 		_p_seal_rects.clear()
 		var opt_w: float = maxf(64.0, (_carrier_rect.size.x - 48.0) / 3.0)
 		for i in range(3):
-			_p_seal_rects.append(Rect2(_carrier_rect.position.x + 12.0 + i * (opt_w + 12.0), _carrier_rect.position.y + 86.0, opt_w, 48.0))
-		_p_photo_rect = Rect2(_carrier_rect.position.x + 28.0, _carrier_rect.position.y + 148.0, _carrier_rect.size.x - 56.0, 42.0)
+			_p_seal_rects.append(Rect2(_carrier_rect.position.x + 12.0 + i * (opt_w + 12.0), _carrier_rect.position.y + 88.0, opt_w, 48.0))
+		_p_photo_rect = Rect2(_carrier_rect.position.x + 28.0, _carrier_rect.position.y + 150.0, _carrier_rect.size.x - 56.0, 42.0)
 	else:
-		var sw: float = minf(size.x * 0.48, 340.0)
-		var sh: float = round(sw * (84.0 / 128.0))
-		_carrier_rect = Rect2(round(cx - sw * 0.5), round(clampf(mat_cy - sh * 0.5, 24.0, maxf(24.0, size.y - sh - 16.0))), round(sw), round(sh))
-		var strip_y: float = _carrier_rect.position.y + sh * (35.0 / 84.0)
-		var hit_s: float = maxf(52.0, sh * 0.30)
-		_tab_rect = Rect2(round(_carrier_rect.position.x - hit_s * 0.12), round(strip_y - hit_s * 0.5), round(hit_s), round(hit_s))
+		var sw: float = minf(size.x * 0.48, 360.0)
+		var sh: float = round(sw * (104.0 / 160.0))
+		_carrier_rect = Rect2(round(cx - sw * 0.5), round(clampf(mat_cy - sh * 0.50, 24.0, maxf(24.0, size.y - sh - 16.0))), round(sw), round(sh))
+		var strip_y: float = _carrier_rect.position.y + sh * (41.0 / 104.0)
+		var hit_s: float = maxf(52.0, sh * 0.28)
+		_tab_rect = Rect2(round(_carrier_rect.position.x - hit_s * 0.08), round(strip_y - hit_s * 0.5), round(hit_s), round(hit_s))
 		var is_tut: bool = bool(ap.get("is_tutorial", false)) or bool(ap.get("is_rescue", false))
 		if is_tut:
-			_short_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.88), round(strip_y - hit_s * 0.5), round(hit_s), round(hit_s))
+			_short_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.92), round(strip_y - hit_s * 0.5), round(hit_s), round(hit_s))
 			_long_end_rect = Rect2()
 		else:
-			_short_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.88), round(strip_y + hit_s * 0.16), round(hit_s), round(hit_s))
-			_long_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.88), round(strip_y - hit_s * 1.16), round(hit_s), round(hit_s))
+			_short_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.92), round(strip_y + hit_s * 0.16), round(hit_s), round(hit_s))
+			_long_end_rect = Rect2(round(_carrier_rect.end.x - hit_s * 0.92), round(strip_y - hit_s * 1.16), round(hit_s), round(hit_s))
 
 func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
@@ -439,11 +439,11 @@ func _draw_exterior_smoke() -> void:
 		return
 	var rx := _room_rect.position.x
 	var ry := _room_rect.position.y
-	var sx := _room_rect.size.x / 400.0
-	var sy := _room_rect.size.y / 225.0
-	var vx: float = rx + (312.0 + fmod(_smoke_t * 8.0, 18.0)) * sx
-	var vy: float = ry + (20.0 - fmod(_smoke_t * 6.0, 10.0)) * sy
-	draw_rect(Rect2(vx, vy, 12.0 * sx, 3.0 * sy), Color(V2Palette.SMOKE.r, V2Palette.SMOKE.g, V2Palette.SMOKE.b, 0.28))
+	var rw := _room_rect.size.x
+	var rh := _room_rect.size.y
+	var vx: float = rx + rw * (0.690 + fmod(_smoke_t * 0.015, 0.055))
+	var vy: float = ry + rh * (0.125 - fmod(_smoke_t * 0.012, 0.045))
+	draw_rect(Rect2(vx, vy, 22.0, 5.0), Color(V2Palette.SMOKE.r, V2Palette.SMOKE.g, V2Palette.SMOKE.b, 0.24))
 
 func _draw_physical_stacks() -> void:
 	var fb: Font = V2Palette.get_font(true)
@@ -480,16 +480,16 @@ func _draw_auto_bay() -> void:
 	draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * pct, bar_bg.size.y)), V2Palette.CYAN if on else V2Palette.EDGE, true)
 	draw_rect(bar_bg, V2Palette.EDGE_LT, false, 1.0)
 	var f: Font = V2Palette.get_font(true)
-	draw_string(f, Vector2(_auto_rect.position.x, bar_bg.end.y + 18.0), "Q:%d" % qn if on else "OFF", HORIZONTAL_ALIGNMENT_CENTER, _auto_rect.size.x, V2Palette.size_for("small"), V2Palette.CYAN if on else V2Palette.CORAL)
+	draw_string(f, Vector2(_auto_rect.position.x - 8.0, bar_bg.end.y + 18.0), V2Loc.tf("auto_queue_lbl", [qn]) if on else "OFF", HORIZONTAL_ALIGNMENT_CENTER, _auto_rect.size.x + 16.0, V2Palette.size_for("small"), V2Palette.CYAN if on else V2Palette.CORAL)
 
 func _draw_desk_props() -> void:
 	var rx := _room_rect.position.x
 	var ry := _room_rect.position.y
-	var sx := _room_rect.size.x / 400.0
-	var sy := _room_rect.size.y / 225.0
+	var rw := _room_rect.size.x
+	var rh := _room_rect.size.y
 	var spots := {
-		"clamp": Rect2(rx + 106 * sx, ry + 124 * sy, 28 * sx, 28 * sy),
-		"loupe": Rect2(rx + 266 * sx, ry + 124 * sy, 28 * sx, 28 * sy),
+		"clamp": Rect2(rx + rw * 0.255, ry + rh * 0.560, 44.0, 44.0),
+		"loupe": Rect2(rx + rw * 0.720, ry + rh * 0.560, 44.0, 44.0),
 	}
 	for gid in spots.keys():
 		if V2State.has_gear(gid) and _prop_cache.get(gid) != null:

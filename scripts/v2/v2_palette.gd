@@ -4,9 +4,9 @@ extends RefCounted
 # DYM'OK V2 §10 Exact Palette
 const NIGHT := Color("#101820")
 const NIGHT_DEEP := Color("#0A0F16")
-const PANEL := Color("#192932")
-const PANEL_DK := Color("#121E26")
-const EDGE := Color("#45616B")
+const PANEL := Color("#131D24")
+const PANEL_DK := Color("#0E161C")
+const EDGE := Color("#3A525C")
 const EDGE_LT := Color("#688892")
 const PAPER := Color("#F2E6C9")
 const PAPER_MUTED := Color("#C9BFA5")
@@ -27,28 +27,42 @@ static var high_contrast: bool = false
 
 static var _px_reg: FontFile = null
 static var _px_bold: FontFile = null
-static var _sm_reg: Font = null
-static var _sm_bold: Font = null
-static var _ruble_fb: FontFile = null
+static var _sm_reg: FontVariation = null
+static var _sm_bold: FontVariation = null
+static var _ruble_fb: FontVariation = null
+static var _ruble_base: FontFile = null
 
 static func release_fonts() -> void:
 	if _px_reg != null:
 		_px_reg.fallbacks = []
 	if _px_bold != null:
 		_px_bold.fallbacks = []
+	if _sm_reg != null:
+		_sm_reg.base_font = null
+	if _sm_bold != null:
+		_sm_bold.base_font = null
+	if _ruble_fb != null:
+		_ruble_fb.base_font = null
 	_px_reg = null
 	_px_bold = null
 	_sm_reg = null
 	_sm_bold = null
 	_ruble_fb = null
+	_ruble_base = null
 
-static func _get_ruble_fallback() -> FontFile:
+static func _get_ruble_fallback() -> Font:
+	# Harmonized pixel-aliased ₽ glyph matched to TerminusTTF digit height & stroke weight
 	if _ruble_fb == null:
-		_ruble_fb = load("res://assets/fonts/PressStart2P-Regular.ttf") as FontFile
-		if _ruble_fb != null:
-			_ruble_fb.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-			_ruble_fb.hinting = TextServer.HINTING_NONE
-			_ruble_fb.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		_ruble_base = load("res://assets/fonts/GolosText.ttf") as FontFile
+		if _ruble_base != null:
+			_ruble_base.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+			_ruble_base.hinting = TextServer.HINTING_NONE
+			_ruble_base.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			var fv := FontVariation.new()
+			fv.base_font = _ruble_base
+			fv.variation_opentype = {"wght": 520}
+			fv.variation_transform = Transform2D(Vector2(0.82, 0.0), Vector2(0.0, 0.84), Vector2.ZERO)
+			_ruble_fb = fv
 	return _ruble_fb
 
 static func get_font(bold: bool = false, force_mode: String = "") -> Font:
@@ -103,7 +117,7 @@ static func size_for(role: String, force_scale: float = -1.0) -> int:
 		_:
 			return [20, 25, 30][idx]
 
-static func make_panel(bg: Color = PANEL, border: Color = EDGE, pad: int = 12, bw: int = 2) -> StyleBoxFlat:
+static func make_panel(bg: Color = PANEL, border: Color = EDGE, pad: int = 12, bw: int = 1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg if not high_contrast else NIGHT_DEEP
 	s.border_color = border if not high_contrast else PAPER
