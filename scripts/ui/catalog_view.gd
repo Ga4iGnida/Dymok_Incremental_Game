@@ -261,12 +261,13 @@ func _refresh() -> void:
 			Palette.style_label(t, Palette.GOLD if is_unread else (Palette.MAGENTA if unlocked else Palette.STEEL), 15, true)
 			var raw_title: String = Loc.pick(String(n["title_ru"]), String(n["title_en"]))
 			var clean_title: String = raw_title.replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
-			t.text = ((Loc.t("cat_unread_dot") if is_unread else "") + clean_title) if unlocked else "LOCKED // " + nid.to_upper()
+			t.text = ((Loc.t("cat_unread_dot") if is_unread else "") + clean_title) if unlocked else Loc.tf("cat_locked_note", [nid.to_upper()])
 			v.add_child(t)
 			var body := Label.new()
 			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			Palette.style_label(body, Palette.PAPER_LT if unlocked else Palette.MUTED, 14)
-			body.text = Loc.pick(String(n["ru"]), String(n["en"])) if unlocked else Loc.t("cat_note_locked")
+			var hint_d: Dictionary = DataRegistry.get_note_unlock_hint(nid)
+			body.text = Loc.pick(String(n["ru"]), String(n["en"])) if unlocked else Loc.pick(String(hint_d.get("ru", "")), String(hint_d.get("en", "")))
 			v.add_child(body)
 			if unlocked:
 				p.gui_input.connect(func(ev):
@@ -292,12 +293,15 @@ func _show_object(obj: Dictionary, found: bool) -> void:
 	_detail_icon.texture = PixelArt.get_object_art(obj) if found else PixelArt.get_silhouette(String(obj["icon"]), r)
 	if found:
 		var cnt := int(GameState.data["catalog"].get(obj["id"], 0))
+		var clue_tag: String = ("  " + Loc.t("desk_clue_tag")) if bool(obj.get("clue", false)) else ""
 		_detail_title.text = "%s\n%s" % [String(obj["code"]), Loc.pick(obj["name_ru"], obj["name_en"])]
 		_detail_title.add_theme_color_override("font_color", rcol)
-		_detail_meta.text = "[%s] · %s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt])]
-		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
+		_detail_meta.text = "[%s] · %s%s" % [Loc.t("class_" + r), Loc.tf("cat_found_count", [cnt]), clue_tag]
+		var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
+		var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
+		_detail_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"]) + (("\n\n" + rx_txt) if rx_txt != "" else "")
 	else:
-		_detail_title.text = "ЛОТ-???"
+		_detail_title.text = Loc.t("cat_unknown_lot")
 		_detail_title.add_theme_color_override("font_color", Palette.STEEL_LT)
 		_detail_meta.text = "[%s]" % Loc.t("class_" + r)
 		_detail_desc.text = Loc.t("cat_unknown")

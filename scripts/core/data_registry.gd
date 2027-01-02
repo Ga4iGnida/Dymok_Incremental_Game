@@ -462,3 +462,97 @@ static func node_cost(def: Dictionary, cur_lv: int) -> float:
 	if cur_lv <= 0 and float(def["base"]) == 0.0:
 		return 0.0
 	return round(float(def["base"]) * pow(float(def["grow"]), float(cur_lv)))
+
+# Package 4 (N2): 40 concise, characterful reactions for every find (original Dym'Ok tone, zero SCP)
+const OBJECT_REACTIONS := {
+	"dym_001": {"ru": "Короб выдыхает тёплый пар двух городов и ждёт твоего решения.", "en": "The crate exhales two cities' fog and waits for your call."},
+	"dym_002": {"ru": "Под чашкой остался обугленный круг — ровно под угол короба 001.", "en": "Left a charred ring under the mug — exact match for Crate #001."},
+	"dym_003": {"ru": "На обороте проступает наш адрес. Касса вернула бы минус — не трогай.", "en": "Our address bleeds through the back. Don't try refunding this."},
+	"dym_004": {"ru": "Тихо шипит, будто отработал 14-часовую смену без перекура.", "en": "Hisses faintly like it just survived a 14-hour shift solo."},
+	"dym_005": {"ru": "Ровные дырки по краю — почерк пепельного жука.", "en": "Clean staircase bites along the edge — Ash Beetle signature."},
+	"dym_006": {"ru": "Этикетка пахнет мандаринами и красноярским ночным снегом.", "en": "Label smells like tangerines and midnight Krasnoyarsk snow."},
+	"dym_007": {"ru": "Угол штампа сходится со старым договором аренды из шкафа.", "en": "Stamp corner matches the old lease tucked in the locker."},
+	"dym_008": {"ru": "Синий оттиск «ПОХУЙ» — отдельно от кассового штампа ККТ.", "en": "Blue 'WHATEVER' imprint — definitely not the official KKT stamp."},
+	"dym_009": {"ru": "Хвост под ковриком прячет монетку, но кассу не ворует.", "en": "Tucks a decoy coin under the mat without touching your till."},
+	"dym_010": {"ru": "Кассир давно зачеркнул 99% — скидка чисто для легенды.", "en": "Clerk crossed out 99% years ago — pure shift-break myth."},
+	"dym_011": {"ru": "Живёт до первой проверки старшего. Проверим, кто быстрее.", "en": "Holds up right until the shift lead walks in."},
+	"dym_012": {"ru": "★ Улика: скатилась датой 2007 наружу — сверь с накладной №017.", "en": "★ Clue: rolled out showing '2007' — cross-check with Invoice #017."},
+	"dym_013": {"ru": "Спинка сама развернулась к столу, где лежит кривой акт.", "en": "Backrest pivoted straight toward the fudged invoice."},
+	"dym_014": {"ru": "★ Улика: кадр 02:44 — на обеих руках одинаковый шрам у запястья.", "en": "★ Clue: frame 02:44 — same wrist scar on both sides of the counter."},
+	"dym_015": {"ru": "Оставил мокрый след прямо под щелью холодильника.", "en": "Left a damp trail leading straight under the fridge gap."},
+	"dym_016": {"ru": "Карандашный счёт оборван на последней засечке от А.", "en": "Pencil tally stops abruptly at A.'s last mark."},
+	"dym_017": {"ru": "★ Улика: под копиркой проступает старая сумма 33 087 ₽.", "en": "★ Clue: original 33,087 ₽ bleeds right through the carbon sheet."},
+	"dym_018": {"ru": "Три нуля под наклейкой — честный «0» в кассе.", "en": "Three dead zeros under the sticker — honest 0 in the till."},
+	"dym_019": {"ru": "Потёртый пластик, фамилии меняются к рассвету.", "en": "Scuffed plastic badge; names shift before dawn."},
+	"dym_020": {"ru": "Краска на зубце совпадает с замком нашей подсобки.", "en": "Paint chip on the teeth matches our own backroom latch."},
+	"dym_021": {"ru": "Похож на покупного жука, только брюшко в свежей смоле.", "en": "Looks like our helper beetle, freshly glossed in tar."},
+	"dym_022": {"ru": "Лента приветствует сменой, но сейф не трогает.", "en": "Tape prints a cheeky hello without touching your save."},
+	"dym_023": {"ru": "★ Улика: жилы обрезаны, но на 14-м кадре видна наша рука.", "en": "★ Clue: snipped copper leads, yet frame 14 shows our own hand."},
+	"dym_024": {"ru": "Тяжёлая рукоять Р.М. — шлёпает только во время ЧП.", "en": "Heavy R.M. handle — only bites during live audits."},
+	"dym_025": {"ru": "Два акта в пепел, заявление на отпуск нетронуто.", "en": "Two excuses torched; vacation form untouched."},
+	"dym_026": {"ru": "Росчерк внизу совпадает с первой ночной накладной.", "en": "Signature loop matches the very first waybill."},
+	"dym_027": {"ru": "Сломанная резьба 2019-го — на 777 теперь стоит другой болт.", "en": "2019 stripped thread — someone swapped the bolt on 777."},
+	"dym_028": {"ru": "Дужка открывается только на старом акте о бое.", "en": "Shackle only pops on the old breakage write-off."},
+	"dym_029": {"ru": "Выбита стрелка обратной тяги — работать лучше вдвоём с КРСК.", "en": "Stamped backdraft arrow — definitely a two-city job."},
+	"dym_030": {"ru": "На конверте карандашом: «старшему смены».", "en": "Pencil scrawl on the envelope: 'for the shift lead'."},
+	"dym_031": {"ru": "Плотный мениск внутри. Реальная цена — только в чеке.", "en": "Dense meniscus inside. Actual payout sits on the receipt."},
+	"dym_032": {"ru": "Одна и та же царапина на обеих половинках монеты.", "en": "Same tiny scratch runs across both halves."},
+	"dym_033": {"ru": "Складки фильтра чистые — заметно глушит гул пола.", "en": "Clean pleated filter — noticeably softens the floor hum."},
+	"dym_034": {"ru": "Кнопка стёрта до металла. Подпись на дне: «06:55».", "en": "Button worn down to brass. Scratched '06:55' underneath."},
+	"dym_035": {"ru": "★ Улика: медный коаксиал 1998 года тянет ответ из Взлётки.", "en": "★ Clue: 1998 coax cable still carries Vzlyotka's knock."},
+	"dym_036": {"ru": "Оставляет белёсое пятно, но архивную копию не стирает.", "en": "Leaves a pale spot, never erases your archived log."},
+	"dym_037": {"ru": "★ Улика: печать совмещается с современной — «ОДИН ВДОХ».", "en": "★ Clue: old stamp aligns with today's — 'ONE BREATH'."},
+	"dym_038": {"ru": "Матовая пробка без бликов — на миг замирает тяга в трубе.", "en": "Matte plug with zero glare — briefly silences the duct."},
+	"dym_039": {"ru": "На изнанке след снятой нашивки прежней точки.", "en": "Stitch outline of a removed patch from an earlier shop."},
+	"dym_040": {"ru": "★ Улика: свежая царапина с твоим номером смены на обороте.", "en": "★ Clue: fresh scratch with your shift number on the back."},
+}
+
+# Package 4 (N5): Localized unlock clues for all 18 notes
+const NOTE_UNLOCK_HINTS := {
+	"n01": {"ru": "Откроется после первой коробки.", "en": "Unlocks after crate #1."},
+	"n02": {"ru": "Откроется к 5-й вскрытой коробке.", "en": "Unlocks by crate #5."},
+	"n03": {"ru": "Откроется на партиях после 5-й коробки.", "en": "Unlocks from deliveries after crate #5."},
+	"n04": {"ru": "Накопи 18 Золы через шредер.", "en": "Reach 18 Ash using the shredder."},
+	"n05": {"ru": "Переживи первую проверку ККТ.", "en": "Encounter the first KKT audit."},
+	"n06": {"ru": "Доступно с Партии 2 «ДЫМ-ЛОТО».", "en": "Unlocks once Batch 2 is open."},
+	"n07": {"ru": "Найми первого Пепельного жука.", "en": "Hire your first Ash Beetle."},
+	"n08": {"ru": "Доступно с Партии 3 (Сургуч).", "en": "Unlocks once Batch 3 is open."},
+	"n09": {"ru": "Открой автомат «ДЫМ'ОК-777» (55K оборот).", "en": "Unlock DYM'OK-777 (55K turnover)."},
+	"n10": {"ru": "Вскрой Партию 4 (Жестянка).", "en": "Open Batch 4 (Mystery Tin)."},
+	"n11": {"ru": "Доступно с Партии 3 (Сургуч).", "en": "Unlocks once Batch 3 is open."},
+	"n12": {"ru": "Переживи проверку камеры над кассой.", "en": "Encounter the office CCTV audit."},
+	"n13": {"ru": "Открой канал КРСК (2.4M оборот).", "en": "Unlock KRSK duct (2.4M turnover)."},
+	"n14": {"ru": "Сделай первую конденсацию в КРСК.", "en": "Perform your first KRSK condense."},
+	"n15": {"ru": "Вскрой Партию 5 (Папка).", "en": "Open Batch 5 (Security Folder)."},
+	"n16": {"ru": "Вскрой Партию 6 (Ремкомплект шахты).", "en": "Open Batch 6 (Shaft Repair Kit)."},
+	"n17": {"ru": "Доберись до 20M оборота.", "en": "Reach 20M turnover."},
+	"n18": {"ru": "Прими решение по Коробке №001.", "en": "Make your choice on Crate #001."},
+}
+
+# Package 4 (N3): 6 concise milestone story beats shown non-blockingly on Desk
+const STORY_BEATS := [
+	{"id":"beat_van","title_ru":"23:14 · У КРЫЛЬЦА","title_en":"23:14 · DOORSTEP",
+		"ru":"Белая «Газель» без номеров сбросила коробки и ушла в мороз. В накладной одно слово: «переброс».","en":"White plate-less van dumped crates and vanished into frost. Slip reads: 'transfer'."},
+	{"id":"beat_floor","title_ru":"00:12 · ПОД ПЛИТКОЙ","title_en":"00:12 · HOT TILE",
+		"ru":"На улице −36°C, а шов под ногами тёплый и пахнет виноградом. Дворовый кот свалил в форточку.","en":"It's −36°C outside, yet the floor seam glows warm with grape fog. The cat already bailed."},
+	{"id":"beat_shred","title_ru":"01:05 · ПЕРВЫЙ ПОМОЛ","title_en":"01:05 · FIRST SHRED",
+		"ru":"Шредер проглотил левый чек — и гул в шахте стал тише. Кажется, эта железяка держит подсобку.","en":"The shredder chewed the stray receipt — and the shaft hum dropped. It keeps this room steady."},
+	{"id":"beat_777","title_ru":"02:20 · БЕЗ РОЗЕТКИ","title_en":"02:20 · UNPLUGGED",
+		"ru":"Вилка «ДЫМ'ОК-777» валяется на полу, но барабаны ожили от золы. Кто-то оставил записку внутри.","en":"777's plug is resting on the floor, yet the reels wake up on pure ash."},
+	{"id":"beat_krsk","title_ru":"03:48 · ОТВЕТ ВЗЛЁТКИ","title_en":"03:48 · VZLYOTKA KNOCK",
+		"ru":"Два стука по коаксиалу 1998 года. Красноярск на линии: «Брат, держи клапан — у нас то же самое!»","en":"Two knocks on the 1998 coax. Krasnoyarsk is live: 'Hold the valve — same fog here!'"},
+	{"id":"beat_001","title_ru":"05:55 · ПОДЪЁМ №001","title_en":"05:55 · CRATE #001",
+		"ru":"Линолеум разошёлся сам. На стол встал самодельный Короб-Кальян 1998. Пора решать, как закрыть ночь.","en":"The linoleum parted. The 1998 Hookah-Crate rests on your mat. Time to end this shift."},
+]
+
+static func get_object_reaction(id: String) -> Dictionary:
+	return OBJECT_REACTIONS.get(id, {"ru": "", "en": ""})
+
+static func get_note_unlock_hint(id: String) -> Dictionary:
+	return NOTE_UNLOCK_HINTS.get(id, {"ru": "", "en": ""})
+
+static func get_story_beat(id: String) -> Dictionary:
+	for b in STORY_BEATS:
+		if String(b["id"]) == id:
+			return b
+	return {}

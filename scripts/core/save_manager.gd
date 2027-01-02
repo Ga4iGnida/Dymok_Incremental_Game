@@ -23,6 +23,7 @@ func default_settings() -> Dictionary:
 		"ambient_volume": 0.60,
 		"reduced_motion": false,
 		"one_hand_scratch": false,
+		"ui_scale": 1.0,
 	}
 
 func load_settings() -> Dictionary:
@@ -49,6 +50,9 @@ func load_settings() -> Dictionary:
 		out["reduced_motion"] = bool(raw["reduced_motion"])
 	if raw.has("one_hand_scratch") and typeof(raw["one_hand_scratch"]) == TYPE_BOOL:
 		out["one_hand_scratch"] = bool(raw["one_hand_scratch"])
+	if raw.has("ui_scale") and (typeof(raw["ui_scale"]) == TYPE_INT or typeof(raw["ui_scale"]) == TYPE_FLOAT):
+		var sc: float = float(raw["ui_scale"])
+		out["ui_scale"] = 1.5 if sc >= 1.4 else (1.25 if sc >= 1.15 else 1.0)
 	return out
 
 func write_settings(settings: Dictionary) -> bool:
@@ -64,6 +68,9 @@ func write_settings(settings: Dictionary) -> bool:
 		clean["reduced_motion"] = bool(settings["reduced_motion"])
 	if settings.has("one_hand_scratch"):
 		clean["one_hand_scratch"] = bool(settings["one_hand_scratch"])
+	if settings.has("ui_scale"):
+		var sc: float = float(settings["ui_scale"])
+		clean["ui_scale"] = 1.5 if sc >= 1.4 else (1.25 if sc >= 1.15 else 1.0)
 	var temp_path: String = SETTINGS_PATH + ".tmp"
 	var f := FileAccess.open(temp_path, FileAccess.WRITE)
 	if f == null:
@@ -120,6 +127,7 @@ func default_data() -> Dictionary:
 		"catalog": {},
 		"notes": [],
 		"read_notes": [],
+		"seen_beats": [],
 		"ending_seen": "",
 		"cycle_ending_chosen": "",
 		"endings_unlocked": [],
@@ -330,6 +338,8 @@ func sanitize(raw: Dictionary) -> Dictionary:
 						"curator_cd": clampf(float(raw_au.get("curator_cd", 4.0)), 0.0, 20.0),
 						"fines": maxi(0, int(raw_au.get("fines", 0))),
 						"ok_actions": maxi(0, int(raw_au.get("ok_actions", 0))),
+						"smoke_cleared": maxi(0, int(raw_au.get("smoke_cleared", 0))),
+						"clip_pulled": bool(raw_au.get("clip_pulled", false)),
 					}
 				break
 	out["active_audit"] = clean_audit
@@ -382,6 +392,15 @@ func sanitize(raw: Dictionary) -> Dictionary:
 	out["helper_mode"] = hm if (hm in ["auto_dups", "preserve_seals"]) else "auto_dups"
 	var ce: String = String(out.get("cycle_ending_chosen", ""))
 	out["cycle_ending_chosen"] = ce if (ce in ["", "a", "b"]) else ""
+
+	var clean_beats: Array = []
+	var raw_beats: Variant = out.get("seen_beats", [])
+	if typeof(raw_beats) == TYPE_ARRAY:
+		for bid in (raw_beats as Array):
+			var bs: String = String(bid)
+			if bs != "" and not clean_beats.has(bs) and clean_beats.size() < 24:
+				clean_beats.append(bs)
+	out["seen_beats"] = clean_beats
 
 	out["sfx_volume"] = clampf(float(out["sfx_volume"]), 0.0, 1.0)
 	out["selected_tier"] = clampi(int(out["selected_tier"]), 0, 5)

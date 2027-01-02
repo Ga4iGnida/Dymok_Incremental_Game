@@ -207,8 +207,14 @@ func _draw() -> void:
 
 	var is_kkt: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "kkt_audit" and GameState.pending_gold_receipts > 0
 	if is_kkt:
-		draw_rect(Rect2(34, 198, 212, 26), Color(0.05, 0.04, 0.02, 0.88))
-		draw_string(Palette.get_ui_font(), Vector2(36, 216), Loc.t("shred_paused_kkt"), HORIZONTAL_ALIGNMENT_CENTER, 208, 12, Palette.GOLD)
+		draw_rect(Rect2(24, 198, 232, 28), Color(0.28, 0.04, 0.04, 0.92))
+		draw_rect(Rect2(24, 198, 232, 28), Palette.RED_LT, false, 2.0)
+		draw_string(Palette.get_ui_font(), Vector2(26, 217), Loc.t("desk_gold_receipt_warn"), HORIZONTAL_ALIGNMENT_CENTER, 228, 12, Palette.GOLD)
+	var is_clip: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false))
+	if is_clip and not is_kkt:
+		draw_rect(Rect2(24, 198, 232, 26), Color(0.18, 0.09, 0.02, 0.90))
+		draw_rect(Rect2(24, 198, 232, 26), Palette.AMBER, false, 2.0)
+		draw_string(Palette.get_ui_font(), Vector2(26, 216), Loc.t("clip_pull_btn"), HORIZONTAL_ALIGNMENT_CENTER, 228, 11, Palette.AMBER)
 
 	if jammed and not GameState.is_reduced_motion() and int(Time.get_ticks_msec() / 180) % 2 == 0:
 		draw_rect(Rect2(20, 62, w - 40, 232), Color(1.0, 0.25, 0.25, 0.24))

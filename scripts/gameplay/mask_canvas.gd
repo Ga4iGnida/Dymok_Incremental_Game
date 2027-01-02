@@ -7,6 +7,7 @@ signal seal_popped(global_pos: Vector2)
 signal progress_changed(pct: float)
 signal scratcher_choice_ready
 signal latch_released(side: String)
+signal material_action_changed(label_key: String)
 
 const GRID_W := 80
 const GRID_H := 52
@@ -18,7 +19,10 @@ var tier: int = 0
 var hp: PackedByteArray = PackedByteArray()
 var max_hp: PackedByteArray = PackedByteArray()
 var total_cells: int = GRID_W * GRID_H
+var _solid_cells: int = GRID_W * GRID_H
 var cleared_cells: int = 0
+var _active_cd_indices: Array[int] = []
+var _last_mat_key: String = ""
 var seal_center: Vector2i = Vector2i(GRID_W / 2, GRID_H / 2)
 var seal_radius: int = 7
 var seal_hp: int = 2
@@ -106,7 +110,7 @@ func get_open_threshold() -> float:
 	return maxf(0.45, threshold)
 
 func get_effective_progress() -> float:
-	var raw_pct: float = float(cleared_cells) / float(total_cells)
+	var raw_pct: float = float(cleared_cells) / float(maxi(1, _solid_cells))
 	return clampf(raw_pct / get_open_threshold(), 0.0, 1.0)
 
 func spawn_parcel(new_tier: int) -> void:
@@ -129,6 +133,8 @@ func spawn_parcel(new_tier: int) -> void:
 	hp.resize(total_cells)
 	max_hp.resize(total_cells)
 	_hit_cooldown.fill(0.0)
+	_active_cd_indices.clear()
+	_last_mat_key = ""
 	cleared_cells = 0
 	is_open = false
 	open_anim = 0.0
@@ -141,18 +147,85 @@ func spawn_parcel(new_tier: int) -> void:
 		clampi(int(pre.get("seal_y", 23 if tier == 0 else 26)), 16, GRID_H - 16)
 	)
 	var base_h: int = int(pdef["hp"])
-	hp.fill(base_h)
-	max_hp.fill(base_h)
-
 	_wrap_base_img = _get_wrap_image(tier)
+	# Silhouette-ready mask calibration: transparent outer pixels don't block 100% completion!
+	_solid_cells = 0
+	for y in range(GRID_H):
+		for x in range(GRID_W):
+			var idx: int = y * GRID_W + x
+			var a: float = _wrap_base_img.get_pixel(mini(TEX_W - 1, x * CELL_PX + CELL_PX / 2), mini(TEX_H - 1, y * CELL_PX + CELL_PX / 2)).a
+			if a < 0.1:
+				hp[idx] = 0
+				max_hp[idx] = 0
+			else:
+				hp[idx] = base_h
+				max_hp[idx] = base_h
+				_solid_cells += 1
+	if _solid_cells < 100:
+		hp.fill(base_h)
+		max_hp.fill(base_h)
+		_solid_cells = total_cells
 	_wrap_img = _wrap_base_img.duplicate() as Image
 	if _wrap_tex == null:
 		_wrap_tex = ImageTexture.create_from_image(_wrap_img)
 	else:
 		_wrap_tex.update(_wrap_img)
 	_inner_tex = _get_inner_tex(tier)
+	material_action_changed.emit("")
 	progress_changed.emit(0.0)
 	queue_redraw()
+
+func get_material_action_key() -> String:
+	if is_open:
+		return ""
+	var pct: float = get_effective_progress()
+	match tier:
+		0:
+			return "mat_act_p1" if seal_broken else ""
+		1:
+			return "mat_act_p2" if (pct >= 0.45 and pct < 0.96) else ""
+		2:
+			return "mat_act_p3" if seal_broken else ""
+		3:
+			return "mat_act_p4" if pct >= 0.35 else ""
+		4:
+			return "mat_act_p5" if pct >= 0.40 else ""
+		5:
+			return "mat_act_p6" if (latch_left_open and latch_right_open) else ""
+	return ""
+
+func trigger_material_action() -> bool:
+	var key: String = get_material_action_key()
+	if key == "" or is_open:
+		return false
+	match tier:
+		0: # P1 Quick Tear
+			force_open()
+		1: # P2 Safe Cashout x1.35
+			cashout_scratcher_safe()
+		2: # P3 Wax Mold (+35% bonus Ash)
+			var bonus_ash: float = round(float(DataRegistry.get_parcel(2)["base_ash"]) * 0.35 * float(GameState.stats.get("ash_mult", 1.0)))
+			GameState.add_ash(bonus_ash)
+			AudioSynth.play("stamp", 1.1, -4.0)
+			force_open()
+		3: # P4 Quiet Pop-Tab (calms active CCTV camera if open)
+			if not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "curator_eye" and bool(GameState.active_audit.get("curator_open", false)):
+				GameState.active_audit["curator_open"] = false
+				GameState.active_audit["ok_actions"] = int(GameState.active_audit.get("ok_actions", 0)) + 1
+				GameState.add_ash(35.0 * float(GameState.stats.get("ash_mult", 1.0)))
+			AudioSynth.play("latch", 1.2, -5.0)
+			force_open()
+		4: # P5 Stamp & Reconcile 33,087 (+20% bonus Cash)
+			var bonus_c: float = round(float(DataRegistry.get_parcel(4)["base_cash"]) * 0.20 * float(GameState.stats.get("cash_mult", 1.0)))
+			GameState.add_tugriki(bonus_c)
+			AudioSynth.play("stamp", 1.0, -4.0)
+			force_open()
+		5: # P6 Dispatch Part to KRSK (+6 Mist directly)
+			if GameState.is_krsk_unlocked():
+				GameState.add_mist(6.0 * float(GameState.stats.get("mist_mult", 1.0)))
+			AudioSynth.play("vent", 1.05, -4.0)
+			force_open()
+	return true
 
 func cashout_scratcher_safe() -> void:
 	if tier != 1 or is_open:
@@ -169,14 +242,23 @@ func cashout_scratcher_safe() -> void:
 func _process(delta: float) -> void:
 	if GameState.is_paused():
 		return
-	for i in range(total_cells):
-		if _hit_cooldown[i] > 0.0:
-			_hit_cooldown[i] = maxf(0.0, _hit_cooldown[i] - delta)
+	# T5: tick only active hit-cooldown cells instead of scanning all 4,160 every frame
+	if not _active_cd_indices.is_empty():
+		var keep_cd: Array[int] = []
+		for ci in _active_cd_indices:
+			var nv: float = _hit_cooldown[ci] - delta
+			if nv > 0.0:
+				_hit_cooldown[ci] = nv
+				keep_cd.append(ci)
+			else:
+				_hit_cooldown[ci] = 0.0
+		_active_cd_indices = keep_cd
 	if _key_peel_cd > 0.0:
 		_key_peel_cd = maxf(0.0, _key_peel_cd - delta)
 	if is_open:
-		open_anim = minf(1.0, open_anim + delta * 3.2)
-		queue_redraw()
+		if open_anim < 1.0:
+			open_anim = minf(1.0, open_anim + delta * 3.2)
+			queue_redraw()
 	elif _dirty:
 		_wrap_tex.update(_wrap_img)
 		_dirty = false
@@ -292,6 +374,8 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 				continue
 			if _hit_cooldown[idx] > 0.0 and not from_helper:
 				continue
+			if _hit_cooldown[idx] <= 0.0:
+				_active_cd_indices.append(idx)
 			_hit_cooldown[idx] = 0.075
 			var new_hp: int = maxi(0, int(hp[idx]) - power)
 			hp[idx] = new_hp
@@ -330,6 +414,10 @@ func scratch_circle(gx: float, gy: float, r_cells: float, power: int, from_helpe
 		if tier == 1 and not scratcher_choice_emitted and eff_pct >= 0.45 and eff_pct < 0.96:
 			scratcher_choice_emitted = true
 			scratcher_choice_ready.emit()
+		var mk: String = get_material_action_key()
+		if mk != _last_mat_key:
+			_last_mat_key = mk
+			material_action_changed.emit(mk)
 		progress_changed.emit(eff_pct)
 		if eff_pct >= 1.0:
 			force_open()

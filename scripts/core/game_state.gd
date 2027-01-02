@@ -15,6 +15,7 @@ signal run_replaced
 signal recovery_needed(info: Dictionary)
 signal save_status_changed(ok: bool, msg: String)
 signal auto_dup_logged(line: String)
+signal story_beat_triggered(beat: Dictionary)
 
 var data: Dictionary = {}
 var settings: Dictionary = {}
@@ -76,6 +77,7 @@ func _ready() -> void:
 	AudioSynth.music_volume = float(settings.get("music_volume", 0.55))
 	AudioSynth.ambient_volume = float(settings.get("ambient_volume", 0.60))
 	AudioSynth.apply_volumes()
+	Palette.font_scale = float(settings.get("ui_scale", 1.0))
 	recalc_stats()
 	if save_locked:
 		call_deferred("_emit_recovery")
@@ -194,6 +196,60 @@ func set_ambient_volume(v: float, persist: bool = true) -> void:
 		SaveManager.write_settings(settings)
 		settings_changed.emit()
 
+func set_ui_scale(v: float) -> void:
+	var snapped: float = 1.5 if v >= 1.4 else (1.25 if v >= 1.15 else 1.0)
+	settings["ui_scale"] = snapped
+	Palette.font_scale = snapped
+	SaveManager.write_settings(settings)
+	settings_changed.emit()
+	lang_changed.emit()
+	state_changed.emit()
+
+func trigger_story_beat(beat_id: String) -> bool:
+	var seen: Array = data.get("seen_beats", [])
+	if seen.has(beat_id):
+		return false
+	var b: Dictionary = DataRegistry.get_story_beat(beat_id)
+	if b.is_empty():
+		return false
+	seen.append(beat_id)
+	data["seen_beats"] = seen
+	story_beat_triggered.emit(b)
+	return true
+
+func use_exhaust_fan() -> int:
+	if active_audit.is_empty() or String(active_audit.get("id", "")) != "smoke_leak":
+		return 0
+	active_audit["smoke_cleared"] = int(active_audit.get("smoke_cleared", 0)) + 1
+	active_audit["ok_actions"] = int(active_audit.get("ok_actions", 0)) + 1
+	AudioSynth.play("vent", 1.15, -5.0)
+	toast_posted.emit(Loc.t("fan_cleared_toast"), Palette.CYAN)
+	state_changed.emit()
+	return int(active_audit["smoke_cleared"])
+
+func writeoff_gold_receipt() -> bool:
+	if pending_gold_receipts <= 0:
+		return false
+	pending_gold_receipts = maxi(0, pending_gold_receipts - 1)
+	_enqueue_scrap(int(data.get("selected_tier", 0)), 1)
+	AudioSynth.play("stamp_idle", 1.0, -6.0)
+	toast_posted.emit(Loc.t("kkt_writeoff_toast"), Palette.PAPER_LT)
+	state_changed.emit()
+	return true
+
+func pull_paperclip_safe() -> bool:
+	if active_audit.is_empty() or String(active_audit.get("id", "")) != "clip_jam":
+		return false
+	if bool(active_audit.get("clip_pulled", false)):
+		return false
+	active_audit["clip_pulled"] = true
+	active_audit["ok_actions"] = int(active_audit.get("ok_actions", 0)) + 1
+	data["shred_heat"] = maxf(0.0, float(data.get("shred_heat", 0.0)) - 20.0)
+	AudioSynth.play("latch", 1.1, -5.0)
+	toast_posted.emit(Loc.t("clip_pulled_toast"), Palette.TOXIC)
+	state_changed.emit()
+	return true
+
 func has_ending(which: String) -> bool:
 	return (data.get("endings_unlocked", []) as Array).has(which)
 
@@ -205,9 +261,19 @@ func toggle_helper_mode() -> void:
 	state_changed.emit()
 
 func _process(delta: float) -> void:
-	var dt: float = minf(delta, 0.05)
 	if not in_game or is_paused():
 		return
+	step_simulation(delta)
+
+# T3: FPS-invariant simulation step using deterministic <=0.05s sub-steps
+func step_simulation(delta: float) -> void:
+	var rem: float = minf(maxf(0.0, delta), 0.25)
+	while rem > 0.0001:
+		var dt: float = minf(rem, 0.05)
+		rem -= dt
+		_step_once(dt)
+
+func _step_once(dt: float) -> void:
 	data["total_playtime"] = float(data["total_playtime"]) + dt
 	data["cycle_playtime"] = float(data.get("cycle_playtime", 0.0)) + dt
 	if not combo_paused and combo_timer > 0.0:
@@ -248,12 +314,12 @@ func _process(delta: float) -> void:
 			_last_mist_notify_bucket = mist_b
 			if float(data["mist"]) >= krsk_upgrade_cost("sync"):
 				buff_dirty = true
-	# Anti-grind helper auto-batching for routine duplicates (G1, G9, G10)
+	# Bulk Duplicate Belt for routine duplicates (G1, G9, G10, B1/B5)
 	var has_crew: bool = int(stats.get("beetle", 0.0)) > 0 or int(stats.get("intern", 0.0)) > 0
 	if has_crew and get_helper_mode() == "auto_dups":
 		_auto_dup_cd -= dt * float(stats.get("helper_spd", 1.0))
 		if _auto_dup_cd <= 0.0:
-			_auto_dup_cd = 3.4
+			_auto_dup_cd = 2.4
 			_process_auto_dup()
 	_autosave_cd -= dt
 	if _autosave_cd <= 0.0:
@@ -263,28 +329,35 @@ func _process(delta: float) -> void:
 		state_changed.emit()
 
 func _process_auto_dup() -> void:
-	# Never silently eat a new discovery or story note — auto-batch ONLY already-seen duplicates!
+	# Never silently eat a new discovery, clue, or story note — bulk-belt ONLY known routine duplicates!
 	var t: int = int(data.get("selected_tier", 0))
 	var pdef: Dictionary = DataRegistry.get_parcel(t)
 	var cat: Dictionary = data.get("catalog", {})
 	var seen_pool: Array = []
 	for o in DataRegistry.OBJECTS:
 		var oid: String = String(o["id"])
-		if oid != "dym_001" and cat.has(oid) and String(o["rarity"]) in ["safe", "euclid"]:
+		if oid != "dym_001" and not bool(o.get("clue", false)) and cat.has(oid) and String(o["rarity"]) in ["safe", "euclid"]:
 			seen_pool.append(o)
 	if seen_pool.is_empty():
 		return
-	var obj: Dictionary = seen_pool[_rng.randi_range(0, seen_pool.size() - 1)]
+	var crew_sum: int = int(stats.get("beetle", 0.0)) + int(stats.get("intern", 0.0))
+	var batch_n: int = clampi(1 + int(crew_sum / 2), 1, 6)
 	var syn: Dictionary = get_krsk_synergy()
-	var cash: float = round(float(pdef["base_cash"]) * pow(maxf(1.0, float(obj["val"])), 0.45) * float(stats["cash_mult"]) * float(syn["cash"]) * (1.0 + float(stats["dup_pct"])))
-	var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * 0.30 * float(stats["ash_mult"]) * float(syn["ash"]))
-	add_tugriki(cash)
-	add_ash(ash_gain)
-	cat[obj["id"]] = int(cat.get(obj["id"], 0)) + 1
-	data["opened_count"] = int(data["opened_count"]) + 1
-	data["auto_opened_count"] = int(data.get("auto_opened_count", 0)) + 1
-	_enqueue_scrap(t, 1)
-	var line: String = Loc.tf("desk_auto_dup_line", [Loc.pick(obj["name_ru"], obj["name_en"]), Palette.fmt_num(cash), Palette.fmt_num(ash_gain)])
+	var total_cash: float = 0.0
+	var total_ash: float = 0.0
+	for _b in range(batch_n):
+		var obj: Dictionary = seen_pool[_rng.randi_range(0, seen_pool.size() - 1)]
+		var cash: float = round(float(pdef["base_cash"]) * pow(maxf(1.0, float(obj["val"])), 0.45) * float(stats["cash_mult"]) * float(syn["cash"]) * (1.0 + float(stats["dup_pct"])))
+		var ash_gain: float = round(float(pdef["base_ash"]) * pow(maxf(1.0, float(obj["ash"])), 0.45) * 0.30 * float(stats["ash_mult"]) * float(syn["ash"]))
+		total_cash += cash
+		total_ash += ash_gain
+		cat[obj["id"]] = int(cat.get(obj["id"], 0)) + 1
+	add_tugriki(total_cash)
+	add_ash(total_ash)
+	data["opened_count"] = int(data["opened_count"]) + batch_n
+	data["auto_opened_count"] = int(data.get("auto_opened_count", 0)) + batch_n
+	_enqueue_scrap(t, batch_n)
+	var line: String = Loc.tf("belt_dup_line", [batch_n, Palette.fmt_num(total_cash), Palette.fmt_num(total_ash)])
 	auto_dup_logged.emit(line)
 	state_changed.emit()
 
@@ -1111,7 +1184,8 @@ func open_parcel(tier: int, seal_broken: bool, match3: bool, is_golden: bool = f
 func get_shred_preview() -> Dictionary:
 	var heat_now: float = float(data.get("shred_heat", 0.0))
 	var batch: int = mini(int(data.get("shred_queue", 0)), maxi(1, int(stats.get("shred_batch", 1.0))))
-	var heat_add: float = (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(maxi(1, batch)))
+	var is_clip_hot: bool = (not active_audit.is_empty() and String(active_audit["id"]) == "clip_jam" and not bool(active_audit.get("clip_pulled", false)))
+	var heat_add: float = (14.0 if is_clip_hot else 7.5) * (0.65 + 0.35 * float(maxi(1, batch)))
 	heat_add *= (1.0 - float(stats.get("shred_cool", 0.0))) * float(stats.get("shred_heat_mult", 1.0))
 	if active_buffs.has("hot"):
 		heat_add *= 0.65
@@ -1163,7 +1237,8 @@ func process_shred_item(from_auto: bool = false) -> float:
 		_grant_story_note("n04")
 	if is_krsk_unlocked() and float(stats["shred_mist"]) > 0.0:
 		add_mist(0.6 * float(batch) * float(stats["shred_mist"]))
-	var heat_add: float = (14.0 if (not active_audit.is_empty() and active_audit["id"] == "clip_jam") else 7.5) * (0.65 + 0.35 * float(batch))
+	var is_clip_hot2: bool = (not active_audit.is_empty() and String(active_audit["id"]) == "clip_jam" and not bool(active_audit.get("clip_pulled", false)))
+	var heat_add: float = (14.0 if is_clip_hot2 else 7.5) * (0.65 + 0.35 * float(batch))
 	heat_add *= (1.0 - float(stats["shred_cool"])) * float(stats.get("shred_heat_mult", 1.0))
 	if active_buffs.has("hot"):
 		heat_add *= 0.65

@@ -9,6 +9,7 @@ var _hotkeys: Label
 var _btn_lang: Button
 var _btn_sound: Button
 var _btn_motion: Button
+var _btn_scale: Button
 var _btn_save: Button
 var _btn_back: Button
 var _btn_exp: Button
@@ -97,6 +98,16 @@ func _ready() -> void:
 		AudioSynth.play("tab", 1.0, -9.0)
 	)
 	row1.add_child(_btn_motion)
+
+	_btn_scale = Button.new()
+	_btn_scale.custom_minimum_size = Vector2(140, 40)
+	_btn_scale.pressed.connect(func():
+		var cur_s: float = float(GameState.settings.get("ui_scale", 1.0))
+		var nxt_s: float = 1.25 if cur_s < 1.15 else (1.5 if cur_s < 1.4 else 1.0)
+		GameState.set_ui_scale(nxt_s)
+		AudioSynth.play("tab", 1.05, -9.0)
+	)
+	row1.add_child(_btn_scale)
 
 	_btn_save = Button.new()
 	_btn_save.custom_minimum_size = Vector2(170, 40)
@@ -408,6 +419,9 @@ func _refresh() -> void:
 	_btn_lang.text = Loc.t("set_lang")
 	_btn_sound.text = Loc.t("set_sound_off") if AudioSynth.muted else Loc.t("set_sound_on")
 	_btn_motion.text = Loc.t("set_motion_off") if GameState.is_reduced_motion() else Loc.t("set_motion_on")
+	if _btn_scale != null:
+		_btn_scale.text = Loc.tf("set_ui_scale", [int(round(float(GameState.settings.get("ui_scale", 1.0)) * 100.0))])
+		Palette.style_button(_btn_scale, Palette.CONCRETE, Palette.GOLD, Palette.WHITE, 12)
 	_btn_save.text = Loc.t("set_save_now")
 	_btn_exp.text = Loc.t("set_export")
 	_btn_copy.text = Loc.t("set_copy")

@@ -611,7 +611,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _perk_draft.visible:
 		return
 	if _ending.visible:
-		if k == KEY_ESCAPE and _ending.can_close_post():
+		if _ending._epi_box.visible:
+			if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
+				_ending.advance_epilogue()
+			elif k == KEY_ESCAPE:
+				_ending.skip_epilogue()
+		elif k == KEY_ESCAPE and _ending.can_close_post():
 			_ending.visible = false
 			GameState.set_modal_pause(false)
 		return
@@ -620,9 +625,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_SPACE:
 			_desk.dismiss_result_if_open()
 		return
-	# Station-local keyboard shortcuts (U2)
+	# Station-local keyboard shortcuts (U2, G1, G11)
 	if not GameState.is_paused():
-		if _cur_tab == "777" and _slot.handle_key(k):
+		if _cur_tab == "desk" and _desk.handle_key(k):
+			return
+		elif _cur_tab == "777" and _slot.handle_key(k):
 			return
 		elif _cur_tab == "krsk" and _krsk.handle_key(k):
 			return

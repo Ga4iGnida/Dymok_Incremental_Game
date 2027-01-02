@@ -234,6 +234,8 @@ func _run() -> void:
 	_scene._ending._btn_a.pressed.emit()
 	await _capture("17-ending-a-ru")
 	_require(_gs.has_ending("a"), "Ending A recorded via button")
+	if _scene._ending._epi_box.visible:
+		_scene._ending._btn_epi_skip.pressed.emit()
 	_scene._ending._btn_pres.pressed.emit()
 	_require(_scene._ending._pres_confirm_box.visible, "S5 Prestige requires 2-step confirmation")
 	_scene._ending._btn_pres_yes.pressed.emit()
@@ -245,6 +247,8 @@ func _run() -> void:
 	_scene._ending._btn_b.pressed.emit()
 	await _capture("18-ending-b-ru")
 	_require(_gs.has_ending("b"), "Ending B recorded via button on Cycle 2")
+	if _scene._ending._epi_box.visible:
+		_scene._ending._btn_epi_skip.pressed.emit()
 	_scene._ending._btn_keep.pressed.emit()
 
 	# Smaller desktop, second language, same real UI.
@@ -260,6 +264,14 @@ func _run() -> void:
 	_scene._catalog.open_with_mode("objects")
 	await _tab("catalog", "23-catalog-en")
 	await _tab("settings", "24-settings-en")
+	# Q6/U13: Text scale 125% RU desk & 150% EN settings captures
+	_gs.set_ui_scale(1.25)
+	_gs.toggle_lang()
+	await _tab("desk", "25-desk-scale125-ru")
+	_gs.set_ui_scale(1.50)
+	_gs.toggle_lang()
+	await _tab("settings", "26-settings-scale150-en")
+	_gs.set_ui_scale(1.0)
 	_scene.queue_free()
 	await process_frame
 	await process_frame

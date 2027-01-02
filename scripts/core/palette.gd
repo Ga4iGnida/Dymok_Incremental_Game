@@ -73,6 +73,7 @@ const BRANCH_COLOR := {
 
 static var _font_ui: Font = null
 static var _font_title: FontFile = null
+static var font_scale: float = 1.0
 
 static func get_ui_font() -> Font:
 	if _font_ui == null:
@@ -147,7 +148,8 @@ static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEE
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	btn.add_theme_font_size_override("font_size", font_size)
+	var scaled_fs: int = maxi(9, int(round(float(font_size) * clampf(font_scale, 1.0, 1.35))))
+	btn.add_theme_font_size_override("font_size", scaled_fs)
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", WHITE)
 	btn.add_theme_color_override("font_pressed_color", GOLD)
@@ -161,7 +163,8 @@ static func style_button(btn: Button, bg: Color = CONCRETE, border: Color = STEE
 
 static func style_label(lbl: Label, col: Color = PAPER_LT, font_size: int = 15, use_title_font: bool = false) -> void:
 	lbl.add_theme_font_override("font", get_title_font() if use_title_font else get_ui_font())
-	lbl.add_theme_font_size_override("font_size", font_size)
+	var scaled_fs: int = maxi(9, int(round(float(font_size) * clampf(font_scale, 1.0, 1.45))))
+	lbl.add_theme_font_size_override("font_size", scaled_fs)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.05, 0.72))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)

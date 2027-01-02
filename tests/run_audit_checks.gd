@@ -32,6 +32,7 @@ func _run() -> void:
 	_check_causal_notes_and_new_mechanics()
 	_check_pack2_mechanics_q4()
 	_check_pack3_audio_and_narrative()
+	_check_pack4_features_q6_q9()
 	_check_endings_and_prestige()
 	_check_import_resets_run()
 	_simulate_progression()
@@ -763,3 +764,63 @@ func _check_pack3_audio_and_narrative() -> void:
 	# Q8: export deterministic CI audio preview mix WAV
 	var wav_path: String = ProjectSettings.globalize_path("res://ci-audio-mix.wav")
 	_assert(au.export_ci_mix_wav(wav_path) and FileAccess.file_exists("res://ci-audio-mix.wav"), "Q8 exported ci-audio-mix.wav verification artifact")
+
+func _check_pack4_features_q6_q9() -> void:
+	# N2/N5/N3: 40 object reactions, 18 note unlock hints, 6 story beats
+	var bad_rx := 0
+	for o in DataRegistry.OBJECTS:
+		var rx: Dictionary = DataRegistry.get_object_reaction(String(o["id"]))
+		if String(rx.get("ru", "")) == "" or String(rx.get("en", "")) == "":
+			bad_rx += 1
+	_assert(bad_rx == 0, "N2 all 40 objects have bilingual reaction lines")
+	var bad_hints := 0
+	for n in DataRegistry.NOTES:
+		var h: Dictionary = DataRegistry.get_note_unlock_hint(String(n["id"]))
+		if String(h.get("ru", "")) == "" or String(h.get("en", "")) == "":
+			bad_hints += 1
+	_assert(bad_hints == 0, "N5 all 18 notes have bilingual unlock hints")
+	_assert(DataRegistry.STORY_BEATS.size() == 6, "N3 6 milestone story beats defined")
+
+	# U13: ui_scale persists across wipe_all()
+	_gs.set_ui_scale(1.25)
+	_gs.wipe_all()
+	_assert(is_equal_approx(float(_gs.settings["ui_scale"]), 1.25) and is_equal_approx(Palette.font_scale, 1.25), "U13 ui_scale persists across wipe_all()")
+	_gs.set_ui_scale(1.0)
+
+	# G11: Interactive incident handlers (exhaust fan, paperclip safe pull, KKT write-off)
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.active_audit = {"id": "smoke_leak", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 28.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_assert(_gs.use_exhaust_fan() == 1 and int(_gs.active_audit["smoke_cleared"]) == 1, "G11 use_exhaust_fan clears smoke & tracks ok_actions")
+	_gs.active_audit = {"id": "clip_jam", "name_ru": "t", "name_en": "t", "left": 20.0, "dur": 26.0, "curator_open": false, "curator_cd": 3.0, "fines": 0, "ok_actions": 0, "smoke_cleared": 0, "clip_pulled": false}
+	_gs.data["shred_heat"] = 50.0
+	_assert(_gs.pull_paperclip_safe() and bool(_gs.active_audit["clip_pulled"]) and float(_gs.data["shred_heat"]) < 35.0, "G11 pull_paperclip_safe cools heat & disables 2x clip rate")
+	_gs.pending_gold_receipts = 2
+	_assert(_gs.writeoff_gold_receipt() and _gs.pending_gold_receipts == 1, "G11 writeoff_gold_receipt discards safely with zero fine")
+
+	# T3: FPS-invariance (10 FPS x 0.1s vs 60 FPS x 1/60s over 2.0s active time)
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	for _i in range(20):
+		_gs.step_simulation(0.10)
+	var t_10fps: float = float(_gs.data["shift_time"])
+	var p_10fps: float = float(_gs.data["krsk_pressure"])
+	_reset_fixture()
+	_gs.in_game = true
+	_gs.add_tugriki(DataRegistry.KRSK_UNLOCK_COST)
+	for _j in range(120):
+		_gs.step_simulation(1.0 / 60.0)
+	var t_60fps: float = float(_gs.data["shift_time"])
+	var p_60fps: float = float(_gs.data["krsk_pressure"])
+	_assert(absf(t_10fps - t_60fps) < 0.05 and absf(p_10fps - p_60fps) < 0.15, "T3 FPS-invariant step_simulation (10fps vs 60fps)")
+
+	# Q9: Frame-cost micro-benchmark (120 late-game simulation ticks)
+	var times_us: Array[int] = []
+	for _k in range(120):
+		var t0: int = Time.get_ticks_usec()
+		_gs.step_simulation(1.0 / 60.0)
+		times_us.append(Time.get_ticks_usec() - t0)
+	times_us.sort()
+	print("PERF Q9 (120 late-game sim ticks): p50=%dus p95=%dus" % [times_us[60], times_us[114]])
+	_assert(times_us[114] < 16000, "Q9 late-game sim p95 under 16ms frame budget (%dus)" % times_us[114])

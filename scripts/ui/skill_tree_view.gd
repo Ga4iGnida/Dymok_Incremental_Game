@@ -391,17 +391,25 @@ func _draw_map() -> void:
 		if is_kp:
 			_map.draw_string(f, p + Vector2(-18, 6), "★", HORIZONTAL_ALIGNMENT_CENTER, 36, 16, Palette.GOLD if afford or lv > 0 else Palette.MUTED)
 		else:
-			# A7: distinct pixel branch glyph dot in top-left corner
+			# A7: distinct recognizable pixel mini-icons per upgrade effect
 			var gly_p := r.position + Vector2(5, 5)
-			var br := String(def["branch"])
-			if br == "desk":
-				_map.draw_rect(Rect2(gly_p, Vector2(4, 4)), bcol)
-			elif br == "anom":
-				_map.draw_circle(gly_p + Vector2(2, 2), 2.2, bcol)
-			elif br == "slot":
-				_map.draw_rect(Rect2(gly_p + Vector2(1, 0), Vector2(2, 4)), bcol)
-				_map.draw_rect(Rect2(gly_p + Vector2(0, 1), Vector2(4, 2)), bcol)
-			elif br == "krsk":
-				_map.draw_line(gly_p, gly_p + Vector2(4, 4), bcol, 1.5)
+			var eff: Dictionary = def["eff"]
+			if eff.has("radius"):
+				_map.draw_arc(gly_p + Vector2(3, 3), 2.8, 0.0, TAU, 10, bcol, 1.3)
+			elif eff.has("power"):
+				_map.draw_line(gly_p + Vector2(4, 0), gly_p + Vector2(1, 3), bcol, 1.5)
+				_map.draw_line(gly_p + Vector2(1, 3), gly_p + Vector2(4, 6), bcol, 1.5)
+			elif eff.has("unlock_tier"):
+				_map.draw_rect(Rect2(gly_p, Vector2(6, 5)), bcol, false, 1.2)
+			elif eff.has("shred_speed") or eff.has("shred_batch") or eff.has("shred_cool"):
+				_map.draw_rect(Rect2(gly_p, Vector2(2, 5)), bcol)
+				_map.draw_rect(Rect2(gly_p + Vector2(4, 0), Vector2(2, 5)), bcol)
+			elif eff.has("slot_luck") or eff.has("slot_cost_cut") or eff.has("slot_dur"):
+				_map.draw_circle(gly_p + Vector2(3, 3), 2.2, Palette.GOLD)
+			elif eff.has("beetle") or eff.has("intern") or eff.has("cyclone"):
+				_map.draw_circle(gly_p + Vector2(3, 2), 2.0, bcol)
+				_map.draw_line(gly_p + Vector2(0, 5), gly_p + Vector2(6, 5), bcol, 1.2)
+			else:
+				_map.draw_line(gly_p, gly_p + Vector2(5, 5), bcol, 1.3)
 			_map.draw_string(f, p + Vector2(-20, -2), tag, HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Palette.WHITE if lv > 0 or afford else (Palette.PAPER_LT if reach else Palette.MUTED))
 			_map.draw_string(f, p + Vector2(-20, 14), sub, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, Palette.TOXIC if maxed else (Palette.GOLD if afford else Palette.MUTED))

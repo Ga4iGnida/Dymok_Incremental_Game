@@ -38,6 +38,9 @@ var _pct_lbl: Label
 var _combo_lbl: Label
 var _combo_bar: ProgressBar
 var _peel_btn: Button
+var _mat_action_btn: Button
+var _fan_btn: Button
+var _writeoff_btn: Button
 var _stamp_btn: Button
 var _crew_btn: Button
 var _protocol_btn: Button
@@ -173,6 +176,12 @@ func _build_scene() -> void:
 	mask.latch_released.connect(func(_side):
 		_add_popup(Vector2(600, 274), Loc.t("desk_latch_released"), Palette.CYAN)
 	)
+	mask.material_action_changed.connect(func(label_key: String):
+		if _mat_action_btn != null:
+			_mat_action_btn.visible = (label_key != "")
+			if label_key != "":
+				_mat_action_btn.text = Loc.t(label_key)
+	)
 	add_child(mask)
 
 	shredder = ShredderStation.new()
@@ -220,6 +229,35 @@ func _build_scene() -> void:
 	_peel_btn.size = Vector2(264, 34)
 	Palette.style_button(_peel_btn, Palette.MAT, Palette.GOLD, Palette.WHITE, 12)
 	add_child(_peel_btn)
+
+	_mat_action_btn = Button.new()
+	_mat_action_btn.position = Vector2(36, 434)
+	_mat_action_btn.size = Vector2(280, 38)
+	_mat_action_btn.visible = false
+	Palette.style_button(_mat_action_btn, Palette.TOXIC_DK, Palette.GOLD, Palette.WHITE, 11, true)
+	_mat_action_btn.pressed.connect(func(): mask.trigger_material_action())
+	add_child(_mat_action_btn)
+
+	_fan_btn = Button.new()
+	_fan_btn.position = Vector2(36, 480)
+	_fan_btn.size = Vector2(280, 38)
+	_fan_btn.visible = false
+	Palette.style_button(_fan_btn, Palette.CYAN_DK, Palette.WHITE, Palette.WHITE, 11, true)
+	_fan_btn.pressed.connect(func():
+		var cnt: int = GameState.use_exhaust_fan()
+		if cnt > 0:
+			for pf in _smoke_puffs:
+				pf["alpha"] = maxf(0.0, float(pf["alpha"]) - 0.55)
+	)
+	add_child(_fan_btn)
+
+	_writeoff_btn = Button.new()
+	_writeoff_btn.position = Vector2(36, 480)
+	_writeoff_btn.size = Vector2(280, 36)
+	_writeoff_btn.visible = false
+	Palette.style_button(_writeoff_btn, Palette.CONCRETE, Palette.GOLD, Palette.PAPER_LT, 11)
+	_writeoff_btn.pressed.connect(func(): GameState.writeoff_gold_receipt())
+	add_child(_writeoff_btn)
 
 	_hint_lbl = Label.new()
 	_hint_lbl.position = Vector2(310, 566)
@@ -418,6 +456,25 @@ func _push_receipt_line(line: String) -> void:
 	if _receipt_lbl != null:
 		_receipt_lbl.text = "\n".join(_receipts)
 
+func handle_key(keycode: int) -> bool:
+	if not visible or GameState.is_paused() or is_result_open():
+		return false
+	if keycode == KEY_R:
+		if not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "clip_jam" and not bool(GameState.active_audit.get("clip_pulled", false)):
+			return GameState.pull_paperclip_safe()
+		return mask.trigger_material_action()
+	if keycode == KEY_F:
+		if not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "smoke_leak":
+			var cnt: int = GameState.use_exhaust_fan()
+			if cnt > 0:
+				for pf in _smoke_puffs:
+					pf["alpha"] = maxf(0.0, float(pf["alpha"]) - 0.55)
+				return true
+		return false
+	if keycode == KEY_X:
+		return GameState.writeoff_gold_receipt()
+	return false
+
 func _on_parcel_opened(res: Dictionary) -> void:
 	var obj: Dictionary = res["obj"]
 	var rarity: String = String(res["rarity"])
@@ -444,7 +501,9 @@ func _on_parcel_opened(res: Dictionary) -> void:
 		if bool(res.get("golden", false)):
 			bonus += " · GOLD ×1.75!"
 		_result_meta.text = "[%s]  +%s₮  +%s♦%s" % [badge, Palette.fmt_num(float(res["cash"])), Palette.fmt_num(float(res["ash"])), bonus]
-		_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"])
+		var rx: Dictionary = DataRegistry.get_object_reaction(String(obj["id"]))
+		var rx_txt: String = Loc.pick(String(rx.get("ru", "")), String(rx.get("en", "")))
+		_result_desc.text = Loc.pick(obj["desc_ru"], obj["desc_en"]) + (("\n" + rx_txt) if rx_txt != "" else "")
 		if not note_dict.is_empty():
 			var raw_nt: String = Loc.pick(String(note_dict["title_ru"]), String(note_dict["title_en"])).replace("ЗАПИСКА #", "№").replace("NOTE #", "#").replace("ЗАПИСКА ", "№").replace("NOTE ", "#")
 			_result_note_lbl.text = "★ " + raw_nt + " — " + Loc.pick("в [5] Описи", "in [5] Logs")
@@ -722,6 +781,13 @@ func _refresh() -> void:
 	_protocol_btn.text = Loc.t("desk_protocol_btn")
 	_vault_btn.visible = bool(GameState.data.get("vault_unlocked", false))
 	_vault_btn.text = Loc.t("desk_open_vault")
+	var is_smoke: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "smoke_leak"
+	_fan_btn.visible = is_smoke
+	if is_smoke:
+		_fan_btn.text = Loc.tf("desk_fan_btn", [maxi(0, int(round((1.0 - float(GameState.active_audit.get("smoke_cleared", 0)) * 0.35) * 100.0)))])
+	var is_kkt_open: bool = not GameState.active_audit.is_empty() and String(GameState.active_audit["id"]) == "kkt_audit" and GameState.pending_gold_receipts > 0
+	_writeoff_btn.visible = is_kkt_open and not is_smoke
+	_writeoff_btn.text = Loc.t("kkt_writeoff_btn")
 	_directive_lbl.text = _get_directive_text()
 	_update_hint_text()
 	if opened_n == 0 and _result_panel.visible:
@@ -779,22 +845,23 @@ func _draw_fx_overlay() -> void:
 				lbl_txt = Loc.tf("buff_surge", [sec])
 				bcol = Palette.AMBER
 			elif bkey == "veil":
-				lbl_txt = "VEIL ×3 %ds" % sec
+				lbl_txt = Loc.tf("buff_veil", [sec])
 				bcol = Palette.MAGENTA
 			elif bkey == "surge":
-				lbl_txt = "SURGE %ds" % sec
+				lbl_txt = Loc.tf("buff_surge_lbl", [sec])
 				bcol = Palette.CYAN
 			elif bkey == "hot":
-				lbl_txt = "HOT ×2.5 %ds" % sec
+				lbl_txt = Loc.tf("buff_hot", [sec])
 				bcol = Palette.BURN
 			elif bkey == "magnet":
-				lbl_txt = "MAGNET %ds" % sec
+				lbl_txt = Loc.tf("buff_magnet", [sec])
 				bcol = Palette.TOXIC
 			else:
 				lbl_txt = "%s %ds" % [bkey.to_upper(), sec]
 			_fx_layer.draw_rect(Rect2(bx, by, 134, 22), Palette.BG_ROOM)
 			_fx_layer.draw_rect(Rect2(bx, by, 134, 22), bcol, false, 2.0)
 			_fx_layer.draw_string(ui_f, Vector2(bx + 6, by + 16), lbl_txt, HORIZONTAL_ALIGNMENT_LEFT, 122, 11, bcol)
+			by += 26.0
 			bx += 140.0
 			if bx > 1180.0:
 				bx = 952.0

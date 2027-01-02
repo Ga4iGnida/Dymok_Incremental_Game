@@ -78,6 +78,7 @@ jobs:
           test -s build/web/index.wasm
           test -s build/web/index.pck
           (cd build/web && zip -r ../../DYMOK-web-html5.zip .)
+          ls -lh build/web/index.pck build/web/index.wasm DYMOK-web-html5.zip
 
       - name: Setup Node & Playwright Chromium smoke
         uses: actions/setup-node@v4

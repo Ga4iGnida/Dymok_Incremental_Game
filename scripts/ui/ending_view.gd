@@ -20,6 +20,12 @@ var _pres_confirm_box: HBoxContainer
 var _pres_confirm_lbl: Label
 var _btn_pres_cancel: Button
 var _btn_pres_yes: Button
+var _epi_box: HBoxContainer
+var _btn_epi_next: Button
+var _btn_epi_skip: Button
+var _epi_beats: Array = []
+var _epi_idx: int = 0
+var _epi_ending: String = ""
 var _pending_next_mult: float = 1.65
 
 func _ready() -> void:
@@ -161,6 +167,24 @@ func _ready() -> void:
 	)
 	_pres_confirm_box.add_child(_btn_pres_yes)
 
+	_epi_box = HBoxContainer.new()
+	_epi_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_epi_box.add_theme_constant_override("separation", 18)
+	_epi_box.visible = false
+	v.add_child(_epi_box)
+
+	_btn_epi_next = Button.new()
+	_btn_epi_next.custom_minimum_size = Vector2(240, 48)
+	Palette.style_button(_btn_epi_next, Palette.MAT, Palette.CYAN, Palette.WHITE, 13, true)
+	_btn_epi_next.pressed.connect(advance_epilogue)
+	_epi_box.add_child(_btn_epi_next)
+
+	_btn_epi_skip = Button.new()
+	_btn_epi_skip.custom_minimum_size = Vector2(200, 48)
+	Palette.style_button(_btn_epi_skip, Palette.CONCRETE, Palette.STEEL_LT, Palette.PAPER_LT, 12)
+	_btn_epi_skip.pressed.connect(skip_epilogue)
+	_epi_box.add_child(_btn_epi_skip)
+
 func open_ending() -> void:
 	_title.text = Loc.t("end_title")
 	_update_summary()
@@ -178,6 +202,7 @@ func open_ending() -> void:
 	_post_info.visible = false
 	_post_box.visible = false
 	_pres_confirm_box.visible = false
+	_epi_box.visible = false
 	visible = true
 	_btn_a.grab_focus()
 
@@ -203,7 +228,44 @@ func can_close_post() -> bool:
 
 func _pick(ending_id: String) -> void:
 	GameState.choose_ending(ending_id)
-	_show_post(ending_id)
+	_epi_ending = ending_id
+	_epi_idx = 0
+	if ending_id == "a":
+		_epi_beats = [
+			Loc.pick("06:12 · Напарник с Взлётки стучит по коаксиалу: «Держи скобу, я варю снизу».", "06:12 · Vzlyotka knocks on the coax: 'Hold the bracket, I'm welding from below.'"),
+			Loc.pick("06:40 · Гул в плитке стихает. На кассе выходит акт: «бой, списано». Л. расписалась без вопросов.", "06:40 · Floor hum dies down. Register prints: 'breakage write-off'. L. signed off quietly."),
+			Loc.tf("end_a_text", [int(round((1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65 - 1.0) * 100.0))]),
+		]
+	else:
+		_epi_beats = [
+			Loc.pick("06:05 · Выводишь камеру на Короб-1998 и крутишь ценник ×10. Чат рвёт ленту за секунду.", "06:05 · You point the stream at Crate-1998 and flip the tag to ×10. Chat melts down instantly."),
+			Loc.pick("06:33 · У двери очередь до соседнего КБ. Из «ДуюДыма» звонят с матом. ККТ выплёвывает штраф и премию одной подписью.", "06:33 · Line stretches past the corner store. DuyuDym calls furious. KKT prints a fine and a bonus on one slip."),
+			Loc.tf("end_b_text", [int(round((1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65 - 1.0) * 100.0))]),
+		]
+	_title.text = Loc.pick("ФИНАЛ A — ТИХАЯ СМЕНА", "ENDING A — QUIET SHIFT") if ending_id == "a" else Loc.pick("ФИНАЛ B — ХАЙП НА АРВИТО", "ENDING B — ARVITO HYPE")
+	_title.add_theme_color_override("font_color", Palette.CYAN if ending_id == "a" else Palette.GOLD)
+	_body.text = String(_epi_beats[0])
+	_choice_box.visible = false
+	_post_box.visible = false
+	_post_info.visible = false
+	_pres_confirm_box.visible = false
+	_btn_epi_next.text = Loc.t("end_next_btn")
+	_btn_epi_skip.text = Loc.t("end_skip_btn")
+	_epi_box.visible = true
+	_btn_epi_next.grab_focus()
+
+func advance_epilogue() -> void:
+	if not _epi_box.visible:
+		return
+	_epi_idx += 1
+	if _epi_idx >= _epi_beats.size() - 1:
+		_show_post(_epi_ending)
+	else:
+		_body.text = String(_epi_beats[_epi_idx])
+
+func skip_epilogue() -> void:
+	if _epi_box.visible:
+		_show_post(_epi_ending)
 
 func _show_post(ending_id: String) -> void:
 	var next_mult: float = 1.0 + float(int(GameState.data["prestige"]) + 1) * 0.65
@@ -217,6 +279,7 @@ func _show_post(ending_id: String) -> void:
 	_post_info.text = Loc.tf("end_kept_line", [e_str, next_mult]) + "\n" + Loc.t("end_cycle_locked") + "\n" + Loc.t("end_reset_line")
 	_post_info.visible = true
 	_choice_box.visible = false
+	_epi_box.visible = false
 	_pres_confirm_box.visible = false
 	_btn_keep.text = Loc.t("end_keep_playing")
 	_btn_pres.text = Loc.tf("end_prestige", [next_mult])
